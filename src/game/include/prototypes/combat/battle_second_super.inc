@@ -1,3 +1,16 @@
+#define IZUM_BORROW_DASH 0
+#define IZUM_BORROW_LIFE 1
+#define IZUM_BORROW_SNOW 2
+#define IZUM_BORROW_BACK 3
+#define IZUM_BORROW_TURRET 4
+#define IZUM_BORROW_BALL 5
+#define IZUM_BORROW_SHIELD 6
+#define IZUM_BORROW_STRIKE 7
+#define IZUM_BORROW_OVERCLOCK 8
+#define IZUM_BORROW_CANCEL 9
+#define IZUM_BORROW_COUNT 10
+#define SANTA_BACK_DASH_SCALE (0.78 * 1.10)
+
 /* A second, independent class-super button.  It is 15% smaller than the
  * punch and universal-dash pads, keeping both abilities reachable at once. */
 static double battle_super_pad_r(void);

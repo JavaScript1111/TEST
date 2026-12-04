@@ -266,32 +266,33 @@ enemy_cooldown_min = 0.42;
 enemy_cooldown_max = 0.62;
 enemy_base_hp = 20;
 enemy_first_delay = 0.45;
-enemy_dodge_time = 0.22;
-enemy_dodge_cooldown = 1.30;
-enemy_think_min = 0.08;
-enemy_think_max = 0.20;
-enemy_lead = 0.10;
+enemy_dodge_time = 0.25;
+enemy_dodge_cooldown = 1.05;
+enemy_think_min = 0.05;
+enemy_think_max = 0.14;
+enemy_lead = 0.14;
 enemy_hit_margin = 10;
-enemy_close_gain = 3.8;
-enemy_flank_time = 1.1;
+enemy_close_gain = 4.3;
+enemy_flank_time = 0.95;
 enemy_still_speed = 28;
-enemy_punish_react = 0.20;
-enemy_move_smooth = 10;
-enemy_face_speed = 7;
-enemy_face_max_speed = 12;
-enemy_attack_turn_speed = 8.2;
-enemy_human_wobble = 14;
-enemy_human_miss = 0.12;
-enemy_human_react_min = 0.15;
-enemy_human_react_max = 0.30;
-enemy_human_speed_var = 0.15;
-enemy_human_dodge_fail = 0.48;
+enemy_punish_react = 0.15;
+enemy_move_smooth = 12;
+enemy_face_speed = 9;
+enemy_face_max_speed = 15;
+enemy_attack_turn_speed = 10.5;
+enemy_human_wobble = 8;
+enemy_human_miss = 0.05;
+enemy_human_react_min = 0.08;
+enemy_human_react_max = 0.18;
+enemy_human_speed_var = 0.12;
+enemy_human_dodge_fail = 0.18;
 enemy_class_azum_chance = 20;
 enemy_class_ebuc_chance = 8;
-enemy_class_santa_chance = 30;
+enemy_class_santa_chance = 22;
 enemy_class_astra_chance = 15;
-/* Keep ordinary bots common while letting every newer class appear. */
+/* Keep ordinary bots common while letting every newer class (including Izum) appear. */
 enemy_class_codecracker_chance = 12;
+enemy_class_izum_chance = 8;
 enemy_santa_cd_time = 5.5;
 enemy_dash_cd_time = 10.5;
 enemy_station_cd_time = 8.5;
@@ -358,16 +359,16 @@ station_beam_core_rgb = 0x00C8FAD6;
 ebuc_station_cd = 6;
 turret_counter_damage = 1.0;
 azum_dash_cd = 7.5;
+azum_dash_delay = 0.22;
 azum_dash_time = 0.45;
 azum_dash_speed = 850;
 azum_dash_damage = 3.0;
 azum_dash_stun = 0.32;
-/* Universal quick dash replaces the former held block pad: a short push,
- * then a one-and-a-half-second run boost. */
+/* Universal quick dash replaces the former held block pad: a noticeably
+ * larger burst push, then a one-and-a-half-second run boost. */
 quick_dash_cd_time = 3.5;
-quick_dash_time = 0.13;
-/* 15% farther than the former 620 px/s push, with unchanged duration. */
-quick_dash_speed = 713;
+quick_dash_time = 0.16;
+quick_dash_speed = 870;
 quick_dash_boost_time = 1.5;
 quick_dash_speed_mult = 1.35;
 /* Azum's reduced 10 HP pool applies to both lives to balance Second Life and teleport. */

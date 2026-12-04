@@ -213,7 +213,9 @@ static int actor_same(const Actor *x, const Actor *y) {
            x->dash == y->dash && x->grab_x == y->grab_x && x->grab_y == y->grab_y && x->grab_dx == y->grab_dx &&
            x->grab_dy == y->grab_dy && x->grab == y->grab && x->universe_x == y->universe_x &&
            x->universe_y == y->universe_y && x->universe == y->universe && x->thud == y->thud && x->block == y->block && x->ccu == y->ccu && x->brick_x == y->brick_x && x->brick_y == y->brick_y &&
-           x->brick_dx == y->brick_dx && x->brick_dy == y->brick_dy && x->brick == y->brick && x->cls == y->cls &&
+           x->brick_dx == y->brick_dx && x->brick_dy == y->brick_dy && x->brick == y->brick &&
+           x->xball_x == y->xball_x && x->xball_y == y->xball_y && x->xball_dx == y->xball_dx &&
+           x->xball_dy == y->xball_dy && x->xball == y->xball && x->cls == y->cls &&
            x->level == y->level && x->skin == y->skin && !strcmp(x->nick, y->nick);
 }
 

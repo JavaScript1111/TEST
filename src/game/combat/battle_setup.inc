@@ -93,6 +93,7 @@ static void reset_battle(void) {
     poison_a = 0;
     stun_a = 0;
     dash_active = 0;
+    dash_windup_t = 0;
     dash_t = 0;
     dash_dx = 0;
     dash_dy = 0;

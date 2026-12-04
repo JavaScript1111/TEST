@@ -128,17 +128,14 @@ int ds_asset_list(const char *dir, char *out, int cap) {
     return count;
 }
 
-/* The exporter reads whole files, exactly like the texture loader does. */
-int ds_asset_extract(const char *name, void *buf, int cap) { return ds_asset_read(name, buf, cap); }
-
-static int open_asset(const char *n, uint8_t **out, size_t *sz) {
-    if (!n || !out || !sz)
+static int open_builtin_asset(const char *n, uint8_t **out, size_t *sz) {
+    const char *clean;
+    if (!n || !out || !sz || !amgr)
         return 0;
-    if (open_pack_file(n, out, sz))
-        return 1;
-    if (!amgr)
-        return 0;
+    clean = norm_name(n);
     AAsset *a = AAssetManager_open(amgr, n, AASSET_MODE_BUFFER);
+    if (!a && clean && clean != n)
+        a = AAssetManager_open(amgr, clean, AASSET_MODE_BUFFER);
     if (!a)
         return 0;
     off_t len = AAsset_getLength(a);
@@ -180,6 +177,32 @@ static int open_asset(const char *n, uint8_t **out, size_t *sz) {
     *out = buf;
     *sz = (size_t)len;
     return 1;
+}
+
+/* The exporter reads built-in packaged files directly, bypassing any active
+ * custom pack so exported/example archives always hold real game textures. */
+int ds_asset_extract(const char *name, void *buf, int cap) {
+    uint8_t *plain = NULL;
+    size_t sz = 0;
+    int copied;
+    if (!buf || cap <= 0)
+        return -1;
+    if (!open_builtin_asset(name, &plain, &sz) || sz > (size_t)cap) {
+        free(plain);
+        return -1;
+    }
+    memcpy(buf, plain, sz);
+    copied = (int)sz;
+    free(plain);
+    return copied;
+}
+
+static int open_asset(const char *n, uint8_t **out, size_t *sz) {
+    if (!n || !out || !sz)
+        return 0;
+    if (open_pack_file(n, out, sz))
+        return 1;
+    return open_builtin_asset(n, out, sz);
 }
 
 int ds_asset_size(const char *name) {

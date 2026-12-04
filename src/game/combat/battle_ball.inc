@@ -50,6 +50,29 @@ static void enemy_ball_reset(void) {
 
 static double enemy_ball_active(void) { return enemy_ball.active; }
 
+static double ball_player_threatens(double ex, double ey, double *out_dx, double *out_dy) {
+    if (ball.active == 0) {
+        return 0;
+    }
+    double rx = ex - ball.x;
+    double ry = ey - ball.y;
+    double d = sqrt(rx * rx + ry * ry);
+    double vm = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+    if (d > 235 || vm < 1) {
+        return 0;
+    }
+    double vx = ball.vx / vm;
+    double vy = ball.vy / vm;
+    double proj = rx * vx + ry * vy;
+    double perp = fabs(rx * vy - ry * vx);
+    if (proj < -15 || perp > BALL_RADIUS + enemy_half() + 58) {
+        return 0;
+    }
+    if (out_dx) *out_dx = vx;
+    if (out_dy) *out_dy = vy;
+    return 1;
+}
+
 static void ball_reset(void) {
     ult_ball_clear(&ball);
     ball_mode = 0;

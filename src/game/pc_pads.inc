@@ -135,7 +135,7 @@ void game_pc_login_consent(float *x, float *y, float *size) {
         *size = (float)login_box_sz();
 }
 
-int game_pc_login_ready(void) { return game_state == ST_LOGIN && t_dir == 0; }
+int game_pc_login_ready(void) { return game_state == ST_LOGIN && t_dir == 0 && warn_open == 0 && studio_open == 0; }
 
 double game_pc_login_status(void) { return login_status; }
 

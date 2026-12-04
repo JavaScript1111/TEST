@@ -101,8 +101,8 @@ def main() -> int:
     slot_validate = slots.get(".validate", "")
     if "$slot.matches(/^[0-3]$/)" not in slot_write or "$slot.matches(/^[0-3]$/)" not in slot_validate:
         return fail("standard rooms must permit all four validated player slots")
-    if "<= 2" not in slots.get("skin", {}).get(".validate", ""):
-        return fail("online rooms cannot synchronize Arctic Astra skin 2")
+    if "<= 3" not in slots.get("skin", {}).get(".validate", ""):
+        return fail("online rooms cannot synchronize Meme Azum skin 3 and Arctic Astra skin 2")
     for key in ("xbx", "xby", "xbdx", "xbdy", "xball"):
         if key not in slots:
             return fail(f"slot rule is missing Christmas field: {key}")

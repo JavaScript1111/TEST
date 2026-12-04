@@ -27,6 +27,16 @@
 рантайм в exe, из системного нужны только `WINHTTP`, `WINMM`, `USER32`,
 `GDI32` - они есть в любой Windows 10/11.
 
+### Издатель и подпись Windows (антивирус / SmartScreen)
+
+В `CubicBattle4.exe` вшиты:
+- полные метаданные `VERSIONINFO` (`CompanyName = Cubic Team`, `ProductName = Cubic Battle 4`, `FileVersion = 1.3.0.4`, `OriginalFilename = CubicBattle4.exe`);
+- манифест приложения `RT_MANIFEST` (`requestedExecutionLevel level="asInvoker"` и совместимость с Windows 10/11), чтобы эвристика Windows Defender не принимала игру за инсталлятор или дроппер;
+- флаги защиты памяти PE (`DYNAMIC_BASE`, `NX_COMPAT`, `HIGH_ENTROPY_VA`) и точная контрольная сумма PE (`OptionalHeader.CheckSum`);
+- цифровая подпись **Authenticode** издателя **Cubic Team** (`tools/sign_pc_exe.py`).
+
+В архиве `CubicBattle4-Windows.zip` лежат сертификат `CubicTeam.cer` и скрипт `TrustPublisher-CubicTeam.cmd` (запуск от имени администратора один раз добавляет сертификат в доверенные на ПК, чтобы Windows отображала проверенного издателя). Для автоматической подписи коммерческим сертификатом (OV/EV/Trusted Signing) в GitHub Actions поддерживаются секреты `WINDOWS_SIGN_PFX_BASE64`, `WINDOWS_SIGN_PASSWORD` и `WINDOWS_SIGN_TIMESTAMP_URL`.
+
 ## Собрать самому
 
 Windows (собирается и на Linux, и на Windows):
@@ -305,9 +315,13 @@ tail -c 8 build/pc/cb4_headless     # CB4EMBED
 ## Где живёт ПК-слой
 
 ```
+platform/pc/
+  CubicBattle4.ico     многоразмерная иконка .exe и окна (16..256 px)
+  CubicBattle4.rc      ресурс иконки Windows (вшивается через zig rc)
 src/platform/pc/
   pc_main.c            цикл игры, хуки init/update/draw/touch, BMP-скриншоты
-  pc_window.inc        окно Win32, GDI-блит, мышь и клавиатура
+  pc_window.inc        окно Win32, иконка окна, GDI-блит, мышь и клавиатура
+  pc_icon.h            общий идентификатор ресурса иконки для C и .rc
   pc_headless.inc      харнесс CI: кадры, сценарии касаний, отчёты
   pc_controls.inc      клавиша/мышь -> стик и боевые кнопки (касания)
   pc_args.inc          разбор командной строки
@@ -346,7 +360,7 @@ tint), тот же nearest-сэмплинг и то же смешивание. �
 
 * Windows-бинарник собран через Zig: 64-битная Windows, exe без установщика.
 * macOS не собирается (нет Cocoa-слоя); Linux - только харнесс без окна.
-* В сети на ПК используется WinHTTP: прокси берётся системный, TLS -
-  системный, поэтому корпоративные сертификаты работают как в браузере.
+* В сети на ПК используется WinHTTP с прямым соединением без встроенного
+  прокси/ВПН (`WINHTTP_ACCESS_TYPE_NO_PROXY`), TLS — системный.
 * Админ-команды в чате и модерация работают как на телефоне: это часть
   общей сетевой логики.

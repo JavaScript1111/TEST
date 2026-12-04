@@ -163,6 +163,16 @@ static void move_player(void) {
         return;
     }
     if (dash_active > 0) {
+        if (dash_windup_t > 0) {
+            /* Brief pre-dash windup: hold origin so Azum coils before launching. */
+            player_vx = 0;
+            player_vy = 0;
+            player_stop_from = 0;
+            dash_x0 = player->x;
+            dash_y0 = player->y;
+            dash_travel = 0;
+            return;
+        }
         double jm2 = sqrt(joy.dx * joy.dx + joy.dy * joy.dy);
         if (jm2 > 0.15) {
             player->angle = atan2(joy.dy, joy.dx);
@@ -294,7 +304,7 @@ static void follow_punch(void) {
 }
 
 static double enemy_freeze_factor(void) {
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
+    if ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) {
         return 1;
     }
     if (enemy->freeze > 0) {
@@ -304,7 +314,7 @@ static double enemy_freeze_factor(void) {
 }
 
 static void freeze_enemy(double t, double slow) {
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
+    if ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) {
         return;
     }
     if (t > enemy->freeze) {
@@ -319,8 +329,11 @@ static void enemy_move(double vx, double vy) {
      * around an ice block instead of passing through it. */
     hack_avoid_vector(enemy->x, enemy->y, &vx, &vy);
     ice_avoid_vector(enemy->x, enemy->y, aim_tx, aim_ty, &vx, &vy);
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
+    if ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) {
         f = f * ASTRA_PARRY_SPEED_K;
+    }
+    if (enemy_quick_dash_boost_t > 0) {
+        f = f * quick_dash_speed_mult;
     }
     if (enemy_codecracker_overclock_active() == 1) {
         f = f * enemy_codecracker_speed_mult;
@@ -385,21 +398,22 @@ static void enemy_track_player(void) {
         vy = (player->y - enemy->py) / dt;
     }
     double sp = sqrt(vx * vx + vy * vy);
-    if (sp > joy_speed * CUBE_SPEED_MULT) {
-        vx = vx / sp * joy_speed * CUBE_SPEED_MULT;
-        vy = vy / sp * joy_speed * CUBE_SPEED_MULT;
+    double max_track = joy_speed * CUBE_SPEED_MULT * quick_dash_speed_mult;
+    if (sp > max_track) {
+        vx = vx / sp * max_track;
+        vy = vy / sp * max_track;
     }
-    vx = vx + (rand() % 100 - 50) / 100.0 * 12;
-    vy = vy + (rand() % 100 - 50) / 100.0 * 12;
-    enemy->pvx = lerp(enemy->pvx, vx, 0.25);
-    enemy->pvy = lerp(enemy->pvy, vy, 0.25);
+    vx = vx + (rand() % 100 - 50) / 100.0 * 7;
+    vy = vy + (rand() % 100 - 50) / 100.0 * 7;
+    enemy->pvx = lerp(enemy->pvx, vx, 0.34);
+    enemy->pvy = lerp(enemy->pvy, vy, 0.34);
     enemy->px = player->x;
     enemy->py = player->y;
 }
 
 static void enemy_predict(double lead) {
-    double errx = (rand() % 100 - 50) / 100.0 * 18;
-    double erry = (rand() % 100 - 50) / 100.0 * 18;
+    double errx = (rand() % 100 - 50) / 100.0 * 10;
+    double erry = (rand() % 100 - 50) / 100.0 * 10;
     aim_tx = clamp(player->x + enemy->pvx * lead + errx, player->size, battle_world_w() - player->size);
     aim_ty = clamp(player->y + enemy->pvy * lead + erry, player->size, battle_world_h() - player->size);
 }

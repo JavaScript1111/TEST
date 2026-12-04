@@ -445,6 +445,93 @@ def check_audio_rights() -> None:
         assert not stray, f"Third-party audio in the repository: {[p.name for p in stray]}"
 
 
+def check_pc_icon() -> None:
+    """The Windows PC build must embed a multi-resolution .ico and bind it to the Win32 window."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gen_pc_icon
+
+    ico_path = ROOT / "platform" / "pc" / "CubicBattle4.ico"
+    rc_path = ROOT / "platform" / "pc" / "CubicBattle4.rc"
+    hdr_path = ROOT / "src" / "platform" / "pc" / "pc_icon.h"
+    assert ico_path.is_file(), "Missing platform/pc/CubicBattle4.ico"
+    assert rc_path.is_file(), "Missing platform/pc/CubicBattle4.rc"
+    assert hdr_path.is_file(), "Missing src/platform/pc/pc_icon.h"
+
+    entries = gen_pc_icon.parse_ico_sizes(ico_path.read_bytes())
+    sizes = tuple(w for w, h, bpp, _kind in entries if w == h and bpp == 32)
+    assert sizes == gen_pc_icon.ICO_SIZES, f"Unexpected PC icon sizes: {entries}"
+
+    assert "#define PC_ICON_ID 1" in hdr_path.read_text(encoding="utf-8"), "PC_ICON_ID must be 1"
+    rc_text = rc_path.read_text(encoding="utf-8")
+    assert 'PC_ICON_ID ICON "CubicBattle4.ico"' in rc_text, "CubicBattle4.rc must bind PC_ICON_ID to CubicBattle4.ico"
+
+    win_text = (ROOT / "src" / "platform" / "pc" / "pc_window.inc").read_text(encoding="utf-8")
+    assert "MAKEINTRESOURCEW(PC_ICON_ID)" in win_text and "wc.hIcon =" in win_text and "wc.hIconSm =" in win_text, \
+        "pc_window.inc must load PC_ICON_ID into wc.hIcon and wc.hIconSm"
+    assert "WM_SETICON" in win_text, "pc_window.inc must set ICON_BIG and ICON_SMALL on the window"
+
+    build_pc_text = (ROOT / "tools" / "build_pc.py").read_text(encoding="utf-8")
+    assert "CubicBattle4.rc" in build_pc_text and '"rc"' in build_pc_text, \
+        "tools/build_pc.py must compile CubicBattle4.rc into the Windows executable"
+    assert "sign_pc_exe.py" in build_pc_text, \
+        "tools/build_pc.py must run sign_pc_exe.py on the Windows executable"
+
+    manifest_path = ROOT / "platform" / "pc" / "CubicBattle4.manifest"
+    assert manifest_path.is_file(), "Missing platform/pc/CubicBattle4.manifest"
+    manifest_text = manifest_path.read_text(encoding="utf-8")
+    assert 'level="asInvoker"' in manifest_text and "CubicTeam.CubicBattle4" in manifest_text, \
+        "CubicBattle4.manifest must declare asInvoker and CubicTeam.CubicBattle4"
+    assert '1 24 "CubicBattle4.manifest"' in rc_text and "VERSIONINFO" in rc_text, \
+        "CubicBattle4.rc must embed RT_MANIFEST (24) and VERSIONINFO"
+    assert 'VALUE "CompanyName", "Cubic Team"' in rc_text and \
+        'VALUE "ProductName", "Cubic Battle 4"' in rc_text and \
+        'VALUE "OriginalFilename", "CubicBattle4.exe"' in rc_text, \
+        "CubicBattle4.rc VERSIONINFO must declare Cubic Team publisher metadata"
+
+    import embed_assets
+    import check_embedded_assets
+    import sign_pc_exe
+    import tempfile
+
+    # Verify PE checksum + CB4EMBED round-trip even when an Authenticode WIN_CERTIFICATE
+    # table sits at the end of a PE32+ executable.
+    with tempfile.TemporaryDirectory(prefix="cb4-pe-pub-") as tmp_dir:
+        tmp = Path(tmp_dir)
+        sample_assets = tmp / "assets"
+        sample_assets.mkdir()
+        (sample_assets / "grass.png").write_bytes(b"\x89PNG\r\n\x1a\nfake-png-body")
+        fake_pe = bytearray(512)
+        fake_pe[:2] = b"MZ"
+        pe_off = 0x80
+        fake_pe[0x3C:0x40] = pe_off.to_bytes(4, "little")
+        fake_pe[pe_off : pe_off + 4] = b"PE\x00\x00"
+        # num_sections=1, opt_size=240 (PE32+)
+        fake_pe[pe_off + 6 : pe_off + 8] = (1).to_bytes(2, "little")
+        fake_pe[pe_off + 20 : pe_off + 22] = (240).to_bytes(2, "little")
+        opt_off = pe_off + 24
+        fake_pe[opt_off : opt_off + 2] = (0x020B).to_bytes(2, "little")
+        fake_pe[opt_off + 108 : opt_off + 112] = (16).to_bytes(4, "little")
+        exe_file = tmp / "CubicBattle4.exe"
+        exe_file.write_bytes(bytes(fake_pe))
+        embed_assets.embed(sample_assets, exe_file)
+        # Simulate an Authenticode WIN_CERTIFICATE appended at the end of the file.
+        signed_bytes = bytearray(exe_file.read_bytes())
+        cert_off = len(signed_bytes)
+        fake_cert = (16).to_bytes(4, "little") + (0x0200).to_bytes(2, "little") + (0x0002).to_bytes(2, "little") + b"PKCS7DER"
+        signed_bytes.extend(fake_cert)
+        sec_dd = opt_off + 144
+        signed_bytes[sec_dd : sec_dd + 8] = cert_off.to_bytes(4, "little") + len(fake_cert).to_bytes(4, "little")
+        exe_file.write_bytes(bytes(signed_bytes))
+        csum = sign_pc_exe.update_pe_checksum(exe_file)
+        assert csum != 0
+        assert check_embedded_assets.main([str(exe_file)]) == 0, \
+            "check_embedded_assets.py must find CB4EMBED before Authenticode WIN_CERTIFICATE"
+        # Re-embedding must cleanly strip both the Authenticode tail and old CB4EMBED.
+        before_reembed = len(fake_pe)
+        stripped = embed_assets.strip(exe_file.read_bytes())
+        assert len(stripped) == before_reembed, f"strip() left {len(stripped)} vs {before_reembed} bytes"
+
+
 def check_disco_loops() -> None:
     """The disco soundtrack lives in disco/ and must stay a real, loopable set."""
     import subprocess
@@ -458,6 +545,7 @@ def check_disco_loops() -> None:
 def main() -> int:
     check_port_layout()
     check_assets()
+    check_pc_icon()
     check_firebase_rules()
     check_write_secret()
     check_audio_rights()

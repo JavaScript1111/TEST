@@ -6,6 +6,8 @@
 #include <windowsx.h>
 #include <mmsystem.h>
 
+#include "platform/pc/pc_icon.h"
+
 #define PC_WIN_CLASS L"CubicBattle4PC"
 #define PC_TOUCH_MOUSE 500
 #define PC_MAX_RENDER_DIM 1280
@@ -255,15 +257,28 @@ static LRESULT CALLBACK pc_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 static int pc_run_window(PcArgs *args) {
     WNDCLASSEXW wc;
     HINSTANCE inst = GetModuleHandleW(NULL);
+    HICON icon_big, icon_small;
     RECT rc;
     MSG msg;
     int running = 1;
     SetProcessDPIAware();
+    icon_big = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(PC_ICON_ID), IMAGE_ICON,
+                                 GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON),
+                                 LR_DEFAULTCOLOR | LR_SHARED);
+    icon_small = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(PC_ICON_ID), IMAGE_ICON,
+                                   GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+                                   LR_DEFAULTCOLOR | LR_SHARED);
+    if (!icon_big)
+        icon_big = LoadIconW(inst, MAKEINTRESOURCEW(PC_ICON_ID));
+    if (!icon_small)
+        icon_small = icon_big;
     memset(&wc, 0, sizeof(wc));
     wc.cbSize = sizeof(wc);
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
     wc.lpfnWndProc = pc_wndproc;
     wc.hInstance = inst;
+    wc.hIcon = icon_big;
+    wc.hIconSm = icon_small;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = PC_WIN_CLASS;
@@ -278,6 +293,10 @@ static int pc_run_window(PcArgs *args) {
                               rc.right - rc.left, rc.bottom - rc.top, NULL, NULL, inst, NULL);
     if (!pc_hwnd)
         return 2;
+    if (icon_big)
+        SendMessageW(pc_hwnd, WM_SETICON, ICON_BIG, (LPARAM)icon_big);
+    if (icon_small)
+        SendMessageW(pc_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon_small);
     ShowWindow(pc_hwnd, SW_SHOW);
     UpdateWindow(pc_hwnd);
     pc_boot(args);

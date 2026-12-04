@@ -3,6 +3,9 @@ static void enemy_reset_class_state(void) {
     enemy_level = 0;
     enemy_skin = SKIN_NORMAL;
     enemy_super_cd = 0;
+    enemy_super2_cd = 0;
+    enemy_izum_ability = 0;
+    enemy_izum_reroll_cd = 0;
     enemy_codecracker_t = 0;
     enemy_codecracker_touch_cd = 0;
     enemy_super_kind = 0;
@@ -15,6 +18,7 @@ static void enemy_reset_class_state(void) {
     enemy_boom_x = 0;
     enemy_boom_y = 0;
     enemy_dash_active = 0;
+    enemy_dash_windup_t = 0;
     enemy_dash_t = 0;
     enemy_dash_dx = 0;
     enemy_dash_dy = 0;
@@ -26,6 +30,13 @@ static void enemy_reset_class_state(void) {
     enemy_quick_dash_cd = 0;
     enemy_quick_dash_dx = 1;
     enemy_quick_dash_dy = 0;
+    enemy_quick_dash_boost_t = 0;
+    enemy_quick_dash_boost_suppressed = 0;
+    if (enemy != NULL) {
+        enemy->pvx = 0;
+        enemy->pvy = 0;
+        enemy->seen = 0;
+    }
     enemy_grab_clear();
     egrab_x = 0;
     egrab_y = 0;
@@ -70,6 +81,7 @@ static void enemy_pick_random_class(void) {
     double santa_to = ebuc_to + enemy_class_santa_chance;
     double astra_to = santa_to + enemy_class_astra_chance;
     double codecracker_to = astra_to + enemy_class_codecracker_chance;
+    double izum_to = codecracker_to + enemy_class_izum_chance;
     if (roll < azum_to) {
         enemy_class = CLASS_AZUM;
     } else if (roll < ebuc_to) {
@@ -80,6 +92,8 @@ static void enemy_pick_random_class(void) {
         enemy_class = CLASS_ASTRA;
     } else if (roll < codecracker_to) {
         enemy_class = CLASS_CODECRACKER;
+    } else if (roll < izum_to) {
+        enemy_class = CLASS_IZUM;
     } else {
         enemy_class = CLASS_ORDINARY;
     }
@@ -90,9 +104,17 @@ static void enemy_pick_random_class(void) {
     enemy_revived = 0;
     enemy_revive_prot = 0;
     enemy_super_cd = enemy_first_super_min + (rand() % 100) / 100.0 * (enemy_first_super_max - enemy_first_super_min);
+    enemy_super2_cd = 1.6;
+    enemy_izum_reroll_cd = 0;
+    if (enemy_class == CLASS_IZUM) {
+        enemy_izum_ability = rand() % IZUM_BORROW_COUNT;
+    } else {
+        enemy_izum_ability = 0;
+    }
     enemy_super_kind = 0;
     enemy_dash_cd = enemy_first_super_min + (rand() % 100) / 100.0 * 2.0;
     enemy_dash_active = 0;
+    enemy_dash_windup_t = 0;
     enemy_grab_clear();
     enemy->max_hp = astra_ability_max_hp_for(enemy_class, astra_ability_of(enemy_class, SKIN_NORMAL));
     if (enemy_class == CLASS_CODECRACKER) {
@@ -103,6 +125,21 @@ static void enemy_pick_random_class(void) {
     }
     enemy->hp = enemy->max_hp;
     ds_log("enemy class %g hp %g", enemy_class, enemy->max_hp);
+}
+
+static double enemy_izum_reroll(void) {
+    if (enemy_class != CLASS_IZUM || finished != 0 || enemy_izum_reroll_cd > 0 || enemy->hp <= 0 ||
+        enemy->stun > 0 || enemy->freeze > 0) {
+        return 0;
+    }
+    int next = rand() % (IZUM_BORROW_COUNT - 1);
+    if (next >= (int)enemy_izum_ability) {
+        next = next + 1;
+    }
+    enemy_izum_ability = next;
+    enemy_izum_reroll_cd = izum_reroll_cd_time;
+    ds_log("enemy Izum reroll -> %g", enemy_izum_ability);
+    return 1;
 }
 
 static double enemy_apply_damage(double dmg) {
@@ -122,7 +159,7 @@ static double enemy_apply_damage(double dmg) {
         dmg_from_k = 0;
         return 0;
     }
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
+    if ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) {
         dmg_from_k = 0;
         if (dmg > 0) {
             enemy_on_astra_parry_block();
@@ -130,7 +167,7 @@ static double enemy_apply_damage(double dmg) {
         return 0;
     }
     dmg_from_k = 0;
-    if (enemy_class == CLASS_EBUC) {
+    if (enemy_class == CLASS_EBUC || enemy_class == CLASS_IZUM) {
         dmg = enemy_shield_absorb(dmg);
     }
     if (dmg > max_hit_damage) {
@@ -166,7 +203,11 @@ static void enemy_start_snow(void) {
     enemy_gift->y = enemy->y;
     enemy_gift->x0 = enemy->x;
     enemy_gift->y0 = enemy->y;
-    double a = atan2(player->y - enemy->y, player->x - enemy->x);
+    double d = dist(enemy->x, enemy->y, player->x, player->y);
+    double lead = clamp(d / super_speed, 0, 0.35);
+    double tx = clamp(player->x + enemy->pvx * lead, player->size, battle_world_w() - player->size);
+    double ty = clamp(player->y + enemy->pvy * lead, player->size, battle_world_h() - player->size);
+    double a = atan2(ty - enemy->y, tx - enemy->x);
     enemy_gift->dx = cos(a);
     enemy_gift->dy = sin(a);
     enemy_gift->active = 1;

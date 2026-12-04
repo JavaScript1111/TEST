@@ -7,6 +7,13 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.util.Log;
+import java.io.IOException;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
+import java.net.URI;
+import java.util.Collections;
+import java.util.List;
 
 /** Periodic background JobService that checks online room presence via JNI. */
 public final class PresenceJobService extends JobService {
@@ -17,6 +24,15 @@ public final class PresenceJobService extends JobService {
 
     private static boolean nativeReady;
     static {
+        ProxySelector.setDefault(new ProxySelector() {
+            @Override
+            public List<Proxy> select(URI uri) {
+                return Collections.singletonList(Proxy.NO_PROXY);
+            }
+            @Override
+            public void connectFailed(URI uri, SocketAddress sa, IOException ioe) {
+            }
+        });
         try {
             System.loadLibrary("cb_game");
             nativeReady = true;

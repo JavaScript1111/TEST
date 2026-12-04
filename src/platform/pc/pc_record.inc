@@ -329,8 +329,116 @@ static int pc_quad_aa(int pipeline, const uint32_t *tex, int tw, int th, GeoVert
     return 1;
 }
 
+static uint8_t *pc_msaa_buf = NULL;
+static size_t pc_msaa_cap = 0;
+
+static void pc_tri_mask(GeoVert a, GeoVert b, GeoVert c, int *bminx, int *bminy, int *bmaxx, int *bmaxy) {
+    double area = (double)pc_edge(a.x, a.y, b.x, b.y, c.x, c.y);
+    double inv;
+    float minxf, maxxf, minyf, maxyf;
+    int minx, maxx, miny, maxy, x, y;
+    static const float sample[4][2] = {{0.25f, 0.25f}, {0.75f, 0.25f}, {0.25f, 0.75f}, {0.75f, 0.75f}};
+    if (fabs(area) < 1e-6)
+        return;
+    inv = 1.0 / area;
+    minxf = fminf(a.x, fminf(b.x, c.x));
+    maxxf = fmaxf(a.x, fmaxf(b.x, c.x));
+    minyf = fminf(a.y, fminf(b.y, c.y));
+    maxyf = fmaxf(a.y, fmaxf(b.y, c.y));
+    minx = (int)floorf(minxf);
+    maxx = (int)ceilf(maxxf);
+    miny = (int)floorf(minyf);
+    maxy = (int)ceilf(maxyf);
+    if (minx < pc_clip_x0) minx = pc_clip_x0;
+    if (miny < pc_clip_y0) miny = pc_clip_y0;
+    if (maxx > pc_clip_x1) maxx = pc_clip_x1;
+    if (maxy > pc_clip_y1) maxy = pc_clip_y1;
+    if (minx > maxx || miny > maxy)
+        return;
+    if (minx < *bminx) *bminx = minx;
+    if (miny < *bminy) *bminy = miny;
+    if (maxx > *bmaxx) *bmaxx = maxx;
+    if (maxy > *bmaxy) *bmaxy = maxy;
+    for (y = miny; y <= maxy; y++) {
+        uint8_t *mrow = pc_msaa_buf + (size_t)y * (size_t)pc_fb_w;
+        for (x = minx; x <= maxx; x++) {
+            uint8_t m = mrow[x];
+            if (m == 0x0fu)
+                continue;
+            for (int q = 0; q < 4; q++) {
+                double q0, q1;
+                if (m & (uint8_t)(1u << q))
+                    continue;
+                q0 = (double)pc_edge(b.x, b.y, c.x, c.y, (float)x + sample[q][0], (float)y + sample[q][1]) * inv;
+                q1 = (double)pc_edge(c.x, c.y, a.x, a.y, (float)x + sample[q][0], (float)y + sample[q][1]) * inv;
+                if (q0 >= -1e-6 && q1 >= -1e-6 && 1.0 - q0 - q1 >= -1e-6)
+                    m |= (uint8_t)(1u << q);
+            }
+            mrow[x] = m;
+        }
+    }
+}
+
 static void pc_draw_range(int pipeline, const uint32_t *tex, int tw, int th, size_t first, size_t count) {
     size_t i = first, end = first + count;
+    if (count < 3)
+        return;
+    if (count == 6 && geo_idx[first] == geo_idx[first + 3] && geo_idx[first + 2] == geo_idx[first + 4] &&
+        pc_quad_aa(pipeline, tex, tw, th, geo_verts[geo_idx[first]], geo_verts[geo_idx[first + 1]],
+                   geo_verts[geo_idx[first + 2]], geo_verts[geo_idx[first + 5]])) {
+        return;
+    }
+    if (pipeline == 0 && ds_graphics_quality_mode() == 1 && pc_fb_w > 0 && pc_fb_h > 0) {
+        uint32_t col = geo_verts[geo_idx[first]].c;
+        int uniform = 1;
+        size_t need = (size_t)pc_fb_w * (size_t)pc_fb_h;
+        for (i = first + 1; i < end; i++) {
+            if (geo_verts[geo_idx[i]].c != col) {
+                uniform = 0;
+                break;
+            }
+        }
+        if (uniform) {
+            if (pc_msaa_cap < need) {
+                uint8_t *nb = (uint8_t *)calloc(need, 1);
+                if (nb) {
+                    free(pc_msaa_buf);
+                    pc_msaa_buf = nb;
+                    pc_msaa_cap = need;
+                }
+            }
+            if (pc_msaa_buf) {
+                static const unsigned pop4[16] = {0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4};
+                int bminx = pc_fb_w, bminy = pc_fb_h, bmaxx = -1, bmaxy = -1;
+                unsigned sr = col & 0xffu, sg = (col >> 8) & 0xffu, sb = (col >> 16) & 0xffu;
+                unsigned sa = (col >> 24) & 0xffu;
+                for (i = first; i + 2 < end; i += 3) {
+                    pc_tri_mask(geo_verts[geo_idx[i]], geo_verts[geo_idx[i + 1]], geo_verts[geo_idx[i + 2]],
+                                &bminx, &bminy, &bmaxx, &bmaxy);
+                }
+                for (int y = bminy; y <= bmaxy; y++) {
+                    uint8_t *mrow = pc_msaa_buf + (size_t)y * (size_t)pc_fb_w;
+                    uint32_t *row = pc_fb + (size_t)y * (size_t)pc_fb_w;
+                    for (int x = bminx; x <= bmaxx; x++) {
+                        uint8_t m = mrow[x];
+                        unsigned cov, alpha;
+                        if (!m)
+                            continue;
+                        mrow[x] = 0;
+                        cov = pop4[m & 0x0fu];
+                        if (sa == 0xffu && cov == 4u)
+                            row[x] = col | 0xff000000u;
+                        else {
+                            alpha = (sa * cov + 2u) / 4u;
+                            pc_blend_pixel(&row[x], sr, sg, sb, alpha);
+                        }
+                    }
+                }
+                return;
+            }
+        }
+    }
+    i = first;
     while (i + 2 < end) {
         if (i + 5 < end && geo_idx[i] == geo_idx[i + 3] && geo_idx[i + 2] == geo_idx[i + 4] &&
             pc_quad_aa(pipeline, tex, tw, th, geo_verts[geo_idx[i]], geo_verts[geo_idx[i + 1]],
@@ -343,6 +451,8 @@ static void pc_draw_range(int pipeline, const uint32_t *tex, int tw, int th, siz
     }
 }
 
+int pc_headless_skip_raster = 0;
+
 static void pc_render_frame(void) {
     Buffer *b = cur_buf;
     size_t i;
@@ -354,6 +464,8 @@ static void pc_render_frame(void) {
             return;
     b->pixels = pc_fb;
     b->stride = pc_fb_w;
+    if (pc_headless_skip_raster)
+        return;
     pc_set_clip(0, 0, 0, 0);
 
     geo_reset();

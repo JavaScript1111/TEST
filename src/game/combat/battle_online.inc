@@ -52,7 +52,15 @@ static void read_remotes(void) {
                     rcls != CLASS_ASTRA && rcls != CLASS_CODECRACKER && rcls != CLASS_IZUM) {
                     rcls = CLASS_ORDINARY;
                 }
-                if (rskin < SKIN_NORMAL || rskin >= (rcls == CLASS_AZUM ? 3 : 2)) {
+                double max_skin = SKIN_SPECIAL;
+                if (rcls == CLASS_AZUM) {
+                    max_skin = SKIN_MEME;
+                } else if (rcls == CLASS_ASTRA || rcls == CLASS_ORDINARY) {
+                    max_skin = SKIN_ASTRA_ARCTIC;
+                } else if (rcls == CLASS_CODECRACKER || rcls == CLASS_IZUM) {
+                    max_skin = SKIN_NORMAL;
+                }
+                if (rskin < SKIN_NORMAL || rskin > max_skin || (rcls == CLASS_AZUM && rskin == 2)) {
                     rskin = SKIN_NORMAL;
                 }
                 arr_set(remotes, b + 10, floor(rcls));
@@ -374,7 +382,7 @@ static void push_self(void) {
     }
     push_astra_grab();
     if (player_class == CLASS_AZUM || player_class == CLASS_IZUM) {
-        if (dash_active == 1 && dash_pub == 0) {
+        if (dash_active == 1 && dash_windup_t <= 0 && dash_pub == 0) {
             net_publish_dash(dash_x0 / battle_world_w(), dash_y0 / battle_world_h(), dash_dx, dash_dy, dash_seq);
             dash_pub = 1;
         } else if (dash_active == 0 && dash_pub == 1) {

@@ -47,13 +47,57 @@ static unsigned long long pc_embed_u64(const unsigned char *p) {
     return v;
 }
 
+/* When CubicBattle4.exe is Authenticode-signed, Windows / osslsigncode places
+ * the WIN_CERTIFICATE table at the very end of the file and records its file
+ * offset in PE OptionalHeader.DataDirectory[4] (IMAGE_DIRECTORY_ENTRY_SECURITY).
+ * Strip that certificate tail (plus up to 7 alignment zero bytes) so the
+ * CB4EMBED trailer right before it is found identically on signed and unsigned
+ * binaries. */
+static long long pc_embedded_end_offset(FILE *f, long long fsize) {
+    unsigned char mz[64];
+    unsigned char hdr[180];
+    unsigned int pe_off, num_dirs, cert_off, cert_sz;
+    unsigned int magic;
+    int sec_dd_off;
+    if (fsize < 256)
+        return fsize;
+    if (fseek(f, 0, SEEK_SET) != 0 || fread(mz, 1, sizeof(mz), f) != sizeof(mz))
+        return fsize;
+    if (mz[0] != 'M' || mz[1] != 'Z')
+        return fsize;
+    pe_off = pc_embed_u32(mz + 0x3C);
+    if (pe_off < 64 || (long long)pe_off + (long long)sizeof(hdr) > fsize)
+        return fsize;
+    if (fseek(f, (long)pe_off, SEEK_SET) != 0 || fread(hdr, 1, sizeof(hdr), f) != sizeof(hdr))
+        return fsize;
+    if (hdr[0] != 'P' || hdr[1] != 'E' || hdr[2] != 0 || hdr[3] != 0)
+        return fsize;
+    magic = (unsigned int)hdr[24] | ((unsigned int)hdr[25] << 8);
+    if (magic == 0x020Bu) {
+        num_dirs = pc_embed_u32(hdr + 24 + 108);
+        sec_dd_off = 24 + 144;
+    } else if (magic == 0x010Bu) {
+        num_dirs = pc_embed_u32(hdr + 24 + 92);
+        sec_dd_off = 24 + 128;
+    } else {
+        return fsize;
+    }
+    if (num_dirs <= 4)
+        return fsize;
+    cert_off = pc_embed_u32(hdr + sec_dd_off);
+    cert_sz = pc_embed_u32(hdr + sec_dd_off + 4);
+    if (cert_off == 0 || cert_sz == 0 || (long long)cert_off > fsize)
+        return fsize;
+    return (long long)cert_off;
+}
+
 /* Parse the trailer and the index. Missing payload is not an error: a build
  * during development simply has nothing embedded. */
 static void pc_embedded_load(void) {
     unsigned char tail[28];
     unsigned char *index;
     FILE *f;
-    long long fsize;
+    long long fsize, payload_end;
     unsigned long long index_offset, index_size;
     unsigned int count, i;
     long pos;
@@ -88,26 +132,38 @@ static void pc_embedded_load(void) {
         fclose(f);
         return;
     }
-    if (fseek(f, (long)(fsize - (long long)sizeof(tail)), SEEK_SET) != 0 ||
-        fread(tail, 1, sizeof(tail), f) != sizeof(tail)) {
-        fclose(f);
-        return;
-    }
-    if (memcmp(tail, PC_EMBED_MAGIC, 8) != 0) {
-        fclose(f);
-        return;
+    payload_end = pc_embedded_end_offset(f, fsize);
+    {
+        int pad;
+        int found_tail = 0;
+        for (pad = 0; pad < 8; pad++) {
+            long long end = payload_end - pad;
+            if (end < (long long)sizeof(tail))
+                break;
+            if (fseek(f, (long)(end - (long long)sizeof(tail)), SEEK_SET) == 0 &&
+                fread(tail, 1, sizeof(tail), f) == sizeof(tail) &&
+                memcmp(tail, PC_EMBED_MAGIC, 8) == 0) {
+                payload_end = end;
+                found_tail = 1;
+                break;
+            }
+        }
+        if (!found_tail) {
+            fclose(f);
+            return;
+        }
     }
     count = pc_embed_u32(tail + 8);
     index_size = pc_embed_u64(tail + 12);
     index_offset = pc_embed_u64(tail + 20);
     if (count == 0 || count > PC_EMBED_MAX_FILES ||
-        index_size == 0 || index_size > (unsigned long long)fsize) {
+        index_size == 0 || index_size > (unsigned long long)payload_end) {
         fclose(f);
         return;
     }
     /* The payload starts right after the image; the index sits at
        payload + index_offset and is index_size bytes long. */
-    pc_embedded_payload = (long)(fsize - (long long)sizeof(tail) - (long long)index_size -
+    pc_embedded_payload = (long)(payload_end - (long long)sizeof(tail) - (long long)index_size -
                                  (long long)index_offset);
     if (pc_embedded_payload <= 0) {
         fclose(f);

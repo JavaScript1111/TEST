@@ -82,11 +82,11 @@ static void codecracker_tick_solo(void) {
 }
 
 static double enemy_codecracker_overclock_active(void) {
-    return enemy_class == CLASS_CODECRACKER && enemy_codecracker_t > 0 ? 1 : 0;
+    return (enemy_class == CLASS_CODECRACKER || enemy_class == CLASS_IZUM) && enemy_codecracker_t > 0 ? 1 : 0;
 }
 
 static void enemy_codecracker_start(void) {
-    if (enemy_class != CLASS_CODECRACKER || enemy_codecracker_t > 0) {
+    if ((enemy_class != CLASS_CODECRACKER && enemy_class != CLASS_IZUM) || enemy_codecracker_t > 0) {
         return;
     }
     enemy_codecracker_t = enemy_codecracker_super_time;
@@ -102,7 +102,9 @@ static void enemy_codecracker_tick(void) {
     }
     enemy_codecracker_t = tick_down(enemy_codecracker_t);
     if (enemy_codecracker_t <= 0) {
-        enemy_super_cd = enemy_codecracker_super_cd;
+        if (enemy_class == CLASS_CODECRACKER) {
+            enemy_super_cd = enemy_codecracker_super_cd;
+        }
         return;
     }
     if (finished != 0 || player->hp <= 0 || revive_prot > 0 || enemy_codecracker_touch_cd > 0) {

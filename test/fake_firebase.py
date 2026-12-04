@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import os
+import queue
 import re
 import sys
 import threading
@@ -30,6 +31,7 @@ AUTH = {}       # email -> password
 REFRESH = {}    # refresh_token -> email
 TOKENS = {}     # id_token -> email
 COUNTER = [0]
+SSE_SUBS = []   # list of (prefix_parts, queue.Queue)
 
 STATS = {"sign_up": 0, "sign_in": 0, "token_refresh": 0, "password_update": 0,
          "rtdb_auth": 0, "rtdb_no_auth": 0, "rtdb_denied": 0, "static": 0}
@@ -77,6 +79,7 @@ def slot(nick, seq, **over):
         "gbx": 0, "gby": 0, "gbdx": 0, "gbdy": 0, "grab": 0,
         "uzx": 0, "uzy": 0, "universe": 0, "thud": 0, "blk": 0, "ccu": 0,
         "bkx": 0, "bky": 0, "bkdx": 0, "bkdy": 0, "brick": 0,
+        "xbx": 0, "xby": 0, "xbdx": 0, "xbdy": 0, "xball": 0,
         "cls": 0, "level": 2, "skin": 1,
     }
     s.update(over)
@@ -205,6 +208,41 @@ def deep_del(node, parts):
         del node[parts[-1]]
         return True
     return False
+
+
+def _notify_sse_locked(target_parts, event_name, payload):
+    for prefix, q in list(SSE_SUBS):
+        plen = len(prefix)
+        tlen = len(target_parts)
+        if tlen >= plen and target_parts[:plen] == prefix:
+            rel = "/" + "/".join(target_parts[plen:]) if tlen > plen else "/"
+            q.put((event_name, {"path": rel, "data": copy.deepcopy(payload)}))
+        elif plen > tlen and prefix[:tlen] == target_parts:
+            sub = deep_get(DB, prefix)
+            q.put(("put", {"path": "/", "data": copy.deepcopy(sub)}))
+
+
+def slot_write_ok(parts, method, body):
+    """Mirror firebase.rules.json bounds for /rooms/$room/players/$slot."""
+    if len(parts) != 4 or parts[0] != "rooms" or parts[2] != "players":
+        return True
+    if method == "DELETE":
+        return True
+    try:
+        val = json.loads(body.decode()) if body else None
+    except Exception:
+        return False
+    if val is None and method == "PUT":
+        return True
+    if not isinstance(val, dict) or val.get("w") != SECRET:
+        return False
+    skin = val.get("skin", 0)
+    cls = val.get("cls", 0)
+    if isinstance(skin, bool) or not isinstance(skin, (int, float)) or not (0 <= skin <= 3):
+        return False
+    if isinstance(cls, bool) or not isinstance(cls, (int, float)) or not (0 <= cls <= 7) or cls == 5:
+        return False
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -412,46 +450,93 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, b'{"error":"Permission denied"}')
             return
         if method != "GET" and (not can_write(parts, email) or
-                                 not owner_profile_write_ok(parts, email, method, body)):
+                                 not owner_profile_write_ok(parts, email, method, body) or
+                                 not slot_write_ok(parts, method, body)):
             with LOCK:
                 STATS["rtdb_denied"] += 1
             self._send(403, b'{"error":"Permission denied"}')
             return
 
         if method == "GET":
-            node = deep_get(DB, parts) if parts else DB
+            accept = self.headers.get("Accept", "").lower()
+            if "text/event-stream" in accept:
+                sub_q = queue.Queue()
+                sub = (list(parts), sub_q)
+                with LOCK:
+                    snap = copy.deepcopy(deep_get(DB, parts) if parts else DB)
+                    SSE_SUBS.append(sub)
+                try:
+                    self.send_response(200)
+                    self._cors()
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    init_ev = b"event: put\ndata: " + json.dumps(
+                        {"path": "/", "data": snap}, separators=(",", ":")
+                    ).encode() + b"\n\n"
+                    self.wfile.write(init_ev)
+                    self.wfile.flush()
+                    while True:
+                        try:
+                            ev_name, ev_body = sub_q.get(timeout=5.0)
+                            frame = ("event: %s\ndata: %s\n\n" % (
+                                ev_name, json.dumps(ev_body, separators=(",", ":"))
+                            )).encode()
+                        except queue.Empty:
+                            frame = b"event: keep-alive\ndata: null\n\n"
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionError, OSError):
+                    pass
+                finally:
+                    with LOCK:
+                        if sub in SSE_SUBS:
+                            SSE_SUBS.remove(sub)
+                return
+
+            shallow = (qs.get("shallow", [""]) or [""])[0].lower() == "true"
+            with LOCK:
+                node = copy.deepcopy(deep_get(DB, parts) if parts else DB)
+            if shallow and node is not None:
+                node = {k: True for k in node} if isinstance(node, dict) else True
             raw = b"null" if node is None else json.dumps(node, separators=(",", ":")).encode()
             self._send(200, raw, etag=node_etag(node))
         elif method == "DELETE":
-            deep_del(DB, parts)
+            with LOCK:
+                deep_del(DB, parts)
+                _notify_sse_locked(parts, "put", None)
             self._send(200, b"null")
         elif method == "PUT":
             if_match = self.headers.get("If-Match")
-            node = deep_get(DB, parts) if parts else DB
-            if if_match is not None:
-                want = if_match.strip()
-                if want == "null":
-                    if node is not None:
-                        self._send(412, b'{"error":"condition failed"}')
-                        return
-                elif want != node_etag(node):
-                    self._send(412, b'{"error":"condition failed"}')
-                    return
             try:
                 value = json.loads(body.decode()) if body else None
             except Exception:
                 self._send(400, b'{"error":"bad json"}')
                 return
-            if not parts:
-                if not isinstance(value, dict):
-                    self._send(400, b'{"error":"root must be an object"}')
-                    return
-                DB.clear()
-                DB.update(value)
-            else:
-                deep_set(DB, parts, value)
+            if not parts and not isinstance(value, dict):
+                self._send(400, b'{"error":"root must be an object"}')
+                return
+            with LOCK:
+                node = deep_get(DB, parts) if parts else DB
+                if if_match is not None:
+                    want = if_match.strip()
+                    if want == "null":
+                        if node is not None:
+                            self._send(412, b'{"error":"condition failed"}')
+                            return
+                    elif want != node_etag(node):
+                        self._send(412, b'{"error":"condition failed"}')
+                        return
+                if not parts:
+                    DB.clear()
+                    DB.update(value)
+                else:
+                    deep_set(DB, parts, value)
+                etag = node_etag(value)
+                _notify_sse_locked(parts, "put", value)
             raw = b"null" if value is None else json.dumps(value, separators=(",", ":")).encode()
-            self._send(200, raw, etag=node_etag(value))
+            self._send(200, raw, etag=etag)
         elif method == "PATCH":
             try:
                 patch = json.loads(body.decode()) if body else {}
@@ -461,23 +546,28 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(patch, dict):
                 self._send(400, b'{"error":"bad patch"}')
                 return
-            for key, value in patch.items():
-                deep_set(DB, parts + key.split("/"), value)
-            node = deep_get(DB, parts) if parts else DB
+            with LOCK:
+                for key, value in patch.items():
+                    deep_set(DB, parts + key.split("/"), value)
+                node = copy.deepcopy(deep_get(DB, parts) if parts else DB)
+                _notify_sse_locked(parts, "patch", patch)
             raw = b"null" if node is None else json.dumps(node, separators=(",", ":")).encode()
             self._send(200, raw, etag=node_etag(node))
         elif method == "POST":
-            key = "-TESTKEY%06d" % int(time.time() * 1000 % 1000000)
             try:
                 value = json.loads(body.decode()) if body else {}
             except Exception:
                 self._send(400, b'{"error":"bad json"}')
                 return
-            node = deep_get(DB, parts) if parts else DB
-            if not isinstance(node, dict):
-                node = {}
-                deep_set(DB, parts, node)
-            node[key] = value
+            with LOCK:
+                COUNTER[0] += 1
+                key = "-TESTKEY%06d_%d" % (int(time.time() * 1000 % 1000000), COUNTER[0])
+                node = deep_get(DB, parts) if parts else DB
+                if not isinstance(node, dict):
+                    node = {}
+                    deep_set(DB, parts, node)
+                node[key] = value
+                _notify_sse_locked(parts + [key], "put", value)
             self._send(200, json.dumps({"name": key}).encode())
         else:
             self._send(405, b'{"error":"method"}')

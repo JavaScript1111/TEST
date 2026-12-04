@@ -8,19 +8,6 @@ static double battle_super_pad_r(void) { return 51; }
 /* Izum can borrow both super actions from every powered class: Azum (Dash,
  * Life), Santa (Snowflake, Back), eBuC (Turret, Ball), Astra (Shield, Strike),
  * and CodeCracker (Over, Cancel). Reroll only changes the borrowed action. */
-#define IZUM_BORROW_DASH 0
-#define IZUM_BORROW_LIFE 1
-#define IZUM_BORROW_SNOW 2
-#define IZUM_BORROW_BACK 3
-#define IZUM_BORROW_TURRET 4
-#define IZUM_BORROW_BALL 5
-#define IZUM_BORROW_SHIELD 6
-#define IZUM_BORROW_STRIKE 7
-#define IZUM_BORROW_OVERCLOCK 8
-#define IZUM_BORROW_CANCEL 9
-#define IZUM_BORROW_COUNT 10
-/* Santa's retreat is intentionally 10% longer than its former short burst. */
-#define SANTA_BACK_DASH_SCALE (0.78 * 1.10)
 
 static const char *izum_borrowed_label(void) {
     if (izum_first_ability == IZUM_BORROW_LIFE) return "Life";

@@ -4,6 +4,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <strings.h>
@@ -256,15 +257,31 @@ static int pc_http_stream(PcUrl *u, const char *accept, DSStreamChunkFn cb, void
     code = pc_read_headers(fd, hdrs, sizeof(hdrs), &content_length, &chunked, NULL, 0);
     if (code <= 0)
         goto done;
+    {
+        struct timeval rto = {0, 200000};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rto, sizeof(rto));
+    }
+    if (!cb(ctx, "", 0))
+        goto done;
     if (chunked) {
         (void)pc_read_chunked(fd, cb, ctx);
     } else {
         for (;;) {
             char buf[4096];
-            int got = pc_read_some(fd, buf, sizeof(buf));
-            if (got <= 0)
+            ssize_t n = recv(fd, buf, sizeof(buf), 0);
+            if (n < 0) {
+                if (errno == EINTR)
+                    continue;
+                if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    if (!cb(ctx, "", 0))
+                        break;
+                    continue;
+                }
                 break;
-            if (!cb(ctx, buf, (size_t)got))
+            }
+            if (n == 0)
+                break;
+            if (!cb(ctx, buf, (size_t)n))
                 break;
         }
     }

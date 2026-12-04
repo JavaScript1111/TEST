@@ -96,6 +96,7 @@ static void finish_game(double result) {
     gift->active = 0;
     boom_t = 0;
     dash_active = 0;
+    dash_windup_t = 0;
     dash_t = 0;
     dash_hit = 0;
     dash_pub = 0;
@@ -105,10 +106,13 @@ static void finish_game(double result) {
     enemy_gift->active = 0;
     enemy_boom_t = 0;
     enemy_dash_active = 0;
+    enemy_dash_windup_t = 0;
     enemy_dash_t = 0;
     enemy_dash_hit = 0;
     enemy_quick_dash_t = 0;
     enemy_quick_dash_cd = 0;
+    enemy_quick_dash_boost_t = 0;
+    enemy_quick_dash_boost_suppressed = 0;
     enemy->state = 0;
     enemy->state_time = 0;
     enemy->hit = 0;
@@ -293,7 +297,13 @@ static void draw_player_body_layer(void) {
                            fighter_sprite_scale(player_scale), look_tex(look, punching), sprite_a(pang));
     }
     if (dash_active > 0 && look != LOOK_NONE && alpha >= 1) {
-        draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
+        if (dash_windup_t > 0) {
+            double wk = clamp(1.0 - dash_windup_t / (azum_dash_delay > 0.001 ? azum_dash_delay : 0.22), 0, 1);
+            ring(px, py, fighter_sprite_half(player_scale) * (1.45 - 0.30 * wk), 3, 0xB89B4DFFu);
+            line(px, py, px + dash_dx * 68 * wk, py + dash_dy * 68 * wk, 4, 0x90B86CFFu);
+        } else {
+            draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
+        }
     }
     draw_fighter_body(px, py, pang, look, punching, alpha);
     double self_tint = codecracker_tint_local();
@@ -303,7 +313,7 @@ static void draw_player_body_layer(void) {
 }
 
 static double enemy_pale_tint(void) {
-    return enemy_class == CLASS_CODECRACKER ? codecracker_tint() : 0;
+    return (enemy_class == CLASS_CODECRACKER || enemy_codecracker_overclock_active() == 1) ? codecracker_tint() : 0;
 }
 
 static double enemy_punching_now(void) {
@@ -361,7 +371,13 @@ static void draw_enemy_body(void) {
         draw_motion_ghosts(ex, ey, mb_edx, mb_edy, ehw, es, look_tex(look, punching), sprite_a(eang));
     }
     if ((enemy_dash_active > 0 || enemy_quick_dash_t > 0) && look != LOOK_NONE && alpha >= 1) {
-        draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
+        if (enemy_dash_active > 0 && enemy_dash_windup_t > 0) {
+            double wk = clamp(1.0 - enemy_dash_windup_t / (azum_dash_delay > 0.001 ? azum_dash_delay : 0.22), 0, 1);
+            ring(ex, ey, ehw * (1.45 - 0.30 * wk), 3, 0xB8FF5252u);
+            line(ex, ey, ex + enemy_dash_dx * 68 * wk, ey + enemy_dash_dy * 68 * wk, 4, 0x90FF6E6Eu);
+        } else {
+            draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
+        }
     }
     if (look == LOOK_NONE) {
         if (alpha > 0) {
@@ -381,7 +397,8 @@ static void draw_enemy_body(void) {
     draw_fighter_tint(ex, ey, eang, look, punching, enemy_scale, death_tint_alpha(enemy_pale_tint(), alpha));
     if (alpha > 0) {
         draw_purple_guard(enemy->x, enemy->y,
-                          (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) * alpha, enemy_scale);
+                          ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) * alpha,
+                          enemy_scale);
     }
 }
 
@@ -457,44 +474,33 @@ static void draw_controls(void) {
         }
         draw_pad(blk_x, blk_y, battle_pad_r(), dash_col, dash_label, dash_scale);
     }
+#define SUPER_PAD_FIRST_COL 0x7E2ECEu
+#define SUPER_PAD_SECOND_COL 0x1FA855u
+
     if (class_has_super(player_class) == 1 &&
         (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS)) {
         const char *first = super_label_for(player_class, 1);
         const char *second = super_label_for(player_class, 2);
-        uint32_t first_col = 0x5F10A0;
-        uint32_t second_col = 0x1671A8;
+        uint32_t first_col = SUPER_PAD_FIRST_COL;
+        uint32_t second_col = SUPER_PAD_SECOND_COL;
         double first_left = super_cd;
         double second_left = super2_cd;
         double first_disabled = 0;
         double second_disabled = 0;
 
         if (player_class == CLASS_IZUM) {
-            first_col = 0x666666;
-            second_col = 0x888888;
             first_left = super_cd;
             second_left = izum_reroll_cd;
         } else if (player_class == CLASS_AZUM) {
-            first_col = 0x8A2BE2;
-            second_col = 0x18A999;
             first_left = dash_cd;
             second_left = 0;
             second_disabled = azum_revived >= 1 ? 1 : 0;
-        } else if (player_class == CLASS_SANTA) {
-            first_col = 0x357EDD;
-            second_col = 0x1C8ED4;
-        } else if (player_class == CLASS_EBUC) {
-            first_col = 0x6D4C41;
-            second_col = 0xD4861B;
         } else if (class_is_astra(player_class) == 1) {
-            first_col = 0x7B1FA2;
-            second_col = 0xB238CE;
             first_left = astra_cd;
             first_disabled = (astra_parry_t > 0 || astra_strike_unlock_t > 0 || astra_grab_ready_t > 0 || astra_state != 0) ? 1 : 0;
             second_left = 0;
             second_disabled = astra_grab_ready_t > 0 && astra_state == 0 ? 0 : 1;
         } else if (player_class == CLASS_CODECRACKER) {
-            first_col = 0x0868D8;
-            second_col = 0x137BA5;
             first_left = codecracker_super_t > 0 ? codecracker_super_t : super_cd;
             first_disabled = codecracker_super_t > 0 ? 1 : 0;
             second_left = 0;

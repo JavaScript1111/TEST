@@ -1,5 +1,6 @@
 static void enemy_reset_class_state(void);
 static void enemy_pick_random_class(void);
+static double enemy_izum_reroll(void);
 static double enemy_apply_damage(double dmg);
 static double enemy_apply_damage_at(double dmg, double sx, double sy);
 static double enemy_try_revive(void);

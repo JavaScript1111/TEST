@@ -6,11 +6,13 @@
 
 #define PACKS_MAX 32
 #define PACK_NAME_MAX 40
-/* The bundled New Year battle-pass panorama is 1.34 MB by itself.  Keep the
- * import buffer aligned with the 6 MB exported base pack so exported packs can
- * always be imported again. */
-#define PACK_ZIP_MAX (6 * 1024 * 1024)
-#define PACKS_LIST_MAX 3072
+/* The bundled textures total ~5.4 MB (including the 1.34 MB New Year
+ * battle-pass panorama).  Keep the import buffer aligned with the 12 MB
+ * exported base pack so exported packs can always be imported again. */
+#define PACK_ZIP_MAX (12 * 1024 * 1024)
+/* A single pack texture may be the full-size battle-pass panorama. */
+#define PACK_CHUNK_MAX (2 * 1024 * 1024)
+#define PACKS_LIST_MAX 4096
 #define PACK_LABEL_FILE "PACK_NAME.txt"
 
 static char packs_dir[256];
@@ -154,7 +156,7 @@ static int packs_unzip(const char *name) {
         if (strstr(entry, "..") != NULL || entry[0] == '/')
             continue;
         {
-            static unsigned char data[1024 * 1024];
+            static unsigned char data[PACK_CHUNK_MAX];
             char rel_file[192];
             int size = zip_extract(zip, len, entry, data, (int)sizeof(data));
             if (size <= 0) {
@@ -345,18 +347,15 @@ static void pack_import_tick(void) {
  * it through the packs screen. Entries are stored uncompressed, exactly what
  * the pack reader expects. */
 
-#define PACK_EXPORT_MAX (6 * 1024 * 1024)
-#define PACK_EXPORT_PNG_MAX 64
+#define PACK_EXPORT_MAX (12 * 1024 * 1024)
+#define PACK_EXPORT_PNG_MAX 128
 #define PACK_EXPORT_FILES (PACK_EXPORT_PNG_MAX + 2)
 #define PACK_EXPORT_LIST 16384
-/* A single pack texture may be the full-size battle-pass panorama. */
-#define PACK_CHUNK_MAX (2 * 1024 * 1024)
 #define PACK_EXPORT_NAME_MAX 96
 #define PACK_EXPORT_FILE "cb4_textures.zip"
 #define PACK_EXPORT_GUIDE_FILE "TEXTURE_NAMES.txt"
 #define PACK_EXPORT_NAME_FILE PACK_LABEL_FILE
-#define PACK_EXAMPLE_FILE "cb4_circles_example.zip"
-#define PACK_EXAMPLE_SPRITE "hack/circle_pack_sprite.png"
+#define PACK_EXAMPLE_FILE "cb4_example_pack.zip"
 
 /* Raw texture bytes and the archive are two buffers on purpose: zip_build
  * writes the local headers from the start of its output, so it must not share
@@ -383,8 +382,12 @@ static const unsigned char pack_export_guide[] =
     "ordinary_punch.png           Ordinary Cube - punch\n"
     "ordinary_gold.png            Pumpkin Cube special skin - idle\n"
     "ordinary_gold_punch.png      Pumpkin Cube special skin - punch\n"
+    "ordinary_garland.png         Garland Cube skin - idle\n"
+    "ordinary_garland_punch.png   Garland Cube skin - punch\n"
     "azum.png                     Azum - idle\n"
     "azum_punch.png               Azum - punch\n"
+    "azum_meme.png                Azum Meme skin - idle\n"
+    "azum_meme_punch.png          Azum Meme skin - punch\n"
     "zombie_azum.png              Azum Zombie skin - idle\n"
     "zombie_azum_punch.png        Azum Zombie skin - punch\n"
     "santa.png                    Santa - idle\n"
@@ -398,7 +401,14 @@ static const unsigned char pack_export_guide[] =
     "astra_base.png               Astra ordinary cube - idle\n"
     "astra_base_punch.png         Astra ordinary cube - punch\n"
     "astra.png                    Xastra - idle\n"
-    "astra_punch.png              Xastra - punch\n\n"
+    "astra_punch.png              Xastra - punch\n"
+    "astra_arctic.png             Arctic Astra skin - idle\n"
+    "astra_arctic_punch.png       Arctic Astra skin - punch\n"
+    "astra_block_punch.png        Astra parry punch\n"
+    "astra_xastra_block_punch.png Xastra parry punch\n"
+    "astra_arctic_block_punch.png Arctic Astra parry punch\n"
+    "boss1.png                    Boss - idle\n"
+    "boss1_punch.png              Boss - punch\n\n"
     "ABILITY AND WORLD SPRITES\n"
     "dispenser.png                buK dispenser\n"
     "ebuc_elf_dispenser.png       Elf buK dispenser\n"
@@ -426,27 +436,35 @@ static const unsigned char pack_export_guide[] =
     "the custom pack off and return to normal textures.\n";
 
 static const unsigned char pack_export_name[] = "Обычный\n";
+static const unsigned char pack_example_name[] = "Пример\n";
 
-/* A small ready-made pack for people who want to see the feature work before
- * editing PNGs: every fighter cube uses this round sprite. The punch files are
- * included too, so a hit cannot briefly switch back to a square. */
+/* Fallback list of built-in game textures if asset directory enumeration is
+ * unavailable in a minimal environment. */
 static const char *pack_example_sprites[] = {
     "ordinary.png", "ordinary_punch.png", "ordinary_gold.png", "ordinary_gold_punch.png",
-    "azum.png", "azum_punch.png", "zombie_azum.png", "zombie_azum_punch.png",
+    "ordinary_garland.png", "ordinary_garland_punch.png",
+    "azum.png", "azum_punch.png", "azum_meme.png", "azum_meme_punch.png",
+    "zombie_azum.png", "zombie_azum_punch.png",
     "santa.png", "santa_punch.png", "santa_arctic.png", "santa_arctic_punch.png",
     "ebuc.png", "ebuc_punch.png", "ebuc_elf.png", "ebuc_elf_punch.png",
+    "dispenser.png", "ebuc_elf_dispenser.png",
     "astra_base.png", "astra_base_punch.png", "astra.png", "astra_punch.png",
-    "boss1.png", "boss1_punch.png"
+    "astra_block_punch.png", "astra_xastra_block_punch.png",
+    "astra_arctic.png", "astra_arctic_punch.png", "astra_arctic_block_punch.png",
+    "boss1.png", "boss1_punch.png",
+    "grass.png", "snow.png", "snowflake.png", "candy.png"
 };
 #define PACK_EXAMPLE_FILES ((int)(sizeof(pack_example_sprites) / sizeof(pack_example_sprites[0])))
-static ZipEntry pack_example_entries[PACK_EXAMPLE_FILES + 1];
-static const unsigned char pack_example_name[] = "Кружки\n";
 
 /* Remember one PNG by the name the loader asks for it. */
 static int pack_export_add(int used, const char *source) {
     const char *file = strrchr(source, '/');
-    int n;
+    int n, i;
     file = file ? file + 1 : source;
+    for (i = 0; i < used; i++) {
+        if (strcmp(pack_export_names[i], file) == 0)
+            return 0;
+    }
     n = snprintf(pack_export_names[used], PACK_EXPORT_NAME_MAX, "%s", file);
     if (n <= 0 || n >= PACK_EXPORT_NAME_MAX)
         return 0;
@@ -454,32 +472,34 @@ static int pack_export_add(int used, const char *source) {
     return 1;
 }
 
-/* Build the archive in memory. Returns its size, or -1 with the message set. */
-static int pack_export_build(void) {
+/* Build a texture pack archive in memory from the real built-in game textures.
+ * Returns its size, or -1 with the message set. */
+static int pack_archive_build(const unsigned char *label, unsigned int label_len) {
     static char listing[PACK_EXPORT_LIST];
     int used = 0, p = 0, i, total = 0, size, count = 0;
-    packs_msg_set(packs_tr("Готовлю пак...", "Building the pack..."));
-    if (ds_asset_list("", listing, sizeof(listing)) <= 0) {
-        packs_msg_set(packs_tr("Текстуры не читаются", "Cannot read the textures"));
-        return -1;
+    if (ds_asset_list("", listing, sizeof(listing)) > 0) {
+        /* Listing lines are "f|<name>|" / "d|<name>|". */
+        while (listing[p] && used < PACK_EXPORT_PNG_MAX) {
+            char kind = listing[p], name[160];
+            int k = 0;
+            p = p + 2;
+            while (listing[p] && listing[p] != '|' && k < (int)sizeof(name) - 1)
+                name[k++] = listing[p++];
+            name[k] = 0;
+            if (listing[p] == '|')
+                p = p + 1;
+            if (listing[p] == '\n')
+                p = p + 1;
+            if (kind != 'f' || k == 0 || packs_ends_with(name, ".png") != 1)
+                continue;
+            /* Flat on purpose: the pack loader looks files up by their bare asset
+             * name (grass.png, gift_bear.png), so the archive mirrors that. */
+            if (pack_export_add(used, name) == 1)
+                used = used + 1;
+        }
     }
-    /* Listing lines are "f|<name>|" / "d|<name>|". */
-    while (listing[p] && used < PACK_EXPORT_PNG_MAX) {
-        char kind = listing[p], name[160];
-        int k = 0;
-        p = p + 2;
-        while (listing[p] && listing[p] != '|' && k < (int)sizeof(name) - 1)
-            name[k++] = listing[p++];
-        name[k] = 0;
-        if (listing[p] == '|')
-            p = p + 1;
-        if (listing[p] == '\n')
-            p = p + 1;
-        if (kind != 'f' || k == 0 || packs_ends_with(name, ".png") != 1)
-            continue;
-        /* Flat on purpose: the pack loader looks files up by their bare asset
-         * name (grass.png, gift_bear.png), so the archive mirrors that. */
-        if (pack_export_add(used, name) == 1)
+    for (i = 0; i < PACK_EXAMPLE_FILES && used < PACK_EXPORT_PNG_MAX; i++) {
+        if (pack_export_add(used, pack_example_sprites[i]) == 1)
             used = used + 1;
     }
     if (used <= 0) {
@@ -515,8 +535,8 @@ static int pack_export_build(void) {
     count = count + 1;
     snprintf(pack_export_names[count], PACK_EXPORT_NAME_MAX, "%s", PACK_EXPORT_NAME_FILE);
     pack_export_entries[count].name = pack_export_names[count];
-    pack_export_entries[count].data = pack_export_name;
-    pack_export_entries[count].len = (unsigned int)(sizeof(pack_export_name) - 1);
+    pack_export_entries[count].data = label;
+    pack_export_entries[count].len = label_len;
     count = count + 1;
     if (!pack_export_zip) {
         pack_export_zip = (unsigned char *)malloc(PACK_EXPORT_MAX);
@@ -530,42 +550,20 @@ static int pack_export_build(void) {
         packs_msg_set(packs_tr("Пак не помещается в память", "The pack does not fit in memory"));
         return -1;
     }
-    ds_log("texture pack export: %d files, %d bytes", count, size);
+    ds_log("texture pack archive: %d files, %d bytes", count, size);
     return size;
 }
 
-/* Build the downloadable circles example. It is intentionally tiny: one
- * bundled 50x50 circle PNG is copied under every fighter sprite name. */
+/* Build the full archive in memory. Returns its size, or -1 with the message set. */
+static int pack_export_build(void) {
+    packs_msg_set(packs_tr("Готовлю пак...", "Building the pack..."));
+    return pack_archive_build(pack_export_name, (unsigned int)(sizeof(pack_export_name) - 1));
+}
+
+/* Build the ready-made example pack from the real built-in game textures. */
 static int pack_example_build(void) {
-    int i, sprite_size, size;
     packs_msg_set(packs_tr("Готовлю пример...", "Building example..."));
-    sprite_size = ds_asset_extract(PACK_EXAMPLE_SPRITE, pack_chunk, (int)sizeof(pack_chunk));
-    if (sprite_size <= 0) {
-        packs_msg_set(packs_tr("Пример недоступен", "Example is unavailable"));
-        return -1;
-    }
-    if (!pack_export_zip) {
-        pack_export_zip = (unsigned char *)malloc(PACK_EXPORT_MAX);
-        if (!pack_export_zip) {
-            packs_msg_set(packs_tr("Пак не помещается в память", "The pack does not fit in memory"));
-            return -1;
-        }
-    }
-    for (i = 0; i < PACK_EXAMPLE_FILES; i++) {
-        pack_example_entries[i].name = pack_example_sprites[i];
-        pack_example_entries[i].data = pack_chunk;
-        pack_example_entries[i].len = (unsigned int)sprite_size;
-    }
-    pack_example_entries[PACK_EXAMPLE_FILES].name = PACK_EXPORT_NAME_FILE;
-    pack_example_entries[PACK_EXAMPLE_FILES].data = pack_example_name;
-    pack_example_entries[PACK_EXAMPLE_FILES].len = (unsigned int)(sizeof(pack_example_name) - 1);
-    size = zip_build(pack_example_entries, PACK_EXAMPLE_FILES + 1, pack_export_zip, PACK_EXPORT_MAX);
-    if (size <= 0) {
-        packs_msg_set(packs_tr("Не удалось собрать пример", "Could not build example"));
-        return -1;
-    }
-    ds_log("texture pack example: %d files, %d bytes", PACK_EXAMPLE_FILES + 1, size);
-    return size;
+    return pack_archive_build(pack_example_name, (unsigned int)(sizeof(pack_example_name) - 1));
 }
 
 /* Finish an export that waits for the Android document picker: the picker

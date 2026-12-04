@@ -274,11 +274,20 @@ static void flush_queued_action(void) {
 
 static void tick_dash(void) {
     if (dash_active > 0) {
-        dash_t = dash_t - dt;
-        if (dash_t <= 0) {
-            dash_t = 0;
-            dash_active = 0;
-            dash_hit = 0;
+        if (dash_windup_t > 0) {
+            dash_windup_t = tick_down(dash_windup_t);
+            if (dash_windup_t <= 0) {
+                dash_x0 = player->x;
+                dash_y0 = player->y;
+                dash_travel = 0;
+            }
+        } else {
+            dash_t = dash_t - dt;
+            if (dash_t <= 0) {
+                dash_t = 0;
+                dash_active = 0;
+                dash_hit = 0;
+            }
         }
     }
     if (dash_cd > 0) {
