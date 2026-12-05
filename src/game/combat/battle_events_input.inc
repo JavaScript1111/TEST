@@ -196,7 +196,11 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
-            double rsh = astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
+                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
+                punching = 2;
+            }
+            double rsh = death_active() == 1 ? 0 : astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
             double sxa = rx + cos(ra) * rsh;
             double sya = ry + sin(ra) * rsh;
             double salpha = death_fade_of(FLOOK_REMOTE + i) * death_killer_fade_of(FLOOK_REMOTE + i);
@@ -262,12 +266,16 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
+                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
+                punching = 2;
+            }
             if (death_killer == DEATH_KILLER_REMOTE && i == death_killer_index) {
                 /* The remote killer walks the last step toward the victim. */
                 death_killer_pose(&rx, &ry, &ra);
             }
             draw_codecracker_fx_slot(i, rx, ry, ra);
-            double rsh = astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
+            double rsh = death_active() == 1 ? 0 : astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
             double bxa = rx + cos(ra) * rsh;
             double bya = ry + sin(ra) * rsh;
             double balpha = death_fade_of(FLOOK_REMOTE + i) * death_killer_fade_of(FLOOK_REMOTE + i);
@@ -279,7 +287,7 @@ static void draw_online(void) {
                               death_tint_alpha(remote_tint, balpha));
             draw_guard(rx, ry, ra, net_player_block(i) * balpha, player_scale);
             draw_purple_guard(rx, ry,
-                              (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
+                              (arr_get(remotes, b + 10) == CLASS_IZUM &&
                                net_player_codecracker_super(i) == 1) * balpha,
                               player_scale);
             const char *rn = net_player_nick(i);

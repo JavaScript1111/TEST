@@ -4706,7 +4706,7 @@ static void test_death_animation(void) {
     player->angle = 0;
     enemy->max_hp = 20;
     enemy->hp = 20;
-    enemy->x = 320;
+    enemy->x = 420;
     enemy->y = 200;
     enemy->angle = 0; /* Facing away: the kill approach must turn before moving. */
     death_reset();
@@ -4723,7 +4723,8 @@ static void test_death_animation(void) {
     }
     assert(dist(enemy->x, enemy->y, player->x, player->y) >= death_strike_distance() - 1);
     death_reset();
-    enemy->x = 320;
+    enemy->x = 420;
+    enemy->y = 200;
     enemy->angle = 0;
 
     /* A lethal hit starts the shared death sequence, not the result. */
@@ -7012,13 +7013,14 @@ static void test_admin_auto_block_astra(void) {
 
     autoblock_tick();
     assert(astra_parry_t > 0);           /* the purple parry is active */
+    assert(player_visual_punching() == 2); /* Astra shows her shield sprite while shielding */
     assert(player_purple_guard_visible() == 0); /* Astra is shown without the aura */
     assert(player_block == 0);           /* no ordinary blue block */
 
     /* The enemy's hit lands on the parry - that is a successful block. */
     astra_on_parry_block();
     assert(block_success_t > 0 && astra_parry_blocked == 1);
-    assert(astra_parry_hit_t == 0 && astra_parry_hit_fresh == 0 && player_visual_punching() == 0);
+    assert(astra_parry_hit_t == 0 && astra_parry_hit_fresh == 0 && player_visual_punching() == 2);
     assert(strcmp(look_tex(LOOK_ASTRA, 2), ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 0);
     assert(strcmp(look_tex(LOOK_ASTRA_BASE, 2), ASTRA_BLOCK_PUNCH_TEX) == 0);
     assert(strcmp(look_tex(LOOK_ASTRA_ARCTIC, 2), ASTRA_ARCTIC_BLOCK_PUNCH_TEX) == 0);
@@ -11733,6 +11735,110 @@ int main(void) {
             theme_chosen = s_chosen;
             snow_tex_ok = s_snow_ok;
             ice_tex_ok = s_ice_ok;
+        }
+
+        /* 9. Astra shield sprite during active shield, fixed kill standoff distance, and no red ring inside Azum. */
+        {
+            double s_astra_skin = astra_skin;
+            reset_battle();
+            game_state = ST_SOLO;
+
+            /* Local Astra shows skin-specific block_punch sprite throughout active shield. */
+            player_class = CLASS_ASTRA;
+            astra_skin = 0;
+            resolve_fighter_looks();
+            start_astra_parry_now();
+            assert(astra_parry_active() == 1);
+            assert(player_visual_punching() == 2);
+            assert(fighter_pose_of(FLOOK_ME, player_visual_punching()) == 2);
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_BLOCK_PUNCH_TEX) == 0);
+
+            astra_skin = SKIN_SPECIAL;
+            resolve_fighter_looks();
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 0);
+
+            astra_skin = SKIN_ASTRA_ARCTIC;
+            resolve_fighter_looks();
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_ARCTIC_BLOCK_PUNCH_TEX) == 0);
+
+            astra_parry_t = 0;
+            assert(player_visual_punching() == 0);
+
+            /* Bot Astra also shows her shield sprite while shielding. */
+            enemy_class = CLASS_ASTRA;
+            egrab_parry_t = ASTRA_PARRY_TIME;
+            assert(enemy_visual_punching() == 2);
+            assert(fighter_pose_of(FLOOK_BOT, enemy_visual_punching()) == 2);
+            egrab_parry_t = 0;
+            assert(enemy_visual_punching() == 0);
+            astra_skin = s_astra_skin;
+
+            /* Point-blank / inside-enemy kill steps the killer back to the fixed standoff distance immediately. */
+            reset_battle();
+            game_state = ST_SOLO;
+            finished = 0;
+            death_reset();
+            player_class = CLASS_ASTRA;
+            astra_state = 1;
+            astra_t = 0.08;
+            player->x = 400;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 406;
+            enemy->y = 360;
+            enemy->hp = 1;
+            enemy->max_hp = 20;
+            double fixed_stop = death_strike_distance();
+            assert(fixed_stop >= fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale) + 20.0);
+            assert(enemy_apply_damage(5) == 1);
+            assert(death_active() == 1);
+            assert(astra_state == 0);
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            while (death_phase == DEATH_PHASE_APPROACH || death_phase == DEATH_PHASE_STRIKE ||
+                   death_phase == DEATH_PHASE_RECOVER) {
+                death_update();
+                assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            }
+            death_reset();
+            finished = 0;
+
+            /* Cornered victim near arena wall still keeps killer at fixed standoff distance inside arena. */
+            player->x = 48;
+            player->y = 48;
+            player->angle = pi;
+            enemy->x = 52;
+            enemy->y = 52;
+            enemy->hp = 1;
+            assert(enemy_apply_damage(5) == 1);
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            assert(player->x >= fighter_sprite_half(player_scale) - 0.5 &&
+                   player->y >= fighter_sprite_half(player_scale) - 0.5);
+            death_reset();
+            finished = 0;
+
+            /* Azum dash windup draws no red ring inside Azum. */
+            player_class = CLASS_AZUM;
+            enemy_class = CLASS_AZUM;
+            player->x = 300;
+            player->y = 360;
+            enemy->x = 600;
+            enemy->y = 360;
+            start_dash_now();
+            enemy_start_dash();
+            assert(dash_active == 1 && dash_windup_t > 0);
+            assert(enemy_dash_active == 1 && enemy_dash_windup_t > 0);
+            adm_reset_log();
+            draw_player_body_layer();
+            draw_enemy_body();
+            assert(adm_has_rgb(0xFF5252u) == 0);
+            assert(adm_has_rgb(0x9B4DFFu) == 0);
+            dash_active = 0;
+            dash_windup_t = 0;
+            enemy_dash_active = 0;
+            enemy_dash_windup_t = 0;
         }
 
         stub_christmas = saved_xmas;

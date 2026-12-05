@@ -47,6 +47,9 @@ static void boss_draw_body(void) {
     if (boss_shoot_t > 0 || death_strike_pose(FLOOK_BOT, 0) == 1) {
         name = boss_punch_tex;
     }
+    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0 && tex_ready(ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 1) {
+        name = ASTRA_XASTRA_BLOCK_PUNCH_TEX;
+    }
     if (tex_ready(name) == 1) {
         if (alpha >= 1) {
             tex(bx - half_px, by - half_px, name, sprite_a(bang), sc);

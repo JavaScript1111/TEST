@@ -229,14 +229,14 @@ static double player_punching_now(void) {
 }
 
 static double player_visual_punching(void) {
-    if (astra_parry_hit_t > 0) {
+    if (astra_parry_hit_t > 0 || (class_is_astra(player_class) == 1 && astra_parry_active() == 1)) {
         return 2;
     }
     return player_punching_now();
 }
 
 static void draw_player_shadow_layer(void) {
-    double sh = astra_strike_shift(astra_state != 0, astra_t);
+    double sh = death_active() == 1 ? 0 : astra_strike_shift(astra_state != 0, astra_t);
     double pang = player->angle;
     double px = player->x + cos(pang) * sh;
     double py = player->y + sin(pang) * sh;
@@ -286,7 +286,7 @@ static void draw_purple_guard(double x, double y, double on, double scale) {
 static void draw_player_body_layer(void) {
     double punching = fighter_pose_of(FLOOK_ME, death_strike_pose(FLOOK_ME, player_visual_punching()));
     double look = fighter_look_of(FLOOK_ME);
-    double sh = astra_strike_shift(astra_state != 0, astra_t);
+    double sh = death_active() == 1 ? 0 : astra_strike_shift(astra_state != 0, astra_t);
     double pang = player->angle;
     double px = player->x + cos(pang) * sh;
     double py = player->y + sin(pang) * sh;
@@ -296,14 +296,8 @@ static void draw_player_body_layer(void) {
         draw_motion_ghosts(px, py, mb_dx, mb_dy, fighter_sprite_half(player_scale),
                            fighter_sprite_scale(player_scale), look_tex(look, punching), sprite_a(pang));
     }
-    if (dash_active > 0 && look != LOOK_NONE && alpha >= 1) {
-        if (dash_windup_t > 0) {
-            double wk = clamp(1.0 - dash_windup_t / (azum_dash_delay > 0.001 ? azum_dash_delay : 0.22), 0, 1);
-            ring(px, py, fighter_sprite_half(player_scale) * (1.45 - 0.30 * wk), 3, 0xB89B4DFFu);
-            line(px, py, px + dash_dx * 68 * wk, py + dash_dy * 68 * wk, 4, 0x90B86CFFu);
-        } else {
-            draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
-        }
+    if (dash_active > 0 && dash_windup_t <= 0 && death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
+        draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
     }
     draw_fighter_body(px, py, pang, look, punching, alpha);
     double self_tint = codecracker_tint_local();
@@ -326,11 +320,18 @@ static double enemy_punching_now(void) {
     return 0;
 }
 
+static double enemy_visual_punching(void) {
+    if (class_is_astra(enemy_class) == 1 && (egrab_parry_t > 0 || enemy_grab_punching() == 1)) {
+        return 2;
+    }
+    return enemy_punching_now();
+}
+
 static void draw_enemy_shadow(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
     double look = fighter_look_of(FLOOK_BOT);
-    double esh = astra_strike_shift(egrab_state != 0, egrab_t);
+    double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
     double eang = enemy->angle;
     double ex = enemy->x + cos(eang) * esh;
     double ey = enemy->y + sin(eang) * esh;
@@ -342,7 +343,8 @@ static void draw_enemy_shadow(void) {
         draw_shadow_blur_circle(sx, sy, ehw, shadow_alpha * 2.5 * clamp(alpha, 0, 1), ehw * 0.07);
         return;
     }
-    draw_shadow_blur_tex(sx, sy, ehw, es, look_tex(look, fighter_pose_of(FLOOK_BOT, enemy_punching_now())),
+    draw_shadow_blur_tex(sx, sy, ehw, es,
+                         look_tex(look, fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()))),
                          sprite_a(eang), shadow_alpha * 2.5 * clamp(alpha, 0, 1), ehw * 0.07);
 }
 
@@ -359,9 +361,9 @@ static void draw_enemy_hitbox(void) {
 static void draw_enemy_body(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
-    double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_punching_now()));
+    double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()));
     double look = fighter_look_of(FLOOK_BOT);
-    double esh = astra_strike_shift(egrab_state != 0, egrab_t);
+    double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
     double eang = enemy->angle;
     double ex = enemy->x + cos(eang) * esh;
     double ey = enemy->y + sin(eang) * esh;
@@ -370,14 +372,9 @@ static void draw_enemy_body(void) {
     if (look != LOOK_NONE && alpha >= 1) {
         draw_motion_ghosts(ex, ey, mb_edx, mb_edy, ehw, es, look_tex(look, punching), sprite_a(eang));
     }
-    if ((enemy_dash_active > 0 || enemy_quick_dash_t > 0) && look != LOOK_NONE && alpha >= 1) {
-        if (enemy_dash_active > 0 && enemy_dash_windup_t > 0) {
-            double wk = clamp(1.0 - enemy_dash_windup_t / (azum_dash_delay > 0.001 ? azum_dash_delay : 0.22), 0, 1);
-            ring(ex, ey, ehw * (1.45 - 0.30 * wk), 3, 0xB8FF5252u);
-            line(ex, ey, ex + enemy_dash_dx * 68 * wk, ey + enemy_dash_dy * 68 * wk, 4, 0x90FF6E6Eu);
-        } else {
-            draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
-        }
+    if (((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) &&
+        death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
+        draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
     }
     if (look == LOOK_NONE) {
         if (alpha > 0) {
@@ -396,9 +393,7 @@ static void draw_enemy_body(void) {
     }
     draw_fighter_tint(ex, ey, eang, look, punching, enemy_scale, death_tint_alpha(enemy_pale_tint(), alpha));
     if (alpha > 0) {
-        draw_purple_guard(enemy->x, enemy->y,
-                          ((class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0) * alpha,
-                          enemy_scale);
+        draw_purple_guard(enemy->x, enemy->y, (enemy_class == CLASS_IZUM && egrab_parry_t > 0) * alpha, enemy_scale);
     }
 }
 

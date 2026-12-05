@@ -15,6 +15,7 @@ static void death_collapse_pose(double slot, double *x, double *y, double *ang);
 static double death_strike_pose(double slot, double base);
 static double death_tint_alpha(double tint, double alpha);
 static void death_killer_pose(double *x, double *y, double *ang);
+static void death_apply_killer_step(void);
 static double death_pick_living_remote(void);
 static double death_pick_dead_remote(void);
 static double death_remote_dying(double slot);
