@@ -19,6 +19,8 @@ static void reset_battle(void) {
     ball_reset();
     christmas_reset();
     ice_reset();
+    solo_ice_floor = 0;
+    enemy_ice_reset();
     hack_reset();
     battle_intro_reset();
     player->max_hp = astra_ability_max_hp_for(player_class, astra_ability_local());
@@ -334,6 +336,9 @@ static void init_game(void) {
     enemy->hp = enemy->max_hp;
     spawn_enemy();
     spawn_all_candies();
+    if (winter_theme_on() == 1) {
+        solo_ice_floor = (rand() % 2 == 1) ? 1 : 0;
+    }
     battle_intro_start();
 }
 
@@ -384,6 +389,7 @@ static void spawn_enemy(void) {
     enemy->mvy = 0;
     enemy->svx = 0;
     enemy->svy = 0;
+    enemy_ice_reset();
     enemy->react = enemy_human_react_min + (rand() % 100) / 100.0 * (enemy_human_react_max - enemy_human_react_min);
     enemy->speed_var = 0.85 + (rand() % 20) / 100.0;
     enemy->aim_err = 0;

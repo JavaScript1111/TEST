@@ -414,6 +414,7 @@ static const unsigned char pack_export_guide[] =
     "ebuc_elf_dispenser.png       Elf buK dispenser\n"
     "grass.png                    arena ground\n"
     "snow.png                     snow ground\n"
+    "ice.png                      solo ice ground\n"
     "snowflake.png                Santa snowflake projectile\n"
     "candy.png                    candy pickup\n"
     "event_columns.png            Columns event image\n"
@@ -452,7 +453,7 @@ static const char *pack_example_sprites[] = {
     "astra_block_punch.png", "astra_xastra_block_punch.png",
     "astra_arctic.png", "astra_arctic_punch.png", "astra_arctic_block_punch.png",
     "boss1.png", "boss1_punch.png",
-    "grass.png", "snow.png", "snowflake.png", "candy.png"
+    "grass.png", "snow.png", "ice.png", "snowflake.png", "candy.png"
 };
 #define PACK_EXAMPLE_FILES ((int)(sizeof(pack_example_sprites) / sizeof(pack_example_sprites[0])))
 

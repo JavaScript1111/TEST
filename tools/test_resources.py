@@ -257,6 +257,16 @@ def check_assets() -> None:
         "pair.punch = SANTA_ARCTIC_PUNCH_TEX" in santa_look and \
         'SANTA_ARCTIC_PUNCH_TEX = "santa_arctic_punch.png"' in santa_config, \
         "The named cape punch sprite must replace the raw upload and be wired to Arctic Santa combat"
+    ice_tex = ROOT / "assets" / "textures" / "ice.png"
+    assert ice_tex.is_file() and not (ROOT / "Без названия875_20261205161916.png").exists(), \
+        "The uploaded ice floor texture must be moved to assets/textures/ice.png"
+    ice_header = ice_tex.read_bytes()[:24]
+    assert ice_header[:8] == b"\x89PNG\r\n\x1a\n" and \
+        (int.from_bytes(ice_header[16:20], "big"), int.from_bytes(ice_header[20:24], "big")) == (256, 256), \
+        "assets/textures/ice.png must be a 256x256 PNG tile"
+    weather_src = (game / "fx" / "weather.inc").read_text(encoding="utf-8")
+    assert 'ICE_TEX = "ice.png"' in santa_config and "ICE_TEX" in weather_src and "solo_ice_active()" in weather_src, \
+        "Solo winter floor must wire ICE_TEX (ice.png) through weather.inc"
     assert (ROOT / "assets/textures/astra_block_punch.png").is_file() and \
         (ROOT / "assets/textures/astra_xastra_block_punch.png").is_file() and \
         (ROOT / "assets/textures/astra_arctic_block_punch.png").is_file(), \

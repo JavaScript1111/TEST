@@ -96,6 +96,7 @@ static void recheck_texture_flags(void) {
     candy_tex_ok = flag_live(candy_tex_ok, CANDY_TEX);
     if (winter_theme_on() == 1) {
         snow_tex_ok = flag_live(snow_tex_ok, SNOW_TEX);
+        ice_tex_ok = flag_live(ice_tex_ok, ICE_TEX);
     }
 }
 
@@ -119,7 +120,7 @@ static double textures_all_ok(void) {
         ebuc_punch_tex_ok == 0 || candy_tex_ok == 0) {
         return 0;
     }
-    if (winter_theme_on() == 1 && snow_tex_ok == 0) {
+    if (winter_theme_on() == 1 && (snow_tex_ok == 0 || ice_tex_ok == 0)) {
         return 0;
     }
     return 1;
@@ -240,6 +241,9 @@ static void reload_textures(void) {
     if (winter_theme_on() == 1 && snow_tex_ok == 0) {
         snow_tex_ok = png_load(SNOW_TEX);
     }
+    if (winter_theme_on() == 1 && ice_tex_ok == 0) {
+        ice_tex_ok = png_load(ICE_TEX);
+    }
     if (textures_all_ok() == 1) {
         tex_reload_left = 0;
     }
@@ -248,7 +252,9 @@ static void reload_textures(void) {
 static void apply_winter_theme(void) {
     if (winter_theme_on() == 1) {
         snow_tex_ok = png_load(SNOW_TEX);
+        ice_tex_ok = png_load(ICE_TEX);
         return;
     }
     snow_tex_ok = 0;
+    ice_tex_ok = 0;
 }

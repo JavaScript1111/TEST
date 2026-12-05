@@ -33,6 +33,8 @@
 ```
 TEXTURE_NAMES.txt
 grass.png
+snow.png
+ice.png
 ordinary.png
 ordinary_punch.png
 ...

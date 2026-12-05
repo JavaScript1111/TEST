@@ -9,6 +9,8 @@ static void update_aim(void);
 static void follow_punch(void);
 static double enemy_freeze_factor(void);
 static void freeze_enemy(double t, double slow);
+static void enemy_ice_reset(void);
+static void enemy_ice_coast(void);
 static void enemy_move(double vx, double vy);
 static void enemy_face_motion(void);
 static void enemy_track_player(void);

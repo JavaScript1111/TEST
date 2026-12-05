@@ -11622,6 +11622,119 @@ int main(void) {
         assert(enemy_xmas_balls[0].active == 0 && player->hp < 20.0);
         christmas_reset();
 
+        /* Offline (Solo) winter floor: 50/50 snow vs ice per round, online stays snow,
+         * and both player and enemy slide on ice. */
+        {
+            double s_link = stub_link, s_mode = theme_mode, s_chosen = theme_chosen;
+            double s_snow_ok = snow_tex_ok, s_ice_ok = ice_tex_ok;
+            stub_link = 1;
+            stub_christmas = 1;
+            theme_chosen = 1;
+            theme_mode = 1;
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            assert(winter_theme_on() == 1);
+
+            srand(4242);
+            int ice_rounds = 0;
+            for (int r = 0; r < 400; r++) {
+                game_state = ST_SOLO;
+                init_game();
+                if (solo_ice_floor == 1) {
+                    ice_rounds++;
+                    assert(solo_ice_active() == 1);
+                    assert(strcmp(arena_ground_tex(), ICE_TEX) == 0);
+                    assert(arena_ground_rgb() == ice_ground_rgb);
+                } else {
+                    assert(solo_ice_active() == 0);
+                    assert(strcmp(arena_ground_tex(), SNOW_TEX) == 0);
+                    assert(arena_ground_rgb() == snow_ground_rgb);
+                }
+            }
+            assert(ice_rounds >= 150 && ice_rounds <= 250);
+
+            /* Online always keeps snow and disables ice sliding even if solo_ice_floor was 1. */
+            solo_ice_floor = 1;
+            game_state = ST_ONLINE;
+            assert(solo_ice_active() == 0);
+            assert(strcmp(arena_ground_tex(), SNOW_TEX) == 0);
+
+            /* Measure player stopping distance on snow vs ice. */
+            dt = 1.0 / 60.0;
+            game_state = ST_SOLO;
+            reset_battle();
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            solo_ice_floor = 0;
+            player->x = 240;
+            player->y = 360;
+            player_vel_reset();
+            joy_touch(joy.x + joy.r, joy.y, 0, 11);
+            for (int f = 0; f < 40; f++) {
+                move_player();
+            }
+            double snow_release_x = player->x;
+            joy_touch(joy.x + joy.r, joy.y, 1, 11);
+            for (int f = 0; f < 70; f++) {
+                move_player();
+            }
+            double snow_slide_dist = player->x - snow_release_x;
+
+            reset_battle();
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            solo_ice_floor = 1;
+            player->x = 240;
+            player->y = 360;
+            player_vel_reset();
+            joy_touch(joy.x + joy.r, joy.y, 0, 12);
+            for (int f = 0; f < 40; f++) {
+                move_player();
+            }
+            /* Turning 90 degrees on ice preserves horizontal drift while curving upward. */
+            double pre_turn_vx = player_vx;
+            assert(pre_turn_vx > 150.0);
+            joy_touch(joy.x, joy.y - joy.r, 2, 12);
+            move_player();
+            assert(player_vx > pre_turn_vx * 0.7 && player_vy < 0.0);
+            double ice_release_x = player->x;
+            joy_touch(joy.x, joy.y - joy.r, 1, 12);
+            for (int f = 0; f < 70; f++) {
+                move_player();
+            }
+            double ice_slide_dist = hypot(player->x - ice_release_x, player->y - 360.0);
+            assert(ice_slide_dist > snow_slide_dist * 4.0 && ice_slide_dist > 70.0);
+
+            /* Measure enemy coasting on ice during attack windup vs snow (where it stops immediately). */
+            reset_battle();
+            game_state = ST_SOLO;
+            solo_ice_floor = 1;
+            enemy->x = 300;
+            enemy->y = 360;
+            player->x = 560;
+            player->y = 360;
+            enemy_ice_reset();
+            for (int f = 0; f < 30; f++) {
+                enemy_move(bot_speed, 0);
+            }
+            assert(enemy_ice_vx > 120.0);
+            double enemy_before_coast = enemy->x;
+            enemy->state = 5;
+            enemy->state_time = 0.35;
+            for (int f = 0; f < 18; f++) {
+                update_enemy();
+            }
+            assert(enemy->x - enemy_before_coast > 30.0);
+
+            solo_ice_floor = 0;
+            enemy_ice_reset();
+            stub_link = s_link;
+            theme_mode = s_mode;
+            theme_chosen = s_chosen;
+            snow_tex_ok = s_snow_ok;
+            ice_tex_ok = s_ice_ok;
+        }
+
         stub_christmas = saved_xmas;
         dt = saved_dt;
         finished = saved_fin;

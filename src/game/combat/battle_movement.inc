@@ -48,6 +48,75 @@ static void player_vel_reset(void) {
 
 static void player_walk_move(double spd) {
     double jm = sqrt(joy.dx * joy.dx + joy.dy * joy.dy);
+    if (solo_ice_active() == 1) {
+        double top = spd * ice_speed_mult;
+        double tx = 0;
+        double ty = 0;
+        if (jm > 0.15) {
+            player_dir_x = joy.dx / jm;
+            player_dir_y = joy.dy / jm;
+            tx = player_dir_x * top;
+            ty = player_dir_y * top;
+            player->angle = atan2(joy.dy, joy.dx);
+        }
+        double dvx = tx - player_vx;
+        double dvy = ty - player_vy;
+        double dm = sqrt(dvx * dvx + dvy * dvy);
+        double rate;
+        if (jm > 0.15) {
+            player_stop_from = 0;
+            rate = (top > 1 ? top : 1) / (ice_accel_time > 0.001 ? ice_accel_time : 0.001);
+        } else {
+            double cur = sqrt(player_vx * player_vx + player_vy * player_vy);
+            if (player_stop_from <= 0) {
+                player_stop_from = cur;
+            }
+            rate = player_stop_from / (ice_stop_time > 0.001 ? ice_stop_time : 0.001);
+        }
+        double step_v = rate * dt;
+        if (step_v < 0) {
+            step_v = 0;
+        }
+        if (dm <= step_v || dm <= 0.0001) {
+            player_vx = tx;
+            player_vy = ty;
+            if (jm <= 0.15) {
+                player_stop_from = 0;
+            }
+        } else {
+            player_vx = player_vx + dvx / dm * step_v;
+            player_vy = player_vy + dvy / dm * step_v;
+        }
+        double vmag = sqrt(player_vx * player_vx + player_vy * player_vy);
+        double max_ice_v = top * 1.35;
+        if (vmag > max_ice_v && vmag > 0.0001) {
+            player_vx = player_vx / vmag * max_ice_v;
+            player_vy = player_vy / vmag * max_ice_v;
+            vmag = max_ice_v;
+        }
+        ice_move_body(&player->x, &player->y, player_half(),
+                      player->x + player_vx * dt, player->y + player_vy * dt);
+        if (player->x < player->size) {
+            player->x = player->size;
+            if (player_vx < 0) player_vx = 0;
+        }
+        if (player->x > battle_world_w() - player->size) {
+            player->x = battle_world_w() - player->size;
+            if (player_vx > 0) player_vx = 0;
+        }
+        if (player->y < player->size) {
+            player->y = player->size;
+            if (player_vy < 0) player_vy = 0;
+        }
+        if (player->y > battle_world_h() - player->size) {
+            player->y = battle_world_h() - player->size;
+            if (player_vy > 0) player_vy = 0;
+        }
+        if (vmag > 1) {
+            tick_dust(player_vx / vmag, player_vy / vmag, vmag / (top > 1 ? top : 1));
+        }
+        return;
+    }
     double have = sqrt(player_vx * player_vx + player_vy * player_vy);
     double want = 0;
     double step, rate;
@@ -323,6 +392,61 @@ static void freeze_enemy(double t, double slow) {
     }
 }
 
+static void enemy_ice_reset(void) {
+    enemy_ice_vx = 0;
+    enemy_ice_vy = 0;
+    enemy_ice_stop_from = 0;
+    enemy_ice_moved = 0;
+}
+
+static void enemy_ice_coast(void) {
+    if (solo_ice_active() == 0 || enemy_ice_moved == 1) {
+        return;
+    }
+    double cur = sqrt(enemy_ice_vx * enemy_ice_vx + enemy_ice_vy * enemy_ice_vy);
+    if (cur <= 0.0001) {
+        enemy_ice_vx = 0;
+        enemy_ice_vy = 0;
+        enemy_ice_stop_from = 0;
+        return;
+    }
+    if (enemy_ice_stop_from <= 0) {
+        enemy_ice_stop_from = cur;
+    }
+    double step = (enemy_ice_stop_from / (ice_stop_time > 0.001 ? ice_stop_time : 0.001)) * dt;
+    if (cur <= step) {
+        enemy_ice_vx = 0;
+        enemy_ice_vy = 0;
+        enemy_ice_stop_from = 0;
+        return;
+    }
+    double next = cur - step;
+    enemy_ice_vx = enemy_ice_vx / cur * next;
+    enemy_ice_vy = enemy_ice_vy / cur * next;
+    enemy->mvx = enemy_ice_vx;
+    enemy->mvy = enemy_ice_vy;
+    enemy_ice_moved = 1;
+    ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(),
+                        enemy->x + enemy_ice_vx * dt, enemy->y + enemy_ice_vy * dt);
+    if (enemy->x < enemy->size) {
+        enemy->x = enemy->size;
+        if (enemy_ice_vx < 0) enemy_ice_vx = 0;
+    }
+    if (enemy->x > battle_world_w() - enemy->size) {
+        enemy->x = battle_world_w() - enemy->size;
+        if (enemy_ice_vx > 0) enemy_ice_vx = 0;
+    }
+    if (enemy->y < enemy->size) {
+        enemy->y = enemy->size;
+        if (enemy_ice_vy < 0) enemy_ice_vy = 0;
+    }
+    if (enemy->y > battle_world_h() - enemy->size) {
+        enemy->y = battle_world_h() - enemy->size;
+        if (enemy_ice_vy > 0) enemy_ice_vy = 0;
+    }
+    tick_enemy_dust(enemy->mvx, enemy->mvy);
+}
+
 static void enemy_move(double vx, double vy) {
     double f = CUBE_SPEED_MULT * enemy_freeze_factor() * enemy->speed_var;
     /* The junk pile and the ice cubes both bend the route: the bot walks
@@ -337,6 +461,67 @@ static void enemy_move(double vx, double vy) {
     }
     if (enemy_codecracker_overclock_active() == 1) {
         f = f * enemy_codecracker_speed_mult;
+    }
+    if (solo_ice_active() == 1) {
+        double tx = vx * f * ice_speed_mult;
+        double ty = vy * f * ice_speed_mult;
+        double top_ref = bot_speed * CUBE_SPEED_MULT * ice_speed_mult;
+        double dvx = tx - enemy_ice_vx;
+        double dvy = ty - enemy_ice_vy;
+        double dm = sqrt(dvx * dvx + dvy * dvy);
+        double rate;
+        if (vx * vx + vy * vy > 1.0) {
+            enemy_ice_stop_from = 0;
+            rate = (top_ref > 1 ? top_ref : 1) / (ice_accel_time > 0.001 ? ice_accel_time : 0.001);
+        } else {
+            double cur = sqrt(enemy_ice_vx * enemy_ice_vx + enemy_ice_vy * enemy_ice_vy);
+            if (enemy_ice_stop_from <= 0) {
+                enemy_ice_stop_from = cur;
+            }
+            rate = enemy_ice_stop_from / (ice_stop_time > 0.001 ? ice_stop_time : 0.001);
+        }
+        double step_v = rate * dt;
+        if (dm <= step_v || dm <= 0.0001) {
+            enemy_ice_vx = tx;
+            enemy_ice_vy = ty;
+            if (vx * vx + vy * vy <= 1.0) {
+                enemy_ice_stop_from = 0;
+            }
+        } else {
+            enemy_ice_vx = enemy_ice_vx + dvx / dm * step_v;
+            enemy_ice_vy = enemy_ice_vy + dvy / dm * step_v;
+        }
+        double emag = sqrt(enemy_ice_vx * enemy_ice_vx + enemy_ice_vy * enemy_ice_vy);
+        double emax = top_ref * 1.35;
+        if (emag > emax && emag > 0.0001) {
+            enemy_ice_vx = enemy_ice_vx / emag * emax;
+            enemy_ice_vy = enemy_ice_vy / emag * emax;
+        }
+        enemy->mvx = enemy_ice_vx;
+        enemy->mvy = enemy_ice_vy;
+        enemy->svx = vx;
+        enemy->svy = vy;
+        enemy_ice_moved = 1;
+        ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(),
+                            enemy->x + enemy_ice_vx * dt, enemy->y + enemy_ice_vy * dt);
+        if (enemy->x < enemy->size) {
+            enemy->x = enemy->size;
+            if (enemy_ice_vx < 0) enemy_ice_vx = 0;
+        }
+        if (enemy->x > battle_world_w() - enemy->size) {
+            enemy->x = battle_world_w() - enemy->size;
+            if (enemy_ice_vx > 0) enemy_ice_vx = 0;
+        }
+        if (enemy->y < enemy->size) {
+            enemy->y = enemy->size;
+            if (enemy_ice_vy < 0) enemy_ice_vy = 0;
+        }
+        if (enemy->y > battle_world_h() - enemy->size) {
+            enemy->y = battle_world_h() - enemy->size;
+            if (enemy_ice_vy > 0) enemy_ice_vy = 0;
+        }
+        tick_enemy_dust(enemy->mvx, enemy->mvy);
+        return;
     }
     enemy->mvx = vx * f;
     enemy->mvy = vy * f;

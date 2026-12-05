@@ -88,6 +88,10 @@ static void update_enemy(void) {
     enemy_track_player();
     enemy->mvx = 0;
     enemy->mvy = 0;
+    enemy_ice_moved = 0;
+    if (solo_ice_active() == 0) {
+        enemy_ice_reset();
+    }
     if (enemy->freeze > 0) {
         enemy->freeze = enemy->freeze - dt;
         if (enemy->freeze < 0) {
@@ -129,6 +133,7 @@ static void update_enemy(void) {
         }
     }
     if (enemy->stun > 0) {
+        enemy_ice_reset();
         enemy->stun = tick_down(enemy->stun);
         return;
     }
@@ -144,6 +149,7 @@ static void update_enemy(void) {
     double pr = player_half();
     double reach = punch_forward_offset + enemy_punch_reach + pr;
     if (enemy->state == 5) {
+        enemy_ice_coast();
         enemy_face_player();
         enemy->state_time = enemy->state_time - dt;
         if (enemy->state_time <= 0) {
@@ -158,6 +164,7 @@ static void update_enemy(void) {
         return;
     }
     if (enemy->state == 2) {
+        enemy_ice_coast();
         enemy_punch_x = enemy->x;
         enemy_punch_y = enemy->y;
         enemy_punch_dx = cos(enemy->angle);
@@ -212,6 +219,8 @@ static void update_enemy(void) {
         if (enemy_free_window() == 0 && d < reach * 0.85) {
             enemy_predict(0);
             enemy_engage(reach * 0.95);
+        } else {
+            enemy_ice_coast();
         }
         enemy_face_player();
         if (enemy->state_time <= 0) {

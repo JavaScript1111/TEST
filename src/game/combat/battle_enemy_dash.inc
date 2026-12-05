@@ -313,6 +313,7 @@ static void enemy_activate_second_life(void) {
     }
     enemy->x = best_x;
     enemy->y = best_y;
+    enemy_ice_reset();
     enemy->hp = enemy->max_hp;
     enemy_revived = 1;
     enemy_revive_prot = enemy_revive_prot_time;
@@ -337,6 +338,13 @@ static double enemy_tick_quick_dash(void) {
                 enemy_quick_dash_boost_t = quick_dash_boost_time;
             }
             enemy_quick_dash_boost_suppressed = 0;
+            if (solo_ice_active() == 1) {
+                double carry = bot_speed * CUBE_SPEED_MULT * ice_speed_mult * 1.25;
+                enemy_ice_vx = enemy_quick_dash_dx * carry;
+                enemy_ice_vy = enemy_quick_dash_dy * carry;
+                enemy_ice_stop_from = 0;
+                enemy_ice_moved = 1;
+            }
         }
         return 1;
     }

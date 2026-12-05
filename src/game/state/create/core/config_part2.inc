@@ -97,6 +97,7 @@ EBUC_TEX = "ebuc.png";
 EBUC_PUNCH_TEX = "ebuc_punch.png";
 DESPENSER_TEX = "dispenser.png";
 SNOW_TEX = "snow.png";
+ICE_TEX = "ice.png";
 AZUM_ZOMBIE_TEX = "zombie_azum.png";
 PUNCH_SOUND = "punch.wav";
 DASH_SOUND = "dash.wav";
@@ -142,3 +143,6 @@ ST_BPASS = 16;
 /* Acceleration and braking durations in seconds. */
 walk_accel_time = 0.08;
 walk_stop_time = 0.08;
+ice_accel_time = 0.44;
+ice_stop_time = 0.88;
+ice_speed_mult = 1.08;

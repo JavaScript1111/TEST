@@ -209,6 +209,7 @@ double astra_skin;
 double arena_tile_size;
 double grass_tex_ok;
 double snow_tex_ok;
+double ice_tex_ok;
 double snow_t;
 double candy_tex_ok;
 double winter_theme;

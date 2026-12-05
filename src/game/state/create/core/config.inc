@@ -218,6 +218,7 @@ astra_skin = 0;
 arena_tile_size = 256;
 grass_tex_ok = 0;
 snow_tex_ok = 0;
+ice_tex_ok = 0;
 snow_t = 0;
 candy_tex_ok = 0;
 winter_theme = 0;
