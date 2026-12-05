@@ -339,7 +339,7 @@ static double enemy_tick_quick_dash(void) {
             }
             enemy_quick_dash_boost_suppressed = 0;
             if (solo_ice_active() == 1) {
-                double carry = bot_speed * CUBE_SPEED_MULT * ice_speed_mult * 1.25;
+                double carry = bot_speed * CUBE_SPEED_MULT * ice_speed_mult * 1.08;
                 enemy_ice_vx = enemy_quick_dash_dx * carry;
                 enemy_ice_vy = enemy_quick_dash_dy * carry;
                 enemy_ice_stop_from = 0;

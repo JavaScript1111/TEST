@@ -2818,7 +2818,7 @@ static void test_battle_intro(void) {
     event_mode = 0;
     player_class = CLASS_ORDINARY;
     cheat_speed = 0;
-    assert(fabs(CUBE_SPEED_MULT - 1.56) < 1e-9);
+    assert(fabs(CUBE_SPEED_MULT - 1.32) < 1e-9);
     assert(fabs(player_walk_speed() - joy_speed * CUBE_SPEED_MULT) < 1e-9);
 
     game_state = saved_state;
@@ -11480,7 +11480,7 @@ int main(void) {
         double saved_state = game_state, saved_pcls = player_class, saved_ecls = enemy_class;
         double saved_dt = dt, saved_xmas = stub_christmas, saved_fin = finished;
         assert(strcmp(STUDIO_NAME, "CUBIC TEAM") == 0);
-        assert(fabs(CUBE_SPEED_MULT - 1.56) < 1e-9);
+        assert(fabs(CUBE_SPEED_MULT - 1.32) < 1e-9);
         assert(fabs(azum_dash_delay - 0.22) < 1e-9);
 
         /* 1st super pad is purple (SUPER_PAD_FIRST_COL), 2nd is green (SUPER_PAD_SECOND_COL) across classes. */
@@ -11705,7 +11705,7 @@ int main(void) {
                 move_player();
             }
             double ice_slide_dist = hypot(player->x - ice_release_x, player->y - 360.0);
-            assert(ice_slide_dist > snow_slide_dist * 4.0 && ice_slide_dist > 70.0);
+            assert(ice_slide_dist > snow_slide_dist * 2.5 && ice_slide_dist > 32.0 && ice_slide_dist < 80.0);
 
             /* Measure enemy coasting on ice during attack windup vs snow (where it stops immediately). */
             reset_battle();
@@ -11726,7 +11726,7 @@ int main(void) {
             for (int f = 0; f < 18; f++) {
                 update_enemy();
             }
-            assert(enemy->x - enemy_before_coast > 30.0);
+            assert(enemy->x - enemy_before_coast > 20.0 && enemy->x - enemy_before_coast < 75.0);
 
             solo_ice_floor = 0;
             enemy_ice_reset();
@@ -11847,7 +11847,7 @@ int main(void) {
         player_class = saved_pcls;
         enemy_class = saved_ecls;
         game_state = saved_state;
-        puts("Cubic Team, +30% speed, bigger quick dash, Azum windup, purple/green pads, and enemy AI upgrades OK");
+        puts("Cubic Team, +10% speed, gentler ice slide, bigger quick dash, Azum windup, purple/green pads, and enemy AI upgrades OK");
     }
     state_destroy();
     state_ready = 0;

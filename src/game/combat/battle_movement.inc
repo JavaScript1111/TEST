@@ -88,7 +88,7 @@ static void player_walk_move(double spd) {
             player_vy = player_vy + dvy / dm * step_v;
         }
         double vmag = sqrt(player_vx * player_vx + player_vy * player_vy);
-        double max_ice_v = top * 1.35;
+        double max_ice_v = top * 1.12;
         if (vmag > max_ice_v && vmag > 0.0001) {
             player_vx = player_vx / vmag * max_ice_v;
             player_vy = player_vy / vmag * max_ice_v;
@@ -492,7 +492,7 @@ static void enemy_move(double vx, double vy) {
             enemy_ice_vy = enemy_ice_vy + dvy / dm * step_v;
         }
         double emag = sqrt(enemy_ice_vx * enemy_ice_vx + enemy_ice_vy * enemy_ice_vy);
-        double emax = top_ref * 1.35;
+        double emax = top_ref * 1.12;
         if (emag > emax && emag > 0.0001) {
             enemy_ice_vx = enemy_ice_vx / emag * emax;
             enemy_ice_vy = enemy_ice_vy / emag * emax;

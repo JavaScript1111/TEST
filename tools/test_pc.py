@@ -558,7 +558,7 @@ def test_ball(assets: Path) -> None:
             return parse_reports(result.stdout)
 
         hit_foe = fight("brick_hit", [
-            "--stick", "910:0.8:-0.6", "--stick", "920:0:0",  # face diagonally toward walls + foe
+            "--stick", "910:0.6:-0.8", "--stick", "920:0:0",  # face diagonally toward walls + foe
             "--touch", "930:292:690:0:7", "--report", "935",
             "--touch", "940:292:690:1:7",
             "--report", "1450",

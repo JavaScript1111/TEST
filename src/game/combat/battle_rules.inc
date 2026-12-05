@@ -1,4 +1,4 @@
-#define CUBE_SPEED_MULT 1.56
+#define CUBE_SPEED_MULT 1.32
 
 static FighterSpritePair look_sprite_pair(double look) {
     FighterSpritePair pair = {"", ""};

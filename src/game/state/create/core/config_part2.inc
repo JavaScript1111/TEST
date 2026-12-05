@@ -143,6 +143,6 @@ ST_BPASS = 16;
 /* Acceleration and braking durations in seconds. */
 walk_accel_time = 0.08;
 walk_stop_time = 0.08;
-ice_accel_time = 0.44;
-ice_stop_time = 0.88;
-ice_speed_mult = 1.08;
+ice_accel_time = 0.20;
+ice_stop_time = 0.36;
+ice_speed_mult = 1.04;
