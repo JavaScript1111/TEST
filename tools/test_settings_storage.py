@@ -394,19 +394,47 @@ static int run_auth_switch(const char *dir, const char *url, const char *fresh_d
     net_local_profile_logout();
 
     /* The private extra-password hash survives a fresh settings directory:
-     * only the account owner can restore it after reinstall. */
+     * only the account owner can restore it after reinstall, regardless of nick casing. */
     assert(net_auth(url, "CloudSwitch", "pass1234") == NET_LOGIN_OK);
     assert(net_save_pin2(1234567) == 1);
     net_logout();
     net_set_data_path(fresh_dir);
-    st_lock();
-    st.loaded = 0;
-    st.has_file = 0;
-    st_unlock();
+    assert(net_load_pin2() == 0);
+    assert(net_auth(url, "cloudswitch", "pass1234") == NET_LOGIN_OK);
+    assert(net_load_pin2() == 1234567);
+
+    /* Multi-account switching keeps each account's extra password independent. */
+    assert(net_auth(url, "SecondAcct", "pass5678") == NET_LOGIN_OK);
     assert(net_load_pin2() == 0);
     assert(net_auth(url, "CloudSwitch", "pass1234") == NET_LOGIN_OK);
     assert(net_load_pin2() == 1234567);
     puts("native auth switch: local saves remain independent and private PIN restores from the cloud after reinstall");
+    return 0;
+}
+
+static int run_pin2_compat(const char *legacy_dir, const char *future_dir, const char *reinstall_dir, const char *url) {
+    net_set_firebase_key("test-key");
+    /* 1. Legacy pre-cloud / case-mismatched settings.dat (pin2_nick in lowercase, canonical user in MixedCase)
+     *    migrates into the account without wiping pin2 to 0, and pushes to cloud for future installs. */
+    net_set_data_path(legacy_dir);
+    assert(net_load_pin2() == 7654321);
+    assert(net_auth(url, "MixedCase", "pass1234") == NET_LOGIN_OK);
+    assert(net_load_pin2() == 7654321);
+    net_logout();
+
+    net_set_data_path(reinstall_dir);
+    assert(net_load_pin2() == 0);
+    assert(net_auth(url, "mixedcase", "pass1234") == NET_LOGIN_OK);
+    assert(net_load_pin2() == 7654321);
+    net_logout();
+
+    /* 2. Forward compatibility: future version fields in pin2_accounts.dat and settings.dat survive saves. */
+    net_set_data_path(future_dir);
+    assert(net_load_pin2() == 424242);
+    net_save_music_volume(55);
+    assert(net_load_music_volume() == 55);
+    assert(net_load_pin2() == 424242);
+    puts("native pin2 compat: legacy migration, case-insensitive sync, multi-account vault, and forward-version preservation OK");
     return 0;
 }
 
@@ -427,6 +455,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "local-write") == 0) return run_local_write(argv[2]);
     if (strcmp(argv[1], "local-restore") == 0) return run_local_restore(argv[2]);
     if (strcmp(argv[1], "auth-switch") == 0 && argc >= 5) return run_auth_switch(argv[2], argv[3], argv[4]);
+    if (strcmp(argv[1], "pin2-compat") == 0 && argc >= 6) return run_pin2_compat(argv[2], argv[3], argv[4], argv[5]);
     fprintf(stderr, "unknown mode '%s'\n", argv[1]);
     return 2;
 }
@@ -559,6 +588,27 @@ def main():
         try:
             wait_for_server(port)
             subprocess.run([*run, "auth-switch", str(switch_dir), f"http://127.0.0.1:{port}", str(fresh_dir)], check=True)
+            compat_legacy = temp / "pin2-legacy"
+            compat_future = temp / "pin2-future"
+            compat_reinstall = temp / "pin2-reinstall"
+            compat_legacy.mkdir()
+            compat_future.mkdir()
+            compat_reinstall.mkdir()
+            (compat_legacy / "settings.dat").write_text("lang 1\npin2 7654321\npin2_nick mixedcase\n", encoding="utf-8")
+            (compat_future / "settings.dat").write_text("lang 1\npin2 0\npin2_nick FutureUser\nfuture_setting 9\n", encoding="utf-8")
+            (compat_future / "pin2_accounts.dat").write_text(
+                "version 3\naccount futureuser FutureUser 424242 0 v3_meta_token\nfuture_policy strict\n",
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [*run, "pin2-compat", str(compat_legacy), str(compat_future), str(compat_reinstall), f"http://127.0.0.1:{port}"],
+                check=True,
+            )
+            rewritten_vault = (compat_future / "pin2_accounts.dat").read_text(encoding="utf-8")
+            rewritten_future_settings = (compat_future / "settings.dat").read_text(encoding="utf-8")
+            assert "version 3" in rewritten_vault and "v3_meta_token" in rewritten_vault, rewritten_vault
+            assert "future_policy strict" in rewritten_vault and "424242" in rewritten_vault, rewritten_vault
+            assert "future_setting 9" in rewritten_future_settings and "pin2 424242" in rewritten_future_settings, rewritten_future_settings
         finally:
             server.terminate()
             try:

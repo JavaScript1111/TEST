@@ -310,27 +310,201 @@ static void pc_exe_dir(char *out, size_t cap) {
 #endif
 }
 
-/* Resolve save directory next to executable unless overridden by --data or PC_DATA_PATH. */
-static void pc_data_dir(const char *dir, char *out, size_t cap) {
-    const char *fallback =
-#ifdef PC_DATA_PATH
-        PC_DATA_PATH;
-#else
-        "cb4_data";
-#endif
-    if (dir && *dir)
-        snprintf(out, cap, "%s", dir);
-    else if (fallback[0] == '/' || fallback[1] == ':')
-        snprintf(out, cap, "%s", fallback);
-    else {
-        char exe_dir[1024];
-        pc_exe_dir(exe_dir, sizeof(exe_dir));
-        snprintf(out, cap, "%s/%s", exe_dir, fallback);
-    }
+static void pc_mkdir_one(const char *p) {
+    if (!p || !*p)
+        return;
 #ifdef _WIN32
-    CreateDirectoryA(out, NULL);
+    CreateDirectoryA(p, NULL);
 #else
-    mkdir(out, 0755);
+    mkdir(p, 0755);
+#endif
+}
+
+static int pc_file_exists_at(const char *path) {
+    FILE *f = path && *path ? fopen(path, "rb") : NULL;
+    if (!f)
+        return 0;
+    fclose(f);
+    return 1;
+}
+
+static void pc_copy_file_if_missing(const char *src_dir, const char *dst_dir, const char *name) {
+    char src[1280], dst[1280], buf[4096];
+    FILE *in, *out;
+    size_t n;
+    snprintf(src, sizeof(src), "%s/%s", src_dir, name);
+    snprintf(dst, sizeof(dst), "%s/%s", dst_dir, name);
+    if (strcmp(src, dst) == 0 || pc_file_exists_at(dst))
+        return;
+    in = fopen(src, "rb");
+    if (!in)
+        return;
+    out = fopen(dst, "wb");
+    if (!out) {
+        fclose(in);
+        return;
+    }
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n)
+            break;
+    }
+    fclose(out);
+    fclose(in);
+}
+
+static int pc_read_settings_pin2(const char *settings_path, int *out_pin2, char *out_nick, size_t nick_cap) {
+    char line[160];
+    FILE *f = fopen(settings_path, "r");
+    int p2 = 0;
+    if (out_pin2)
+        *out_pin2 = 0;
+    if (out_nick && nick_cap > 0)
+        out_nick[0] = 0;
+    if (!f)
+        return 0;
+    while (fgets(line, sizeof(line), f)) {
+        int val = 0;
+        char nk[32] = "";
+        if (sscanf(line, "pin2 %d", &val) == 1)
+            p2 = val > 0 ? val : 0;
+        else if (out_nick && nick_cap > 1 && sscanf(line, "pin2_nick %31s", nk) == 1)
+            snprintf(out_nick, nick_cap, "%s", nk);
+    }
+    fclose(f);
+    if (out_pin2)
+        *out_pin2 = p2;
+    return 1;
+}
+
+static void pc_recover_legacy_pin2(const char *src_dir, const char *dst_dir) {
+    char src_set[1280], src_auth[1280], dst_set[1280], dst_vault[1280];
+    char leg_nick[32] = "", dst_nick[32] = "";
+    int leg_pin2 = 0, dst_pin2 = 0;
+    snprintf(src_set, sizeof(src_set), "%s/settings.dat", src_dir);
+    snprintf(src_auth, sizeof(src_auth), "%s/auth.dat", src_dir);
+    snprintf(dst_set, sizeof(dst_set), "%s/settings.dat", dst_dir);
+    snprintf(dst_vault, sizeof(dst_vault), "%s/pin2_accounts.dat", dst_dir);
+    if (strcmp(src_set, dst_set) == 0 || pc_file_exists_at(dst_vault))
+        return;
+    if (!pc_read_settings_pin2(src_set, &leg_pin2, leg_nick, sizeof(leg_nick)) || leg_pin2 <= 0)
+        return;
+    if (!pc_read_settings_pin2(dst_set, &dst_pin2, dst_nick, sizeof(dst_nick)) || dst_pin2 > 0)
+        return;
+    if (!leg_nick[0]) {
+        FILE *af = fopen(src_auth, "r");
+        if (af) {
+            if (fscanf(af, "%31s", leg_nick) != 1)
+                leg_nick[0] = 0;
+            fclose(af);
+        }
+    }
+    if (!leg_nick[0] && dst_nick[0])
+        snprintf(leg_nick, sizeof(leg_nick), "%s", dst_nick);
+    if (leg_nick[0]) {
+        char low[32];
+        size_t i = 0;
+        FILE *vf;
+        for (; leg_nick[i] && i + 1 < sizeof(low); i++) {
+            char c = leg_nick[i];
+            low[i] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+        }
+        low[i] = 0;
+        vf = fopen(dst_vault, "wb");
+        if (vf) {
+            fprintf(vf, "version 1\naccount %s %s %d 0\n", low, leg_nick, leg_pin2);
+            fclose(vf);
+        }
+    }
+}
+
+static void pc_migrate_from_dir(const char *src_dir, const char *dst_dir) {
+    static const char *const names[] = {
+        "settings.dat", "pin2_accounts.dat", "auth.dat", "progress.dat",
+        "achievements.dat", "promo.dat", "progress.dirty", "local_profile.dat"
+    };
+    size_t i;
+    if (!src_dir || !*src_dir || !dst_dir || !*dst_dir || strcmp(src_dir, dst_dir) == 0)
+        return;
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        pc_copy_file_if_missing(src_dir, dst_dir, names[i]);
+    }
+    pc_recover_legacy_pin2(src_dir, dst_dir);
+#ifdef _WIN32
+    {
+        char pattern[1280];
+        WIN32_FIND_DATAA fd;
+        HANDLE h;
+        snprintf(pattern, sizeof(pattern), "%s/local_*", src_dir);
+        h = FindFirstFileA(pattern, &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                    pc_copy_file_if_missing(src_dir, dst_dir, fd.cFileName);
+                }
+            } while (FindNextFileA(h, &fd));
+            FindClose(h);
+        }
+    }
+#endif
+}
+
+/* Resolve persistent user save directory unless overridden by --data or PC_DATA_PATH,
+ * migrating legacy cb4_data saves so updates across folders/versions keep extra passwords and progress. */
+static void pc_data_dir(const char *dir, char *out, size_t cap) {
+    char exe_dir[1024], leg[1280];
+    if (dir && *dir) {
+        snprintf(out, cap, "%s", dir);
+        pc_mkdir_one(out);
+        return;
+    }
+#ifdef PC_DATA_PATH
+    if (PC_DATA_PATH[0] == '/' || (PC_DATA_PATH[0] && PC_DATA_PATH[1] == ':')) {
+        snprintf(out, cap, "%s", PC_DATA_PATH);
+    } else {
+        pc_exe_dir(exe_dir, sizeof(exe_dir));
+        snprintf(out, cap, "%s/%s", exe_dir, PC_DATA_PATH);
+    }
+    pc_mkdir_one(out);
+    return;
+#else
+    pc_exe_dir(exe_dir, sizeof(exe_dir));
+#ifdef _WIN32
+    {
+        const char *appdata = getenv("APPDATA");
+        if (!appdata || !*appdata)
+            appdata = getenv("LOCALAPPDATA");
+        if (appdata && *appdata) {
+            char parent_dir[1024];
+            snprintf(parent_dir, sizeof(parent_dir), "%s/CubicTeam", appdata);
+            pc_mkdir_one(parent_dir);
+            snprintf(out, cap, "%s/CubicBattle4", parent_dir);
+        } else {
+            snprintf(out, cap, "%s/cb4_data", exe_dir);
+        }
+    }
+#else
+    snprintf(out, cap, "%s/cb4_data", exe_dir);
+#endif
+    pc_mkdir_one(out);
+    snprintf(leg, sizeof(leg), "%s/cb4_data", exe_dir);
+    pc_migrate_from_dir(leg, out);
+    pc_migrate_from_dir("cb4_data", out);
+    snprintf(leg, sizeof(leg), "%s/../cb4_data", exe_dir);
+    pc_migrate_from_dir(leg, out);
+#ifdef _WIN32
+    {
+        const char *roam = getenv("APPDATA");
+        const char *loc = getenv("LOCALAPPDATA");
+        if (roam && *roam) {
+            snprintf(leg, sizeof(leg), "%s/CubicBattle4", roam);
+            pc_migrate_from_dir(leg, out);
+        }
+        if (loc && *loc) {
+            snprintf(leg, sizeof(leg), "%s/CubicBattle4", loc);
+            pc_migrate_from_dir(leg, out);
+        }
+    }
+#endif
 #endif
 }
 

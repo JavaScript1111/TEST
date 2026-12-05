@@ -152,7 +152,7 @@ double net_auth(const char *url, const char *nick, const char *pass) {
             }
             clear_local_pg_on_account_switch(active_nick);
             net_auth_session_ok(active_nick, pass);
-            if (!settings_pin2_sync_from_cloud(active_nick)) {
+            if (!settings_pin2_sync_from_cloud_ex(active_nick, nick)) {
                 net_logout();
                 return (double)NET_ERROR;
             }
@@ -169,7 +169,7 @@ double net_auth(const char *url, const char *nick, const char *pass) {
             lg.status = NET_LOGIN_OK;
             lg_unlock();
             session_save(active_nick, pass);
-            if (!settings_pin2_sync_from_cloud(active_nick)) {
+            if (!settings_pin2_sync_from_cloud_ex(active_nick, nick)) {
                 net_logout();
                 return (double)NET_ERROR;
             }
@@ -200,6 +200,7 @@ double net_auth(const char *url, const char *nick, const char *pass) {
         }
         clear_local_pg_on_account_switch(active_nick);
         net_auth_session_ok(active_nick, pass);
+        settings_pin2_sync_from_cloud_ex(active_nick, nick);
         LOG("registered and logged in: '%s'", active_nick);
         return (double)NET_LOGIN_OK;
     }
@@ -217,6 +218,7 @@ double net_auth(const char *url, const char *nick, const char *pass) {
             lg.status = NET_LOGIN_OK;
             lg_unlock();
             session_save(active_nick, pass);
+            settings_pin2_sync_from_cloud_ex(active_nick, nick);
             if (restored)
                 push_pg_to_cloud();
             LOG("logged in: '%s' (cups=%d, candies=%d)", active_nick, num_int(resp, "cups", 0), num_int(resp, "candies", 0));
