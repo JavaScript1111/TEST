@@ -33,10 +33,7 @@ jobs:
           python3 tools/test_resources.py
 
       - name: Install Zig and Authenticode tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y osslsigncode
-          pip install ziglang
+        run: pip install ziglang cryptography asn1crypto lief
 
       - name: Build CubicBattle4.exe
         run: python3 tools/build_pc.py --windows
