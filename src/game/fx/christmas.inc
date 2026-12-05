@@ -103,7 +103,7 @@ static void draw_christmas_snow(void) {
         }
         double spin = spin_dir * (0.9 + 1.4 * hr);
         double ang = (hr + christmas_snow_t * spin) * 2 * pi;
-        uint32_t tint = game_state == ST_BOSS_LEVELS ? RGB(222,228,235) : RGB(255,255,255);
+        uint32_t tint = game_state == ST_BOSS_LEVELS ? RGB(228,228,228) : RGB(255,255,255);
         tex_tint(x - hw, y - hw, SNOWFLAKE_TEX, ang, s, tint);
         i = i + 1;
     }

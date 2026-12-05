@@ -7,16 +7,45 @@ static double winter_theme_on(void) {
     return seasonal_content_allowed();
 }
 
+/* Offline (Solo) winter rounds roll 50/50 between snow and slippery ice. */
+static double solo_ice_active(void) {
+    if (game_state != ST_SOLO) {
+        return 0;
+    }
+    if (winter_theme_on() != 1) {
+        return 0;
+    }
+    return solo_ice_floor == 1 ? 1 : 0;
+}
+
 static const char *arena_ground_tex(void) {
-    if (winter_theme_on() == 1 && snow_tex_ok == 1) {
-        return SNOW_TEX;
+    if (winter_theme_on() == 1) {
+        if (solo_ice_active() == 1) {
+            if (ice_tex_ok == 1) {
+                return ICE_TEX;
+            }
+            if (snow_tex_ok == 1) {
+                return SNOW_TEX;
+            }
+        } else if (snow_tex_ok == 1) {
+            return SNOW_TEX;
+        }
     }
     return GRASS;
 }
 
 static double arena_ground_rgb(void) {
-    if (winter_theme_on() == 1 && snow_tex_ok == 1) {
-        return snow_ground_rgb;
+    if (winter_theme_on() == 1) {
+        if (solo_ice_active() == 1) {
+            if (ice_tex_ok == 1) {
+                return ice_ground_rgb;
+            }
+            if (snow_tex_ok == 1) {
+                return snow_ground_rgb;
+            }
+        } else if (snow_tex_ok == 1) {
+            return snow_ground_rgb;
+        }
     }
     return grass_ground_rgb;
 }

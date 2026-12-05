@@ -32,20 +32,25 @@ jobs:
           python3 tools/test_asset_encryption.py
           python3 tools/test_resources.py
 
-      - name: Install Zig
-        run: pip install ziglang
+      - name: Install Zig and Authenticode tools
+        run: pip install ziglang cryptography asn1crypto lief
 
       - name: Build CubicBattle4.exe
         run: python3 tools/build_pc.py --windows
 
-      - name: Stage Windows package
+      - name: Stage and Sign Windows package
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          WINDOWS_SIGN_TIMESTAMP_URL: ${{ secrets.WINDOWS_SIGN_TIMESTAMP_URL }}
         run: |
           set -euo pipefail
           mkdir -p build/pc/dist
-          cp build/pc/CubicBattle4.exe build/pc/dist/
           cp -r build/pc/assets build/pc/dist/assets
           test -f build/pc/dist/assets/grass.png
           test -f build/pc/dist/assets/fonts/ComicRelief-Regular.ttf
+          test -f build/pc/dist/assets/fonts/SorbonneZirkular.ttf
+          test -f build/pc/dist/assets/licenses/SorbonneZirkular-LICENSE.txt
           test -f build/pc/dist/assets/sounds/tracks/lobby.wav
           test -f build/pc/dist/assets/sounds/tracks/winter_lobby.wav
           test -f build/pc/dist/assets/sounds/tracks/ambient_lobby.wav
@@ -54,11 +59,14 @@ jobs:
           test -f build/pc/dist/assets/sounds/tracks/disco_01_roller_rink_sunset.wav
           test -f build/pc/dist/assets/sounds/sfx/punch.wav
           test -f build/pc/dist/assets/licenses/MONOCYPHER_LICENSE.md
-          # A bare .exe has to work on its own: the asset tree is appended to it.
+          # Embed assets and sign with Cubic Team publisher identity + Authenticode.
           python3 tools/embed_assets.py build/pc/assets build/pc/CubicBattle4.exe
+          python3 tools/sign_pc_exe.py --require-signature --cert-out-dir build/pc/dist build/pc/CubicBattle4.exe
           python3 tools/check_embedded_assets.py build/pc/CubicBattle4.exe
+          python3 tools/gen_pc_icon.py --check-exe build/pc/CubicBattle4.exe
+          python3 tools/sign_pc_exe.py --check --require-signature build/pc/CubicBattle4.exe
           cp build/pc/CubicBattle4.exe build/pc/dist/
-          (cd build/pc/dist && zip -qr "$GITHUB_WORKSPACE/CubicBattle4-Windows.zip" CubicBattle4.exe assets)
+          (cd build/pc/dist && zip -qr "$GITHUB_WORKSPACE/CubicBattle4-Windows.zip" .)
 
       - name: Publish Windows .exe to Release
         env:
@@ -221,7 +229,9 @@ jobs:
             assets/sounds/tracks/lobby.wav \
             assets/sounds/tracks/Eclipse\ Of\ Two.wav \
             assets/fonts/ComicRelief-Regular.ttf \
+            assets/fonts/SorbonneZirkular.ttf \
             assets/licenses/MONOCYPHER_LICENSE.md \
+            assets/licenses/SorbonneZirkular-LICENSE.txt \
             classes.dex \
             lib/arm64-v8a/libcb_game.so \
             lib/armeabi-v7a/libcb_game.so \

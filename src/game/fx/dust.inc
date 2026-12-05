@@ -41,6 +41,9 @@ static void update_dust(void) {
 }
 
 static void draw_dust(void) {
+    if (finished != 0) {
+        return;
+    }
     double i = 0;
     double base = 0;
     while (i < dust_max) {

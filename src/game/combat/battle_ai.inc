@@ -88,6 +88,10 @@ static void update_enemy(void) {
     enemy_track_player();
     enemy->mvx = 0;
     enemy->mvy = 0;
+    enemy_ice_moved = 0;
+    if (solo_ice_active() == 0) {
+        enemy_ice_reset();
+    }
     if (enemy->freeze > 0) {
         enemy->freeze = enemy->freeze - dt;
         if (enemy->freeze < 0) {
@@ -129,6 +133,7 @@ static void update_enemy(void) {
         }
     }
     if (enemy->stun > 0) {
+        enemy_ice_reset();
         enemy->stun = tick_down(enemy->stun);
         return;
     }
@@ -144,6 +149,7 @@ static void update_enemy(void) {
     double pr = player_half();
     double reach = punch_forward_offset + enemy_punch_reach + pr;
     if (enemy->state == 5) {
+        enemy_ice_coast();
         enemy_face_player();
         enemy->state_time = enemy->state_time - dt;
         if (enemy->state_time <= 0) {
@@ -158,6 +164,7 @@ static void update_enemy(void) {
         return;
     }
     if (enemy->state == 2) {
+        enemy_ice_coast();
         enemy_punch_x = enemy->x;
         enemy_punch_y = enemy->y;
         enemy_punch_dx = cos(enemy->angle);
@@ -172,7 +179,9 @@ static void update_enemy(void) {
                                      enemy_punch_width, player->x, player->y) == 1) {
                     ds_log("enemy punch blocked by ice");
                 } else if (revive_prot <= 0) {
+                    death_punch_context = 1;
                     take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level), enemy->x, enemy->y);
+                    death_punch_context = 0;
                     if (astra_parry_active() == 0 && enemy_class == CLASS_SANTA) {
                         if (player_poison <= 0) {
                             player_poison_tick = santa_poison_tick_interval;
@@ -212,6 +221,8 @@ static void update_enemy(void) {
         if (enemy_free_window() == 0 && d < reach * 0.85) {
             enemy_predict(0);
             enemy_engage(reach * 0.95);
+        } else {
+            enemy_ice_coast();
         }
         enemy_face_player();
         if (enemy->state_time <= 0) {
@@ -227,49 +238,76 @@ static void update_enemy(void) {
         enemy->state_time = enemy->state_time - dt;
         double dpx = cos(player->angle);
         double dpy = sin(player->angle);
-        double dodge_err = (rand() % 100 - 50) / 100.0 * 0.6;
-        double dvx = -dpy * enemy->strafe * bot_dodge_speed * (0.7 + dodge_err) - dpx * bot_speed * 0.25;
-        double dvy = dpx * enemy->strafe * bot_dodge_speed * (0.7 + dodge_err) - dpy * bot_speed * 0.25;
+        double tx = 0, ty = 0;
+        if (enemy_threat_vector(&tx, &ty) == 1) {
+            dpx = tx;
+            dpy = ty;
+        }
+        double dodge_err = (rand() % 100 - 50) / 100.0 * 0.22;
+        double dvx = -dpy * enemy->strafe * bot_dodge_speed * (0.92 + dodge_err) - dpx * bot_speed * 0.30;
+        double dvy = dpx * enemy->strafe * bot_dodge_speed * (0.92 + dodge_err) - dpy * bot_speed * 0.30;
         enemy_move(dvx, dvy);
         enemy_face_motion();
         if (enemy->state_time <= 0) {
             enemy->state = 0;
-            enemy->dodge_cd = enemy_dodge_cooldown + (rand() % 100) / 100.0 * 0.3;
+            enemy->dodge_cd = enemy_dodge_cooldown + (rand() % 100) / 100.0 * 0.2;
             enemy->cooldown = 0;
-            enemy->think = 0.08;
+            enemy->think = 0.04;
         }
         return;
     }
-    if (punch_left > 0 && punch_left <= punch_time - enemy->react && enemy->dodge_cd <= 0 && enemy_in_danger() == 1) {
-        if (enemy->react <= 0) {
-            if (rand() % 100 < enemy_human_dodge_fail * 100) {
+    double threat_dx = 0, threat_dy = 0;
+    double has_threat = enemy_threat_vector(&threat_dx, &threat_dy);
+    if (enemy->dodge_cd <= 0 &&
+        (has_threat == 1 || (punch_left > 0 && punch_left <= punch_time - enemy->react && enemy_in_danger() == 1))) {
+        if (has_threat == 1 || enemy->react <= 0) {
+            if (rand() % 100 < enemy_human_dodge_fail * 100 && dash_active == 0) {
                 ds_log("enemy dodge fail (human)");
             } else {
-                double side = (enemy->y - player->y) * cos(player->angle) - (enemy->x - player->x) * sin(player->angle);
-                if (side >= 0) {
-                    enemy->strafe = 1;
-                } else {
-                    enemy->strafe = -1;
+                double ref_x = has_threat == 1 ? threat_dx : cos(player->angle);
+                double ref_y = has_threat == 1 ? threat_dy : sin(player->angle);
+                double side = (enemy->y - player->y) * ref_x - (enemy->x - player->x) * ref_y;
+                double sgn = side >= 0 ? 1 : -1;
+                /* Prefer the side with more room away from arena walls. */
+                double margin = enemy->size + 52;
+                double x_pos = enemy->x - ref_y * sgn * 95;
+                double y_pos = enemy->y + ref_x * sgn * 95;
+                if (x_pos < margin || x_pos > battle_world_w() - margin ||
+                    y_pos < margin || y_pos > battle_world_h() - margin) {
+                    sgn = 0 - sgn;
                 }
-                if (rand() % 100 < 18) {
-                    enemy->strafe = 0 - enemy->strafe;
-                }
+                enemy->strafe = sgn;
                 enemy->state = 4;
-                enemy->state_time = enemy_dodge_time + (rand() % 100 - 50) / 100.0 * 0.08;
+                enemy->state_time = enemy_dodge_time + (rand() % 100 - 50) / 100.0 * 0.06;
                 enemy->react =
                     enemy_human_react_min + (rand() % 100) / 100.0 * (enemy_human_react_max - enemy_human_react_min);
                 return;
             }
         }
     }
+    /* Respect Astra's purple parry shield so the bot baits it out instead of
+     * feeding a guaranteed counter-strike every single time. */
+    if (astra_parry_active() == 1 && rand() % 100 < 72) {
+        enemy_predict(enemy_lead);
+        enemy_engage(reach * 1.18);
+        enemy_face_player();
+        return;
+    }
+    /* Kite away from an active player CodeCracker Overclock unless we also have Overclock. */
+    if (codecracker_super_active() == 1 && enemy_codecracker_overclock_active() == 0) {
+        enemy_predict(enemy_lead);
+        enemy_engage(reach * 1.45);
+        enemy_face_motion();
+        return;
+    }
     if (enemy_free_window() == 1) {
         enemy->think = 0;
         if (enemy->cooldown <= 0 && (d <= reach || enemy_would_hit() == 1)) {
-            if (rand() % 100 < 12) {
+            if (rand() % 100 < 7) {
                 enemy_pick_flank();
                 enemy->flank = enemy_flank_time;
-                enemy->think = 0.12;
-                enemy_engage(reach * 1.2);
+                enemy->think = 0.08;
+                enemy_engage(reach * 1.1);
                 enemy_face_motion();
                 return;
             }
@@ -277,12 +315,12 @@ static void update_enemy(void) {
                 return;
             }
             enemy_predict(enemy_lead);
-            enemy_engage(reach * 0.55);
+            enemy_engage(reach * 0.52);
             enemy_face_player();
             return;
         }
         enemy_predict(enemy_lead);
-        enemy_engage(reach * 0.55);
+        enemy_engage(reach * 0.52);
         if (d <= reach) {
             enemy_face_player();
         } else {

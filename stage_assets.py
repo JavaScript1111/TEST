@@ -68,6 +68,7 @@ def stage_assets(source: Path, destination: Path) -> list[Path]:
         Path("third_party/MONOCYPHER_LICENSE.md"),
         Path("assets/fonts/ComicRelief-OFL.txt"),
         Path("assets/fonts/ComicRelief-FONTLOG.txt"),
+        Path("assets/fonts/SorbonneZirkular-LICENSE.txt"),
     ):
         source_notice = ROOT / relative
         target_notice = notices / source_notice.name

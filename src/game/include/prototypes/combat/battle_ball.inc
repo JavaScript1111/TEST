@@ -3,6 +3,7 @@ static double enemy_ball_mode;
 static void ball_reset(void);
 static void enemy_ball_reset(void);
 static double enemy_ball_active(void);
+static double ball_player_threatens(double ex, double ey, double *out_dx, double *out_dy);
 static double ball_damage_for(double bounces);
 static double ball_fire(void);
 static void enemy_ball_fire(void);

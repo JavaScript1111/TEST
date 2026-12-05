@@ -8,10 +8,13 @@ static char s_acct_del_pass[64];
 static void acct_wipe_local(void) {
     static const char *const files[] = {SESSION_FILE, PROGRESS_FILE, ACHIEVEMENTS_FILE, PROGRESS_DIRTY_FILE,
                                         PROMO_FILE};
-    char path[320];
+    char path[320], deleted_nick[LOGIN_NICK_MAX + 2] = "";
     size_t i;
+    lg_lock();
+    snprintf(deleted_nick, sizeof(deleted_nick), "%s", lg.session_nick);
+    lg_unlock();
     net_logout();
-    net_save_pin2(0);
+    settings_pin2_forget_account(deleted_nick);
     fb_store_tokens("", "", 0);
     for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
         data_file_path(path, sizeof(path), files[i]);
@@ -66,12 +69,20 @@ static void *acct_delete_job(void *arg) {
             }
             snprintf(url, sizeof(url), "%s/user_settings/%s.json", net.base, nick);
             code = fb_http("DELETE", url, NULL, NULL, 0);
-            if (code != 200) {
+            if (code != 200 && code != 404 && code != 403) {
                 if (net_log_ok())
                     LOGERR("account delete: private settings HTTP %d", code);
                 memset(pass, 0, sizeof(pass));
                 s_acct_del_status = 3;
                 return NULL;
+            }
+            {
+                char lower_nick[LOGIN_NICK_MAX + 2] = "";
+                pin2_to_lower_nick(nick, lower_nick, sizeof(lower_nick));
+                if (lower_nick[0] && strcmp(lower_nick, nick) != 0) {
+                    snprintf(url, sizeof(url), "%s/user_settings/%s.json", net.base, lower_nick);
+                    fb_http("DELETE", url, NULL, NULL, 0);
+                }
             }
         }
         memset(pass, 0, sizeof(pass));

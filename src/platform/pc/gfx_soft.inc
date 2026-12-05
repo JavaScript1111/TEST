@@ -5,6 +5,8 @@ static int pc_fb_w, pc_fb_h;
 static int pc_clip_x0, pc_clip_y0, pc_clip_x1, pc_clip_y1;
 static uint32_t *pc_font_tex;
 static int pc_font_w, pc_font_h;
+static uint32_t *pc_font_tex_slots[2];
+static int pc_font_w_slots[2], pc_font_h_slots[2];
 static uint32_t *pc_smaa_scratch;
 static size_t pc_smaa_cap;
 
@@ -132,31 +134,44 @@ static int ds_vk_begin_frame_backend(uint32_t w, uint32_t h, uint32_t ow, uint32
 
 /* Build RGBA8 white+alpha font atlas for software text rendering. */
 static void pc_build_font_atlas(void) {
+    int slot = (font_resolved_slot == 1) ? 1 : 0;
+    DSFont *src = font_slots[slot];
     const uint8_t *alpha;
     int aw, ah;
     size_t i, n;
-    if (!font)
+    if (!src)
         return;
-    alpha = ds_font_alpha(font);
-    aw = ds_font_aw(font);
-    ah = ds_font_ah(font);
-    if (!alpha || aw <= 0 || ah <= 0)
-        return;
-    n = (size_t)aw * (size_t)ah;
-    if (pc_font_tex && (pc_font_w != aw || pc_font_h != ah)) {
-        free(pc_font_tex);
-        pc_font_tex = NULL;
-    }
-    if (!pc_font_tex) {
-        pc_font_tex = (uint32_t *)malloc(n * sizeof(uint32_t));
-        if (!pc_font_tex)
+    if (!pc_font_tex_slots[slot]) {
+        alpha = ds_font_alpha(src);
+        aw = ds_font_aw(src);
+        ah = ds_font_ah(src);
+        if (!alpha || aw <= 0 || ah <= 0)
             return;
-        pc_font_w = aw;
-        pc_font_h = ah;
+        n = (size_t)aw * (size_t)ah;
+        pc_font_tex_slots[slot] = (uint32_t *)malloc(n * sizeof(uint32_t));
+        if (!pc_font_tex_slots[slot])
+            return;
+        pc_font_w_slots[slot] = aw;
+        pc_font_h_slots[slot] = ah;
+        for (i = 0; i < n; i++)
+            pc_font_tex_slots[slot][i] = 0x00FFFFFFu | ((uint32_t)alpha[i] << 24);
     }
-    for (i = 0; i < n; i++)
-        pc_font_tex[i] = 0x00FFFFFFu | ((uint32_t)alpha[i] << 24);
+    pc_font_tex = pc_font_tex_slots[slot];
+    pc_font_w = pc_font_w_slots[slot];
+    pc_font_h = pc_font_h_slots[slot];
     vk_font_desc = 1;
+}
+
+static void ds_vk_sync_font_slot(void) {
+    int slot = (font_resolved_slot == 1) ? 1 : 0;
+    if (font_slots[slot] && !pc_font_tex_slots[slot]) {
+        pc_build_font_atlas();
+        return;
+    }
+    pc_font_tex = pc_font_tex_slots[slot];
+    pc_font_w = pc_font_w_slots[slot];
+    pc_font_h = pc_font_h_slots[slot];
+    vk_font_desc = pc_font_tex ? 1 : 0;
 }
 
 static void ds_vk_process_pending_uploads(void) {
@@ -173,10 +188,15 @@ static void ds_vk_pace_frame(void) { /* pacing lives in the PC main loop */ }
 static void ds_vk_surface_lost(void) {}
 
 static void ds_vk_shutdown_backend(void) {
+    int slot;
     free(pc_fb);
     pc_fb = NULL;
     pc_fb_w = pc_fb_h = 0;
-    free(pc_font_tex);
+    for (slot = 0; slot < 2; slot++) {
+        free(pc_font_tex_slots[slot]);
+        pc_font_tex_slots[slot] = NULL;
+        pc_font_w_slots[slot] = pc_font_h_slots[slot] = 0;
+    }
     pc_font_tex = NULL;
     pc_font_w = pc_font_h = 0;
     free(pc_smaa_scratch);
@@ -210,7 +230,12 @@ static void ds_vk_texture_gpu_release(Texture *t) {
 static void ds_vk_pending_reset(void) {}
 
 static void ds_vk_font_gpu_release(void) {
-    free(pc_font_tex);
+    int slot;
+    for (slot = 0; slot < 2; slot++) {
+        free(pc_font_tex_slots[slot]);
+        pc_font_tex_slots[slot] = NULL;
+        pc_font_w_slots[slot] = pc_font_h_slots[slot] = 0;
+    }
     pc_font_tex = NULL;
     pc_font_w = pc_font_h = 0;
     vk_font_desc = 0;

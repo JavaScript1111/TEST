@@ -29,6 +29,13 @@
 /* The approach is the last step only: the killer never crosses the arena. */
 #define DEATH_MAX_STEP 120
 
+/* Set only while resolving an ordinary melee punch hit; abilities, projectiles,
+ * dashes, poisons and hazards skip the death animation and finish immediately. */
+static double death_punch_context = 0;
+static double death_punch_remote_slot = -1;
+static double death_local_punch_t = 0;
+static double death_local_punch_slot = -1;
+
 static void death_reset(void) {
     death_phase = DEATH_PHASE_NONE;
     death_t = 0;
@@ -46,6 +53,10 @@ static void death_reset(void) {
     death_vangle = 0;
     death_struck = 0;
     death_zombie_finisher = 0;
+    death_punch_context = 0;
+    death_punch_remote_slot = -1;
+    death_local_punch_t = 0;
+    death_local_punch_slot = -1;
 }
 
 /* True only while the animation is still playing. DONE keeps the victim
@@ -100,14 +111,61 @@ static double death_killer_is_zombie_azum(void) {
     return 0;
 }
 
-/* The killer stops just outside the victim's body with enough reach for the
- * cosmetic punch to read as a hit without the two cubes occupying one another. */
-static double death_strike_distance(void) {
-    double half = player_half();
-    if (death_actor == DEATH_ACTOR_ENEMY || death_actor == DEATH_ACTOR_BOSS) {
-        half = enemy_half();
+static double death_killer_sprite_half(void) {
+    if (death_killer == DEATH_KILLER_ENEMY) {
+        return fighter_sprite_half(game_state == ST_BOSS ? boss_scale : enemy_scale);
     }
-    return half + punch_forward_offset + 26;
+    return fighter_sprite_half(player_scale);
+}
+
+static double death_victim_sprite_half(void) {
+    if (death_actor == DEATH_ACTOR_BOSS) {
+        return fighter_sprite_half(boss_scale);
+    }
+    if (death_actor == DEATH_ACTOR_ENEMY) {
+        return fighter_sprite_half(enemy_scale);
+    }
+    return fighter_sprite_half(player_scale);
+}
+
+/* Fixed standoff distance outside both full cube sprites so the killer never
+ * stands inside the victim during the finisher. */
+static double death_strike_distance(void) {
+    return death_killer_sprite_half() + death_victim_sprite_half() + 22;
+}
+
+static double death_point_in_arena(double x, double y, double margin) {
+    return x >= margin && x <= battle_world_w() - margin && y >= margin && y <= battle_world_h() - margin;
+}
+
+static void death_pick_standoff_point(double vx, double vy, double dx, double dy, double stop, double side_off,
+                                      double *out_x, double *out_y) {
+    double margin = death_killer_sprite_half();
+    double cand_x = vx - dx * stop - dy * side_off;
+    double cand_y = vy - dy * stop + dx * side_off;
+    if (death_point_in_arena(cand_x, cand_y, margin) == 1) {
+        *out_x = cand_x;
+        *out_y = cand_y;
+        return;
+    }
+    double base_ang = atan2(-dy, -dx);
+    int step;
+    for (step = 1; step <= 12; step++) {
+        double delta = step * (pi / 12.0);
+        int sign;
+        for (sign = -1; sign <= 1; sign += 2) {
+            double a = base_ang + sign * delta;
+            double ax = vx + cos(a) * stop;
+            double ay = vy + sin(a) * stop;
+            if (death_point_in_arena(ax, ay, margin) == 1) {
+                *out_x = ax;
+                *out_y = ay;
+                return;
+            }
+        }
+    }
+    *out_x = clamp(cand_x, margin, battle_world_w() - margin);
+    *out_y = clamp(cand_y, margin, battle_world_h() - margin);
 }
 
 /* Unit vector from the killer toward the victim.  The victim falls away
@@ -145,8 +203,9 @@ static void death_killer_keep_clear(double *x, double *y) {
     double dx = *x - death_vx;
     double dy = *y - death_vy;
     double d = sqrt(dx * dx + dy * dy);
-    double min_gap = fmax(death_strike_distance(), player_half() + enemy_half()) + 2;
-    if (d >= min_gap) {
+    double min_gap = fmax(death_strike_distance(), player_half() + enemy_half());
+    double margin = death_killer_sprite_half();
+    if (d >= min_gap && death_point_in_arena(*x, *y, margin) == 1) {
         return;
     }
     if (d < 1e-6) {
@@ -159,8 +218,15 @@ static void death_killer_keep_clear(double *x, double *y) {
         dy = sin(death_kangle + pi);
         d = 1;
     }
-    *x = death_vx + dx / d * min_gap;
-    *y = death_vy + dy / d * min_gap;
+    double out_dx = dx / d;
+    double out_dy = dy / d;
+    if (d < min_gap) {
+        death_pick_standoff_point(death_vx, death_vy, 0 - out_dx, 0 - out_dy, min_gap, 0, x, y);
+        return;
+    }
+    if (death_point_in_arena(*x, *y, margin) == 0) {
+        death_pick_standoff_point(death_vx, death_vy, 0 - out_dx, 0 - out_dy, d, 0, x, y);
+    }
 }
 
 /* Pose of the fighter that is dying: position, facing angle and fighter-look
@@ -222,6 +288,19 @@ static void death_killer_start_pose(double *x, double *y, double *ang, double *s
     }
 }
 
+/* Finish immediately with the dead victim hidden, skipping the multi-phase
+ * death animation.  Used for every kill that is not an ordinary melee punch. */
+static void death_kill_instant(double actor, double victim_index, double result) {
+    if (finished != 0 || death_active() == 1) {
+        return;
+    }
+    death_reset();
+    death_actor = actor;
+    death_victim_index = victim_index;
+    death_phase = DEATH_PHASE_DONE;
+    finish_game(result);
+}
+
 /* Start the shared death sequence.  `result` is the finish_game() result the
  * sequence delivers when the collapse ends; 0 resumes the match instead. */
 static void death_begin(double actor, double role, double killer, double victim_index, double killer_index,
@@ -248,6 +327,19 @@ static void death_begin(double actor, double role, double killer, double victim_
     death_kx = kx;
     death_ky = ky;
     death_kangle = kang;
+    player_vel_reset();
+    enemy_ice_reset();
+    dash_active = 0;
+    dash_windup_t = 0;
+    quick_dash_t = 0;
+    astra_state = 0;
+    astra_t = 0;
+    enemy_dash_active = 0;
+    enemy_dash_windup_t = 0;
+    enemy_quick_dash_t = 0;
+    egrab_state = 0;
+    egrab_t = 0;
+    death_apply_killer_step();
 }
 
 /* The online fighter in this slot is the one that is falling over.  A dead
@@ -302,13 +394,19 @@ static double death_pick_dead_remote(void) {
 }
 
 /* The local player is the one who dies.  In Solo and the Grounds boss the
- * shared enemy lands the finishing strike; online the nearest living remote
- * does, which is the online victim role. */
+ * shared enemy lands the finishing strike; online the punching remote (or
+ * nearest living remote) does, which is the online victim role. */
 static void death_begin_player(void) {
     double killer = DEATH_KILLER_ENEMY;
     double killer_index = -1;
     if (game_state == ST_ONLINE) {
-        double s = death_pick_living_remote();
+        double s = -1;
+        if (death_punch_remote_slot >= 0 && death_punch_remote_slot < max_players &&
+            arr_get(remotes, death_punch_remote_slot * remote_fields + 5) == 1) {
+            s = death_punch_remote_slot;
+        } else {
+            s = death_pick_living_remote();
+        }
         if (s >= 0) {
             killer = DEATH_KILLER_REMOTE;
             killer_index = s;
@@ -331,6 +429,51 @@ static void death_begin_enemy(void) {
 /* An online fighter that the local player finished off dies. */
 static void death_begin_remote(double slot) {
     death_begin(DEATH_ACTOR_REMOTE, DEATH_ROLE_KILLER, DEATH_KILLER_LOCAL, slot, -1, 1);
+}
+
+/* Route a lethal hit to the death animation ONLY when caused by an ordinary
+ * melee punch; every other kill source finishes immediately. */
+static void death_resolve_player(void) {
+    if (death_punch_context == 1) {
+        death_begin_player();
+    } else {
+        death_kill_instant(DEATH_ACTOR_PLAYER, -1, 2);
+    }
+}
+
+static void death_resolve_enemy(void) {
+    double actor = game_state == ST_BOSS ? DEATH_ACTOR_BOSS : DEATH_ACTOR_ENEMY;
+    if (death_punch_context == 1) {
+        death_begin_enemy();
+    } else {
+        death_kill_instant(actor, -1, 1);
+    }
+}
+
+static void death_track_online_local_punch(void) {
+    death_local_punch_t = tick_down(death_local_punch_t);
+    if (death_local_punch_t <= 0) {
+        death_local_punch_slot = -1;
+    }
+    if (punch->active == 0 || punch_left > punch_time + 1e-9) {
+        return;
+    }
+    double s = 0;
+    while (s < max_players) {
+        double b = s * remote_fields;
+        if (s != net_slot() && arr_get(remotes, b + 5) == 1) {
+            double rx = arr_get(remotes, b + 1);
+            double ry = arr_get(remotes, b + 2);
+            double ra = arr_get(remotes, b + 3);
+            if (target_is_forward(punch->x, punch->y, punch->dx, punch->dy, rx, ry) == 1 &&
+                strip_hits_box(punch->x, punch->y, punch->dx, punch->dy, punch_forward_offset,
+                               punch_forward_offset + punch_reach, punch_width / 2, rx, ry, ra, player_half()) == 1) {
+                death_local_punch_t = 0.75;
+                death_local_punch_slot = s;
+            }
+        }
+        s = s + 1;
+    }
 }
 
 /* Collapse progress of the fighter that is dying: 0 while it still stands,
@@ -448,28 +591,29 @@ static void death_killer_pose(double *x, double *y, double *ang) {
         dy = sin(death_kangle);
     }
 
-    /* Even if the two cubes overlap, move out to the strike spacing instead
-     * of clamping the walk to the current gap and leaving them interpenetrating. */
+    /* Even if the two cubes overlap, move out to the fixed strike spacing
+     * instead of clamping the walk to the current gap and leaving them
+     * interpenetrating. */
     double stop = death_strike_distance();
     double side = cos(death_kangle) * dy - sin(death_kangle) * dx;
     double side_sign = side >= 0 ? 1 : -1;
-    double nx = death_vx - dx * stop - dy * side_sign * DEATH_APPROACH_SIDE_STEP;
-    double ny = death_vy - dy * stop + dx * side_sign * DEATH_APPROACH_SIDE_STEP;
+    double nx, ny;
+    death_pick_standoff_point(death_vx, death_vy, dx, dy, stop, side_sign * DEATH_APPROACH_SIDE_STEP, &nx, &ny);
     double mx = nx - death_kx;
     double my = ny - death_ky;
     double md = sqrt(mx * mx + my * my);
-    if (md > DEATH_MAX_STEP) {
+    if (d >= stop && md > DEATH_MAX_STEP) {
         mx = mx / md * DEATH_MAX_STEP;
         my = my / md * DEATH_MAX_STEP;
         nx = death_kx + mx;
         ny = death_ky + my;
     }
 
-    double path_angle = atan2(ny - death_ky, nx - death_kx);
-    if (md < 0.001) {
-        path_angle = atan2(vy, vx);
-    }
     double victim_angle = atan2(death_vy - ny, death_vx - nx);
+    double path_angle = atan2(ny - death_ky, nx - death_kx);
+    if (md < 0.001 || d < stop) {
+        path_angle = victim_angle;
+    }
     double walk_time = DEATH_APPROACH_TIME - DEATH_APPROACH_TURN_TIME - DEATH_APPROACH_FACE_TIME;
 
     if (death_zombie_finisher == 1 && death_struck > 0 &&
@@ -529,8 +673,7 @@ static void death_apply_killer_step(void) {
  * longer collapse beat; only after that beat does finish_game() run. */
 static void death_zombie_teleport_behind(void) {
     double back = death_strike_distance() + 20;
-    death_kx = death_vx - cos(death_vangle) * back;
-    death_ky = death_vy - sin(death_vangle) * back;
+    death_pick_standoff_point(death_vx, death_vy, cos(death_vangle), sin(death_vangle), back, 0, &death_kx, &death_ky);
     death_kangle = atan2(death_vy - death_ky, death_vx - death_kx);
 }
 

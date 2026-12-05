@@ -81,8 +81,8 @@ static double take_damage(double dmg) {
     if (player->hp <= 0) {
         player->hp = 0;
         if (try_revive() == 0) {
-            /* The shared death animation plays before the result curtain. */
-            death_begin_player();
+            /* Only an ordinary punch triggers the death animation; other kills finish immediately. */
+            death_resolve_player();
             return 1;
         }
     }
@@ -185,6 +185,7 @@ static void azum_random_teleport(void) {
     quick_dash_t = 0;
     quick_dash_boost_t = 0;
     dash_active = 0;
+    dash_windup_t = 0;
     dash_t = 0;
 }
 

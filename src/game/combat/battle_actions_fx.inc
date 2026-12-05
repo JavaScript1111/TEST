@@ -64,6 +64,7 @@ static void fire_punch(void) {
 
 static void start_dash_now(void) {
     dash_active = 1;
+    dash_windup_t = azum_dash_delay;
     dash_t = azum_dash_time;
     dash_dx = cos(player->angle);
     dash_dy = sin(player->angle);

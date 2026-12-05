@@ -31,6 +31,9 @@ static XmasBall xmas_balls[XMAS_MAX_BALLS];
 static double xmas_shot;
 static XmasRemote xmas_remote[NET_SLOTS];
 static double xmas_cd;
+static XmasBall enemy_xmas_balls[XMAS_MAX_BALLS];
+static double enemy_xmas_shot;
+static double enemy_xmas_cd;
 
 /* The snowball gets its own full-size pad directly left of Dash. Keeping both
  * on one row makes the two quick actions easy to find without covering either
@@ -82,9 +85,11 @@ static void christmas_reset(void) {
     int s = 0, i = 0;
     while (i < XMAS_MAX_BALLS) {
         xmas_ball_clear(&xmas_balls[i]);
+        xmas_ball_clear(&enemy_xmas_balls[i]);
         i = i + 1;
     }
     xmas_cd = 0;
+    enemy_xmas_cd = 0.6;
     while (s < NET_SLOTS) {
         xmas_remote_clear(s);
         xmas_remote[s].shot = net_player_xball((double)s);
@@ -97,6 +102,8 @@ static void christmas_clear_after_finish(void) {
     while (i < XMAS_MAX_BALLS) {
         xmas_balls[i].active = 0;
         xmas_balls[i].boom_t = 0;
+        enemy_xmas_balls[i].active = 0;
+        enemy_xmas_balls[i].boom_t = 0;
         i = i + 1;
     }
     while (s < NET_SLOTS) {
@@ -223,6 +230,94 @@ static void xmas_burst(XmasBall *b) {
         enemy_apply_damage_at(XMAS_DAMAGE, b->x, b->y);
         xmas_push_away(&enemy->x, &enemy->y, enemy->size, b->x, b->y, 1);
     }
+}
+
+static void enemy_xmas_burst(XmasBall *b) {
+    b->active = 0;
+    b->boom_x = b->x;
+    b->boom_y = b->y;
+    b->boom_t = boom_time;
+    if (game_state == ST_SOLO && player != NULL && player->hp > 0 && finished == 0 && revive_prot <= 0 &&
+        ball_hits_fighter_r(b->x, b->y, XMAS_BOOM_RADIUS, player->x, player->y, player->angle, player_scale) == 1) {
+        take_damage_at(XMAS_DAMAGE, b->x, b->y);
+        xmas_push_away(&player->x, &player->y, player->size, b->x, b->y, 0);
+    }
+}
+
+static double enemy_christmas_throw(void) {
+    int slot = -1, i;
+    double tx, ty, dx, dy, d, lead;
+    if (christmas_snowballs_on() == 0 || game_state != ST_SOLO || finished != 0 || enemy_xmas_cd > 0) {
+        return 0;
+    }
+    if (enemy == NULL || enemy->hp <= 0 || enemy->stun > 0 || enemy->freeze > 0 || player == NULL || player->hp <= 0) {
+        return 0;
+    }
+    for (i = 0; i < XMAS_MAX_BALLS; i++) {
+        if (enemy_xmas_balls[i].active == 0) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        return 0;
+    }
+    d = dist(enemy->x, enemy->y, player->x, player->y);
+    lead = clamp(d / XMAS_SPEED, 0, 0.35);
+    tx = clamp(player->x + enemy->pvx * lead, player->size, battle_world_w() - player->size);
+    ty = clamp(player->y + enemy->pvy * lead, player->size, battle_world_h() - player->size);
+    dx = tx - enemy->x;
+    dy = ty - enemy->y;
+    d = sqrt(dx * dx + dy * dy);
+    if (d < 0.001) {
+        dx = cos(enemy->angle);
+        dy = sin(enemy->angle);
+    } else {
+        dx = dx / d;
+        dy = dy / d;
+    }
+    enemy->angle = atan2(dy, dx);
+    enemy_xmas_balls[slot].active = 1;
+    enemy_xmas_balls[slot].x = enemy->x;
+    enemy_xmas_balls[slot].y = enemy->y;
+    enemy_xmas_balls[slot].vx = dx * XMAS_SPEED;
+    enemy_xmas_balls[slot].vy = dy * XMAS_SPEED;
+    enemy_xmas_balls[slot].bounces = 0;
+    enemy_xmas_balls[slot].t = 0;
+    enemy_xmas_balls[slot].boom_t = 0;
+    enemy_xmas_balls[slot].shot = enemy_xmas_shot;
+    enemy_xmas_shot = enemy_xmas_shot + 1;
+    enemy_xmas_cd = XMAS_COOLDOWN * 1.45;
+    ability_snd(GIFT_SOUND);
+    ds_log("christmas: enemy snowball thrown");
+    return 1;
+}
+
+static double christmas_player_ball_threatens(double ex, double ey, double *out_dx, double *out_dy) {
+    int i;
+    if (christmas_snowballs_on() == 0) {
+        return 0;
+    }
+    for (i = 0; i < XMAS_MAX_BALLS; i++) {
+        if (xmas_balls[i].active == 1) {
+            double rx = ex - xmas_balls[i].x;
+            double ry = ey - xmas_balls[i].y;
+            double d = sqrt(rx * rx + ry * ry);
+            double vm = sqrt(xmas_balls[i].vx * xmas_balls[i].vx + xmas_balls[i].vy * xmas_balls[i].vy);
+            if (d <= 225 && vm >= 1) {
+                double vx = xmas_balls[i].vx / vm;
+                double vy = xmas_balls[i].vy / vm;
+                double proj = rx * vx + ry * vy;
+                double perp = fabs(rx * vy - ry * vx);
+                if (proj >= -15 && perp <= XMAS_RADIUS + enemy_half() + 56) {
+                    if (out_dx) *out_dx = vx;
+                    if (out_dy) *out_dy = vy;
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
 }
 
 static void xmas_remote_burst(int s) {

@@ -232,7 +232,7 @@
             "xball": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000" },
             "cls": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7 && newData.val() != 5" },
             "level": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4" },
-            "skin": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2" },
+            "skin": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
             "w": { ".validate": "newData.isString() && newData.val() == 'BMAhzk26iwVJAK3KpPxoFCzkt08FL0Hc'" },
             "$other": { ".validate": "auth != null && auth.token.email.matches(/@cb4[.]game$/) && auth.token.firebase.sign_in_provider == 'password'" }
           }

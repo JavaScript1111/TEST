@@ -105,6 +105,28 @@ static void boss_clear(void) {
     egrab_parry_t = 0;
 }
 
+static void boss_clear_after_finish(void) {
+    double i = 0;
+    while (i < BOSS_PROJ_N) {
+        boss_proj_life[(int)i] = 0;
+        boss_proj_hit[(int)i] = 0;
+        i = i + 1;
+    }
+    i = 0;
+    while (i < BOSS_LASER_N) {
+        boss_laser_left[(int)i] = 0;
+        boss_laser_cd[(int)i] = 0;
+        i = i + 1;
+    }
+    boss_laser_n = 0;
+    boss_shoot_t = 0;
+    boss_dash_t = 0;
+    boss_dash_hit = 0;
+    boss_overclock_t = 0;
+    boss_shield_t = 0;
+    egrab_parry_t = 0;
+}
+
 /* The boss is bigger than a normal enemy: enemy_scale swaps, then restores. */
 static void boss_init(void) {
     boss_clear();

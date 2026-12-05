@@ -201,4 +201,7 @@ static int frame_open;
 static AAssetManager *amgr;
 static Texture *textures;
 static DSFont *font;
-static int font_tried;
+static DSFont *font_slots[2];
+static int font_tried_slots[2];
+static int font_active_slot;
+static int font_resolved_slot;

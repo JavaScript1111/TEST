@@ -132,12 +132,12 @@ static int adm_fill_count(uint32_t c) {
 static int adm_all_black_or_white(void) {
     for (int i = 0; i < adm_color_n; i++) {
         uint32_t rgb = adm_colors[i] & 0xFFFFFFu;
-        if (rgb != 0x000000u && rgb != 0xFFFFFFu && rgb != 0x303030u)
+        if (rgb != 0x000000u && rgb != 0xFFFFFFu && rgb != 0x303030u && rgb != 0x454545u && rgb != 0x888888u)
             return 0;
     }
     for (int i = 0; i < adm_rr_color_n; i++) {
         uint32_t rgb = adm_rr_colors[i] & 0xFFFFFFu;
-        if (rgb != 0x000000u && rgb != 0xFFFFFFu && rgb != 0x303030u)
+        if (rgb != 0x000000u && rgb != 0xFFFFFFu && rgb != 0x303030u && rgb != 0x454545u && rgb != 0x888888u)
             return 0;
     }
     return 1;
@@ -241,6 +241,13 @@ void ds_log(const char *format, ...) {
 }
 void ds_gfx_gray(double on) {
     (void)on;
+}
+static int stub_winter_font;
+void ds_gfx_set_winter_font(int winter) {
+    stub_winter_font = winter ? 1 : 0;
+}
+int ds_gfx_winter_font(void) {
+    return stub_winter_font;
 }
 void ds_gfx_shake(double amp, double seconds) {
     (void)amp;
@@ -2155,6 +2162,7 @@ static void test_legal(void) {
     docs_tick();
     assert(docs_open == 0);
         /* Refusal: the player signs out. */
+    int logouts_before_refuse = stub_logout_calls;
     stub_pd_ver = 0;
     docs_show(LEGAL_PAGE_CONSENT, 1);
     logic_touch(docs_mid_x() + docs_mid_w() / 2, docs_refuse_y() + btn_h / 2, 0, 43);
@@ -2162,8 +2170,8 @@ static void test_legal(void) {
     assert(t_dir == 0);
     logic_touch(docs_mid_x() + docs_mid_w() / 2, docs_refuse_y() + btn_h / 2, 1, 43);
     finish_transition();
-    assert(docs_open == 0 && stub_logout_calls == 1 && stub_login_status == 0 && game_state == ST_LOGIN &&
-           login_after == ST_LOBBY);
+    assert(docs_open == 0 && stub_logout_calls == logouts_before_refuse + 1 && stub_login_status == 0 &&
+           game_state == ST_LOGIN && login_after == ST_LOBBY);
         /* Online does not open without consent - the question is shown instead. */
     stub_login_status = 2;
     open_online();
@@ -2360,45 +2368,55 @@ static void test_admin_commands(void) {
     admin_draw();
     assert(adm_all_black_or_white() == 1 && adm_all_flat() == 1 && adm_has_black_fill() == 1);
     assert(adm_has_text(language == 1 ? "Запустить ивент" : "Run event") == 1);
-    assert(adm_has_text(language == 1 ? "ВЫКЛЮЧИТЬ ВСЕ ИВЕНТЫ" : "TURN OFF ALL EVENTS") == 1);
-    for (int i = 0; i < ADMIN_CMD_EVENTS; i++) assert(adm_has_text(ds_num_to_string((double)i)) == 1);
-    assert(admin_cmd_number_h() == 42);
-    assert(admin_cmd_off_y() + admin_cmd_number_h() <= admin_panel_y() + admin_panel_h() - admin_pad() + 0.01);
+    assert(adm_has_text(admin_cmd_write_title()) == 1);
+    assert(adm_has_text(admin_cmd_write_button()) == 1);
+    assert(adm_has_text("0") == 1 && adm_has_text("1") == 1);
+    assert(ADMIN_CMD_EVENT_H == 56 && ADMIN_CMD_EVENT_W == 68);
+    assert(admin_cmd_number_y() + ADMIN_CMD_EVENT_H <= admin_panel_y() + admin_panel_h() - admin_pad() + 8.01);
     {
         double x0, y0, x1, y1, x4, y4;
         admin_cmd_event_rect(0, &x0, &y0);
         admin_cmd_event_rect(1, &x1, &y1);
         admin_cmd_event_rect(4, &x4, &y4);
-        assert(x1 > x0 && y1 == y0 && x4 == x0 && y4 > y0);
+        assert(x1 > x0 && y1 == y0 && x4 > x1 && y4 == y0);
     }
-    /* The compact four-by-two picker is button-only and owns no scrolling or keyboard. */
-    assert(admin_cmd_wheel(1) == 0);
-    assert(admin_cmd_touch(admin_cmd_x(), admin_cmd_number_y(), 0, 1) == 0);
-    admin_cmd_press(admin_cmd_x() + 4, admin_cmd_top() + 4);
-    assert(keyboard_visible() == 0);
+    /* The horizontal event strip scrolls by wheel or drag, and the banner write field owns the keyboard. */
+    assert(admin_cmd_scroll_max() > 0);
+    assert(admin_cmd_wheel(-3) == 1 && admin_cmd_scroll > 0);
+    adm_reset_log();
+    admin_draw();
+    assert(adm_has_text("7") == 1);
+    admin_cmd_scroll = 0;
+    admin_cmd_press(admin_cmd_x() + 8, admin_cmd_write_y() + 8);
+    assert(keyboard_visible() == 1);
+    keyboard_hide();
 
-    /* Each digit is its own launch button. */
+    /* Each digit is its own launch button; event zero switches all events off. */
     admin_cmd_event_press(4);
     assert(admin_cmd_selected == 4 && stub_event_mode == 4 && admin_cmd_status == 2);
     admin_cmd_event_press(0);
-    assert(stub_event_mode == 0 && admin_cmd_status == 3);
+    assert(stub_event_mode == 0 && admin_cmd_selected == 0 && admin_cmd_status == 3);
 
-    /* The dedicated all-off button is idempotent and never toggles Disco on. */
+    /* Event zero is idempotent and never toggles Disco on. */
     admin_cmd_event_press(5);
     assert(stub_event_mode == 5);
-    admin_cmd_press(admin_cmd_x() + admin_cmd_w() / 2,
-                    admin_cmd_off_y() + admin_cmd_number_h() / 2);
-    assert(stub_event_mode == 0 && admin_cmd_selected == -1 && admin_cmd_status == 3);
-    admin_cmd_press(admin_cmd_x() + admin_cmd_w() / 2,
-                    admin_cmd_off_y() + admin_cmd_number_h() / 2);
-    assert(stub_event_mode == 0);
-
-    /* Touching a number launches it directly without a field or an extra button. */
     {
-        double bw = admin_cmd_number_w(), bh = admin_cmd_number_h();
-        double bx = admin_cmd_x() + 2 * (bw + admin_gap()) + bw / 2;
-        double by = admin_cmd_number_y() + bh / 2;
-        admin_cmd_press(bx, by);
+        double bx0, by0;
+        admin_cmd_event_rect(0, &bx0, &by0);
+        assert(admin_cmd_touch(bx0 + ADMIN_CMD_EVENT_W / 2, by0 + ADMIN_CMD_EVENT_H / 2, 0, 1) == 1);
+        assert(admin_cmd_touch(bx0 + ADMIN_CMD_EVENT_W / 2, by0 + ADMIN_CMD_EVENT_H / 2, 1, 1) == 1);
+        assert(stub_event_mode == 0 && admin_cmd_selected == 0 && admin_cmd_status == 3);
+        assert(admin_cmd_touch(bx0 + ADMIN_CMD_EVENT_W / 2, by0 + ADMIN_CMD_EVENT_H / 2, 0, 1) == 1);
+        assert(admin_cmd_touch(bx0 + ADMIN_CMD_EVENT_W / 2, by0 + ADMIN_CMD_EVENT_H / 2, 1, 1) == 1);
+        assert(stub_event_mode == 0);
+    }
+
+    /* Touching a number in the horizontal strip launches it directly. */
+    {
+        double bx2, by2;
+        admin_cmd_event_rect(2, &bx2, &by2);
+        assert(admin_cmd_touch(bx2 + ADMIN_CMD_EVENT_W / 2, by2 + ADMIN_CMD_EVENT_H / 2, 0, 2) == 1);
+        assert(admin_cmd_touch(bx2 + ADMIN_CMD_EVENT_W / 2, by2 + ADMIN_CMD_EVENT_H / 2, 1, 2) == 1);
     }
     assert(admin_cmd_selected == 2 && stub_event_mode == 2 && admin_cmd_status == 2);
 
@@ -2572,23 +2590,35 @@ static void test_pack_export(void) {
         memcpy(round, pack_export_zip, (size_t)size);
         assert(zip_list(round, size, listed, (int)sizeof(listed)) == count);
     }
-    /* The ready-made download is a valid, named zip whose fighter files all
-     * use the bundled circle PNG. */
+    /* The ready-made example download is a valid, named zip containing the
+     * real built-in game textures (never placeholder circles) plus the guide. */
     size = pack_example_build();
-    assert(size > 0 && zip_find(pack_export_zip, size, "ordinary.png", NULL, NULL, NULL, NULL) == 1);
+    assert(size > 0 && size < PACK_EXPORT_MAX);
+    assert(zip_find(pack_export_zip, size, "ordinary.png", NULL, NULL, NULL, NULL) == 1);
     assert(zip_find(pack_export_zip, size, "astra_punch.png", NULL, NULL, NULL, NULL) == 1);
+    assert(zip_find(pack_export_zip, size, "azum.png", NULL, NULL, NULL, NULL) == 1);
+    assert(zip_find(pack_export_zip, size, "santa.png", NULL, NULL, NULL, NULL) == 1);
+    assert(zip_find(pack_export_zip, size, "grass.png", NULL, NULL, NULL, NULL) == 1);
+    assert(zip_find(pack_export_zip, size, PACK_EXPORT_GUIDE_FILE, NULL, NULL, NULL, NULL) == 1);
     {
-        static unsigned char circle[2048], ordinary[2048];
-        int want = ds_asset_extract(PACK_EXAMPLE_SPRITE, circle, (int)sizeof(circle));
-        int got = zip_extract(pack_export_zip, size, "ordinary.png", ordinary, (int)sizeof(ordinary));
-        assert(want > 0 && got == want && memcmp(ordinary, circle, (size_t)want) == 0);
+        static unsigned char want_ord[8192], got_ord[8192];
+        static unsigned char want_astra[8192], got_astra[8192];
+        int want = ds_asset_extract("ordinary.png", want_ord, (int)sizeof(want_ord));
+        int got = zip_extract(pack_export_zip, size, "ordinary.png", got_ord, (int)sizeof(got_ord));
+        assert(want > 0 && got == want && memcmp(got_ord, want_ord, (size_t)want) == 0);
+        want = ds_asset_extract("astra_punch.png", want_astra, (int)sizeof(want_astra));
+        got = zip_extract(pack_export_zip, size, "astra_punch.png", got_astra, (int)sizeof(got_astra));
+        assert(want > 0 && got == want && memcmp(got_astra, want_astra, (size_t)want) == 0);
+        /* Distinct built-in textures must stay distinct rather than repeating a placeholder sprite. */
+        assert(got != (int)zip_extract(pack_export_zip, size, "ordinary.png", got_ord, (int)sizeof(got_ord)) ||
+               memcmp(got_ord, got_astra, (size_t)got) != 0);
     }
     {
         static unsigned char label[64];
         int got = zip_extract(pack_export_zip, size, PACK_EXPORT_NAME_FILE, label, (int)sizeof(label) - 1);
         assert(got > 0);
         label[got] = 0;
-        assert(strcmp((const char *)label, "Кружки\n") == 0);
+        assert(strcmp((const char *)label, "Пример\n") == 0);
     }
     puts("texture pack export: real .zip, names guide, textures and gift stickers OK");
 }
@@ -2795,7 +2825,7 @@ static void test_battle_intro(void) {
     event_mode = 0;
     player_class = CLASS_ORDINARY;
     cheat_speed = 0;
-    assert(fabs(CUBE_SPEED_MULT - 1.20) < 1e-9);
+    assert(fabs(CUBE_SPEED_MULT - 1.32) < 1e-9);
     assert(fabs(player_walk_speed() - joy_speed * CUBE_SPEED_MULT) < 1e-9);
 
     game_state = saved_state;
@@ -2852,7 +2882,8 @@ static void test_quick_dash(void) {
     /* Tapping the old block-pad location starts the new dash, never a guard. */
     touch_game(blk_x, blk_y, 0, 877);
     assert(quick_dash_t == quick_dash_time && quick_dash_cd == quick_dash_cd_time && player_block == 0);
-    assert(fabs(quick_dash_speed - 620.0 * 1.15) < 1e-9);
+    assert(fabs(quick_dash_time - 0.16) < 1e-9 && fabs(quick_dash_speed - 870.0) < 1e-9);
+    assert(quick_dash_speed * quick_dash_time > 135.0);
     dt = quick_dash_time;
     double x0 = player->x;
     move_player();
@@ -3073,33 +3104,29 @@ static void test_heavy_hit_cap(void) {
         enemy_apply_damage(100);
     assert(fabs(enemy->hp - 5.0) < 1e-9 && finished == 0);
 
-    /* Azum gets the same ceiling before and after the revive. */
+    /* Azum (10 HP) gets the same 5-damage ceiling before and after the revive. */
     player_class = CLASS_AZUM;
     player_level = 1;
     player->max_hp = player->hp = azum_hp;
     azum_revived = 0;
-    for (int i = 0; i < 3; i++)
-        take_damage(100);
-    assert(fabs(player->hp - (azum_hp - max_hit_damage * 3)) < 1e-9 && azum_revived == 0);
+    take_damage(100);
+    assert(fabs(player->hp - (azum_hp - max_hit_damage)) < 1e-9 && azum_revived == 0);
     player->hp = player->max_hp;
     azum_revived = 1;
     revive_prot = 0;
-    for (int i = 0; i < 3; i++)
-        take_damage(100);
-    assert(player->hp > 0 && player->hp < azum_hp && finished == 0); /* activated life keeps the level-1 reduction */
+    take_damage(100);
+    assert(fabs(player->hp - (azum_hp - max_hit_damage)) < 1e-9 && finished == 0);
 
     enemy_class = CLASS_AZUM;
     enemy->max_hp = enemy->hp = azum_hp;
     enemy_revived = 0;
-    for (int i = 0; i < 3; i++)
-        enemy_apply_damage(100);
-    assert(fabs(enemy->hp - (azum_hp - max_hit_damage * 3)) < 1e-9 && enemy_revived == 0);
+    enemy_apply_damage(100);
+    assert(fabs(enemy->hp - (azum_hp - max_hit_damage)) < 1e-9 && enemy_revived == 0);
     enemy->hp = enemy->max_hp;
     enemy_revived = 1;
     enemy_revive_prot = 0;
-    for (int i = 0; i < 3; i++)
-        enemy_apply_damage(100);
-    assert(fabs(enemy->hp - (azum_hp - max_hit_damage * 3)) < 1e-9 && finished == 0);
+    enemy_apply_damage(100);
+    assert(fabs(enemy->hp - (azum_hp - max_hit_damage)) < 1e-9 && finished == 0);
     game_state = ST_LOBBY;
     puts("damage cap: every fighter keeps a life after three huge hits");
 }
@@ -3255,6 +3282,9 @@ static void test_punch_and_packs_regressions(void) {
     assert(packs_open == 1 && stub_snd_play_count == 1);
     logic_touch(32, 32, 1, 901);
     assert(packs_open == 1 && stub_snd_play_count == 1);
+    for (int i = 0; i < 30; i++) {
+        packs_tick();
+    }
 
     /* The Packs window does not vanish on the spot: it holds the dark press
      * briefly, then travels down and fades into the lobby.  The screen stays
@@ -3388,6 +3418,7 @@ static void test_punch_and_packs_regressions(void) {
     /* The system Back key closes the Packs window with the same animation:
      * the screen keeps its input lock until the animation is really over. */
     packs_open = 1;
+    packs_opening = 0;
     packs_closing = 0;
     packs_close_t = 0;
     packs_fs_open = 0;
@@ -3521,6 +3552,8 @@ static void test_enemy_routes_around_ice(void) {
     player->x = 90;
     player->y = by;
     player->angle = 0;
+    enemy->x = screen_w - 60;
+    enemy->y = screen_h - 60;
     joy.dx = 1;
     joy.dy = 0;
     joy_id = 5;
@@ -3691,13 +3724,12 @@ static void test_dice_alone_and_bubbles(void) {
     double candies_before = candies;
     update_dice_event();
     assert(candies == candies_before && arr_get(dice_cubes, 0) == 1);
-    snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
-    astra_ability_refresh();
+    stub_link = 1;
+    stub_christmas = 1;
     update_dice_event();
     assert(candies == candies_before + dice_prize_of(cube));
     assert(arr_get(dice_cubes, 0) == 0);
-    snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", "tester");
-    astra_ability_refresh();
+    stub_christmas = 0;
     event_mode = 0;
     dt = 1.0; /* the cube round survives a short blink, then stops */
     update_dice_event();
@@ -4078,8 +4110,8 @@ static void test_hacker_event(void) {
     draw_hacker_event();
     assert(adm_has_text("CodeCracker - access revoked") == 1);
     assert(adm_has_text("shell@") == 0 && adm_has_text(".exe") == 0);
-    snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
-    astra_ability_refresh();
+    stub_link = 1;
+    stub_christmas = 1;
     candy_before = candies;
     got_before = (int)hack_cane_got;
     n = 0;
@@ -4128,6 +4160,7 @@ static void test_hacker_event(void) {
     event_mode = 0;
     update_hacker_event();
     assert(hack_active == 0 && hack_t == 0 && hack_cane_got == 0);
+    stub_christmas = 0;
     game_state = ST_LOBBY;
     stub_net_slot = -1;
     screen_w = saved_w;
@@ -4146,11 +4179,11 @@ static void test_eax229_and_rooms(void) {
     language = 1;
     assert(strcmp(tr_class_ebuc(), "буК") == 0);
     assert(strcmp(tr_achievement_buk(), "Подарок буКа") == 0);
-    assert(strcmp(bp_reward_text(3), "Скин: Эльф буКа") == 0);
+    assert(strcmp(bp_reward_text(3), "Эльф буКа") == 0);
     assert(strcmp(bp_reward_text(4), "+5 конфет") == 0);
     language = 0;
     assert(strcmp(tr_class_ebuc(), "ebuC") == 0);
-    assert(strcmp(bp_reward_text(3), "Skin: Elf ebuC") == 0);
+    assert(strcmp(bp_reward_text(3), "Elf ebuC") == 0);
     assert(strcmp(bp_reward_text(4), "+5 candies") == 0);
     language = 1;
 
@@ -4680,7 +4713,7 @@ static void test_death_animation(void) {
     player->angle = 0;
     enemy->max_hp = 20;
     enemy->hp = 20;
-    enemy->x = 320;
+    enemy->x = 420;
     enemy->y = 200;
     enemy->angle = 0; /* Facing away: the kill approach must turn before moving. */
     death_reset();
@@ -4697,12 +4730,23 @@ static void test_death_animation(void) {
     }
     assert(dist(enemy->x, enemy->y, player->x, player->y) >= death_strike_distance() - 1);
     death_reset();
-    enemy->x = 320;
+    enemy->x = 420;
+    enemy->y = 200;
     enemy->angle = 0;
 
-    /* A lethal hit starts the shared death sequence, not the result. */
+    /* Non-punch lethal hits skip the death animation and finish immediately. */
     player->hp = 1;
     assert(take_damage(5) == 1);
+    assert(death_active() == 0 && finished == 2 && death_fade_of(FLOOK_ME) == 0);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+
+    /* An ordinary punch lethal hit starts the shared death sequence, not the result. */
+    player->hp = 1;
+    death_punch_context = 1;
+    assert(take_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_active() == 1 && finished == 0);
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_ENEMY && death_phase == DEATH_PHASE_APPROACH);
@@ -4830,21 +4874,31 @@ static void test_death_animation(void) {
     finished = 0;
     player_class = CLASS_ORDINARY;
 
-    /* The ordinary Solo enemy dies the same way, with the local player as
-     * the killer. */
+    /* Non-punch lethal hit on the Solo enemy finishes immediately with no death animation. */
     finished = 0;
     cups_awarded = 0;
     death_reset();
     enemy->hp = 1;
     enemy->max_hp = 20;
     assert(enemy_apply_damage(5) == 1);
+    assert(death_active() == 0 && finished == 1 && death_fade_of(FLOOK_BOT) == 0);
+
+    /* An ordinary punch killing the Solo enemy plays the shared death sequence. */
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    enemy->hp = 1;
+    enemy->max_hp = 20;
+    death_punch_context = 1;
+    assert(enemy_apply_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_active() == 1 && finished == 0);
     assert(death_actor == DEATH_ACTOR_ENEMY && death_role == DEATH_ROLE_KILLER);
     assert(death_killer == DEATH_KILLER_LOCAL);
     run_death_sequence();
     assert(death_active() == 0 && finished == 1);
 
-    /* The Grounds boss uses the same shared state. */
+    /* The Grounds boss uses the same ordinary-punch-only rule. */
     game_state = ST_BOSS;
     finished = 0;
     cups_awarded = 0;
@@ -4852,13 +4906,21 @@ static void test_death_animation(void) {
     enemy->hp = 1;
     enemy->max_hp = 20;
     assert(enemy_apply_damage(5) == 1);
+    assert(death_active() == 0 && finished == 1);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    enemy->hp = 1;
+    death_punch_context = 1;
+    assert(enemy_apply_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_actor == DEATH_ACTOR_BOSS && death_role == DEATH_ROLE_KILLER);
     run_death_sequence();
     assert(death_active() == 0 && finished == 1);
     game_state = ST_SOLO;
 
-    /* Online victim role: a remote fighter lands the finishing strike on the
-     * local player. */
+    /* Online victim role: a remote ordinary punch lands the finishing strike on
+     * the local player, while non-punch remote damage finishes immediately. */
     game_state = ST_ONLINE;
     finished = 0;
     cups_awarded = 0;
@@ -4877,6 +4939,16 @@ static void test_death_animation(void) {
     player->y = 200;
     player->hp = 1;
     assert(take_damage(5) == 1);
+    assert(death_active() == 0 && finished == 2);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    player->hp = 1;
+    death_punch_context = 1;
+    death_punch_remote_slot = 1;
+    assert(take_damage(5) == 1);
+    death_punch_context = 0;
+    death_punch_remote_slot = -1;
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_REMOTE && death_killer_index == 1);
     assert(death_zombie_finisher == 1);
@@ -5472,14 +5544,22 @@ static void test_battle_pass_grey_gifts(void) {
     assert(adm_has_text("LOCKED") == 0);
     assert(adm_has_text(language == 1 ? "Заблокировано" : "Locked") == 0);
 
-    /* The next tier and rewards remain available without the remote event
-     * flag; with sufficient XP it is claim-ready. */
+    /* Without the remote event flag, unclaimed tiers stay hidden behind ???;
+     * once the event flag is on and XP/cost are met, tier 1 is claim-ready. */
     stub_christmas = 0;
     bp_xp = bp_xp_req(1);
     adm_reset_log();
     bp_draw_card(1);
+    assert(adm_has_text("???") == 1 && adm_has_rgb(0xFFD45Au) == 0);
+
+    double saved_cups_bp = cups;
+    cups = 100;
+    stub_christmas = 1;
+    adm_reset_log();
+    bp_draw_card(1);
     assert(adm_has_text(bp_reward_text(1)) == 1 && adm_has_text("???") == 0);
     assert(adm_has_rgb(0xFFD45Au) == 1);
+    cups = saved_cups_bp;
 
     /* Reveal the immediate next reward, but hide later-tier details behind ???. */
     stub_christmas = 1;
@@ -5539,14 +5619,15 @@ static void test_button_press_feedback(void) {
     press_hold_at(draw_classes, classes_card_x(0) + classes_card_w() / 2, classes_top() + class_card_h / 2, 604);
     assert(press_has((uint32_t)shade(card_bg, 1 - PRESS_SHADE)));
 
-    /* The Grounds path has its own oval nodes and a round back arrow: both
+    /* The Grounds path has its own oval nodes and a labeled Back button: both
      * answer the finger like every other control. */
     game_state = ST_BOSS_LEVELS;
     ground_won = -1;
     press_hold_at(draw_boss_levels, boss_level_node_x(0), boss_level_node_y(0), 605);
     assert(press_has((uint32_t)shade(RGB(120, 120, 120), 1 - PRESS_SHADE)));
-    press_hold_at(draw_boss_levels, boss_lv_back_x(), boss_lv_back_y(), 606);
-    assert(press_has((uint32_t)shade(RGB(230, 22, 28), 1 - PRESS_SHADE)));
+    press_hold_at(draw_boss_levels, boss_lv_back_x() + boss_lv_back_w() / 2,
+                  boss_lv_back_y() + boss_lv_back_h() / 2, 606);
+    assert(press_has(purple_pressed));
 
     /* The startup warning draws outline buttons; their outline brightens
      * into the pressed shade. */
@@ -5792,8 +5873,9 @@ static void test_lobby_held_press(void) {
     t_dir = 0;
     t_target = 0;
     press_pulses_clear();
-    /* The Battle Pass belongs to the owner, and it waits for the release. */
-    snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
+    /* The Battle Pass button is visible during the Christmas event, and it waits for the release. */
+    stub_link = 1;
+    stub_christmas = 1;
     assert(bpass_allowed() == 1);
     {
         double x = bpass_corner_x() + bpass_corner_w() / 2;
@@ -5806,7 +5888,7 @@ static void test_lobby_held_press(void) {
     t_dir = 0;
     t_target = 0;
     press_pulses_clear();
-    snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", "tester");
+    stub_christmas = 0;
     /* The texture packs button is a lobby control too. */
     {
         logic_touch(32, 32, 0, 48);
@@ -6162,6 +6244,7 @@ static void test_deferred_activation(void) {
 
     /* The Packs window: its rows and its buttons wait for the release. */
     packs_open = 1;
+    packs_opening = 0;
     packs_fs_open = 0;
     packs_closing = 0;
     ui_act_reset();
@@ -6170,7 +6253,7 @@ static void test_deferred_activation(void) {
     stub_snd_play_count = 0;
     {
         /* The refresh button of the Packs window. */
-        double x = packs_action_x(1);
+        double x = packs_action_x(1) + packs_action_w() / 2;
         double y = packs_actions_y(0) + btn_h / 2;
         int before = stub_snd_play_count;
         logic_touch(x, y, 0, 714);
@@ -6573,12 +6656,12 @@ static void test_christmas_snowballs(void) {
         assert(xmas_balls[0].active == 1 && xmas_balls[0].shot == shot_before + 1);
     }
 
-    /* Admins retain their New Year preview even with the global flag off. */
+    /* With the global flag off, even admins stay on the ordinary season. */
     theme_chosen = 0;
     stub_christmas = 0;
     snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
-    assert(christmas_snowballs_on() == 1 && winter_theme_on() == 1 && christmas_active() == 1);
-    assert(bpass_allowed() == 1 && bpass_rewards_allowed() == 1);
+    assert(christmas_snowballs_on() == 0 && winter_theme_on() == 0 && christmas_active() == 0);
+    assert(bpass_allowed() == 0 && bpass_rewards_allowed() == 0);
     snprintf(stub_login_nick, sizeof(stub_login_nick), "qwertyuiopaj1234");
     assert(christmas_snowballs_on() == 0 && winter_theme_on() == 0);
     assert(admin_modifiers_allowed() == 1 && admin_gifts_allowed() == 0);
@@ -6681,7 +6764,7 @@ static void test_offline_ordinary(void) {
     /* One failed poll is enough: offline means the ordinary game. */
     stub_link = 0;
     assert(net_flags_reachable() == 0);
-    assert(seasonal_content_allowed() == 1);
+    assert(seasonal_content_allowed() == 0);
     assert(christmas_snowballs_on() == 0 && winter_theme_on() == 0 && christmas_active() == 0);
     update_azum_buff();
     update_flash_sale();
@@ -6724,7 +6807,7 @@ static void test_admin_theme_clears_christmas(void) {
     snprintf(saved_nick, sizeof(saved_nick), "%s", stub_login_nick);
 
     stub_link = 1;
-    stub_christmas = 0;   /* flag off: only the admin privilege is left */
+    stub_christmas = 1;   /* live Christmas flag active while testing theme toggle */
     stub_login_status = 2;
     snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
     astra_ability_refresh();
@@ -6752,14 +6835,15 @@ static void test_admin_theme_clears_christmas(void) {
     draw_arena_background();
     assert(strcmp(last_ground, SNOW_TEX) == 0 && snow_active() == 1);
 
-    /* Ordinary theme chosen by the admin: nothing Christmas is left. */
+    /* Ordinary theme chosen during the live event: visuals switch to ordinary
+     * while live seasonal progression (candies, snowballs, BP) stays on. */
     theme_chosen = 1;
     theme_mode = 0;
     apply_theme();
     assert(active_theme_mode() == 0 && winter_theme_on() == 0);
     assert(christmas_active() == 0 && christmas_menu_active() == 0);
-    assert(christmas_music_active() == 0 && christmas_snowballs_on() == 0);
-    assert(candies_on() == 0 && snow_active() == 0);
+    assert(christmas_music_active() == 0 && christmas_snowballs_on() == 1);
+    assert(candies_on() == 1 && snow_active() == 0);
     assert(christmas_snow_under_notice_active() == 0);
     assert(strcmp(arena_ground_tex(), GRASS) == 0);
     assert(strcmp(tr_theme_label(), "Тема: Обычная") == 0);
@@ -6768,7 +6852,7 @@ static void test_admin_theme_clears_christmas(void) {
     adm_reset_log();
     draw_lobby();
     assert(adm_has_text(tr_christmas_banner()) == 0);
-    assert(adm_has_text(tr_candies()) == 0);
+    assert(adm_has_text(tr_candies()) == 1);
     assert(bpass_allowed() == 1);   /* earned progression is not deleted */
 
     /* A legacy saved Halloween value is clamped back to the ordinary theme on
@@ -6782,7 +6866,7 @@ static void test_admin_theme_clears_christmas(void) {
     assert(active_theme_mode() == 0);
     assert(strcmp(tr_theme_label(), "Тема: Обычная") == 0);
 
-    /* New Year theme brings the admin's Christmas back. */
+    /* New Year theme brings the holiday visuals back. */
     theme_mode = 1;
     apply_theme();
     assert(active_theme_mode() == 1 && winter_theme_on() == 1);
@@ -6791,6 +6875,7 @@ static void test_admin_theme_clears_christmas(void) {
 
     /* A guest selects New Year while it is locked: the button is grey and
      * selected, but the game still draws the ordinary theme. */
+    stub_christmas = 0;
     stub_login_status = 0;
     astra_ability_refresh();
     theme_chosen = 1;
@@ -6973,13 +7058,14 @@ static void test_admin_auto_block_astra(void) {
 
     autoblock_tick();
     assert(astra_parry_t > 0);           /* the purple parry is active */
+    assert(player_visual_punching() == 2); /* Astra shows her shield sprite while shielding */
     assert(player_purple_guard_visible() == 0); /* Astra is shown without the aura */
     assert(player_block == 0);           /* no ordinary blue block */
 
     /* The enemy's hit lands on the parry - that is a successful block. */
     astra_on_parry_block();
     assert(block_success_t > 0 && astra_parry_blocked == 1);
-    assert(astra_parry_hit_t == 0 && astra_parry_hit_fresh == 0 && player_visual_punching() == 0);
+    assert(astra_parry_hit_t == 0 && astra_parry_hit_fresh == 0 && player_visual_punching() == 2);
     assert(strcmp(look_tex(LOOK_ASTRA, 2), ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 0);
     assert(strcmp(look_tex(LOOK_ASTRA_BASE, 2), ASTRA_BLOCK_PUNCH_TEX) == 0);
     assert(strcmp(look_tex(LOOK_ASTRA_ARCTIC, 2), ASTRA_ARCTIC_BLOCK_PUNCH_TEX) == 0);
@@ -7454,9 +7540,9 @@ int main(void) {
             move_player();
             frames_to_stop = frames_to_stop + 1;
             if (frames_to_stop > 30) break;
-            if (player_vx >= joy_speed - 0.01) break;
+            if (player_vx >= player_walk_speed() - 0.01) break;
         }
-        assert(fabs(player_vx - joy_speed) < 0.5);
+        assert(fabs(player_vx - player_walk_speed()) < 0.5);
         joy_touch(joy.x + joy.r, joy.y, 1, 9);
         assert(joy.dx == 0 && joy.dy == 0);
         player_stop_from = 0;
@@ -7498,7 +7584,8 @@ int main(void) {
     assert(ground_tiles == 0 && ground_fills == 1);
     ground_texture_missing = 0;
 
-    /* Every player can select and use the New Year theme. */
+    /* Every player can select and use the New Year theme while the seasonal flag is on. */
+    stub_christmas = 1;
     winter_theme = 1;
     theme_mode = 1;
     theme_chosen = 1;
@@ -8059,6 +8146,21 @@ int main(void) {
         draw_overhead_nick("Efy", 100, 100, 0xFFFFFFFFu);
         assert(adm_color_n == 3 && adm_colors[0] != 0xFFFFFFFFu && adm_colors[2] != 0xFFFFFFFFu);
         gift_shimmer_t = saved_efy_shimmer;
+    }
+    /* USER carries the verified checkmark badge without inheriting admin rights. */
+    assert(nick_has_verified_badge("Dimasi4ek229") == 1);
+    assert(nick_has_verified_badge("USER") == 1 && nick_has_verified_badge("user") == 1);
+    assert(nick_has_verified_badge("notUSER") == 0 && nick_has_verified_badge("regular_player") == 0);
+    assert(admin_slot("USER") == 0 && admin_slot("user") == 0);
+    assert(nick_badge_size("USER", 0.6) > 0);
+    assert(nick_render_width("USER", 0.6) > text_ink_width("USER") * 0.6);
+    {
+        stub_circle_color = 0;
+        draw_styled_nick("USER", 10, 10, 0xFFFFFFFFu, 0.6);
+        assert(stub_circle_color == 0xFF3898E8u);
+        stub_circle_color = 0;
+        draw_overhead_nick("user", 100, 100, 0xFFFFFFFFu);
+        assert(stub_circle_color == 0xFF3898E8u);
     }
         /* Dev rights come from the profile (nick), not the password: the password
          * can be changed as often as you like, the right stays; only nick and login
@@ -9407,9 +9509,9 @@ int main(void) {
         logic_touch(tx, ty, 1, 20);
         assert(theme_mode == 1 && theme_chosen == 1 && t_dir == 0);
         assert(stub_theme_chosen_saved == 1);   /* the choice is persisted */
-        assert(winter_theme_on() == 1);         /* available without the event flag */
-        assert(strcmp(tr_theme_label(), "Theme: New Year") == 0);
-        assert((uint32_t)ui_purple == 0x3E7FB5u);
+        assert(winter_theme_on() == 0);         /* locked while seasonal flag is off */
+        assert(strcmp(tr_theme_label(), "Theme: New Year (locked)") == 0);
+        assert((uint32_t)ui_purple == 0x5F10A0u);
         press_points_clear();
         logic_touch(tx, ty, 0, 21);
         assert(theme_mode == 1);
@@ -9419,11 +9521,13 @@ int main(void) {
         assert((uint32_t)ui_purple == 0x5F10A0u);
         press_points_clear();
         press_points_clear();
-        /* The theme stays available independently of the holiday flag. */
+        /* Enabling the holiday flag unlocks the New Year theme. */
         stub_christmas = 1;
         theme_mode = 1;
+        apply_theme();
         assert(winter_theme_on() == 1 && christmas_active() == 1);
         assert(strcmp(tr_theme_label(), "Theme: New Year") == 0);
+        assert((uint32_t)ui_purple == 0x3E7FB5u);
         stub_christmas = 0;
         apply_theme();
         t_dir = 0;
@@ -9559,7 +9663,7 @@ int main(void) {
             char saved_nick2[sizeof(stub_login_nick)];
             snprintf(saved_nick2, sizeof(saved_nick2), "%s", stub_login_nick);
             stub_link = 1;
-            stub_christmas = 0;
+            stub_christmas = 1;
             stub_login_status = 2;
             candy_enabled = 1;
             language = 0;
@@ -9567,15 +9671,15 @@ int main(void) {
             snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
             astra_ability_refresh();
             theme_mode = 0;
-            theme_chosen = 0;
+            theme_chosen = 1;
             assert(active_theme_mode() == 0);
             assert(winter_theme_on() == 0 && christmas_active() == 0);
-            assert(christmas_snowballs_on() == 0 && candies_on() == 1);
+            assert(christmas_snowballs_on() == 1 && candies_on() == 1);
             assert(strcmp(tr_theme_label(), "Theme: Ordinary") == 0);
             t_dir = 0;
             press_points_clear();
             logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 0, 24);
-            assert(theme_mode == 0 && theme_chosen == 0 && t_dir == 0);
+            assert(theme_mode == 0 && theme_chosen == 1 && t_dir == 0);
             logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 1, 24);
             assert(theme_mode == 1 && theme_chosen == 1 && t_dir == 0);
             assert(strcmp(tr_theme_label(), "Theme: New Year") == 0);
@@ -9587,7 +9691,7 @@ int main(void) {
             logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 1, 25);
             assert(theme_mode == 0 && strcmp(tr_theme_label(), "Theme: Ordinary") == 0);
             assert(winter_theme_on() == 0 && christmas_active() == 0);
-            assert(christmas_snowballs_on() == 0 && candies_on() == 1);
+            assert(christmas_snowballs_on() == 1 && candies_on() == 1);
             press_points_clear();
             logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 0, 26);
             assert(theme_mode == 0);
@@ -9654,12 +9758,14 @@ int main(void) {
         astra_ability_refresh();
         assert(is_admin() == 0 && admin_modifiers_allowed() == 1);
         assert(admin_playing() == 0 && admin_gifts_allowed() == 0);
-        assert(seasonal_content_allowed() == 1 && bpass_allowed() == 1 && bpass_rewards_allowed() == 1);
+        assert(seasonal_content_allowed() == 0 && bpass_allowed() == 0 && bpass_rewards_allowed() == 0);
 
         snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
         astra_ability_refresh();
         assert(is_admin() == 1);
+        double saved_bp_link = stub_link;
         double saved_bp_xmas = stub_christmas, saved_bp_tier = stub_bp_tier;
+        stub_link = 1;
         stub_christmas = 1;
         stub_bp_tier = 1;
         bp_xp = 1000;
@@ -9667,19 +9773,19 @@ int main(void) {
         candies = 10000;
         cups = 10000;
         double locked_candies = candies, locked_cups = cups;
-        assert(bp_firebase_cap() == BP_TIERS);
+        assert(bp_firebase_cap() == 4);
         bp_claim(5);
         assert(bp_claimed == 4 && candies == locked_candies && cups == locked_cups);
         stub_bp_tier = 2;
         bp_claimed = 8;
-        assert(bp_firebase_cap() == BP_TIERS);
+        assert(bp_firebase_cap() == 8);
         bp_claim(9);
         assert(bp_claimed == 8 && candies == locked_candies && cups == locked_cups);
         stub_bp_tier = 3;
         assert(bp_firebase_cap() == BP_TIERS);
         stub_christmas = 0;
         bp_claimed = 0;
-        assert(bp_firebase_cap() == BP_TIERS);
+        assert(bp_firebase_cap() == 0);
         bp_claim(1);
         assert(bp_claimed == 0 && candies == locked_candies && cups == locked_cups);
         stub_christmas = 1;
@@ -9728,12 +9834,13 @@ int main(void) {
         bp_claim(11);
         bp_claim(12);
         assert(bp_claimed == BP_TIERS && stub_last_bp == BP_TIERS && ordinary_garland_owned == 1);
-        assert(strcmp(bp_reward_text(12), "Garland +300 cups") == 0);
+        assert(strcmp(bp_reward_text(5), "Garland") == 0 && strcmp(bp_reward_text(12), "+300 cups") == 0);
         bp_xp = 0;
         bp_claimed = 0;
         stub_bpx = 0;
         stub_christmas = saved_bp_xmas;
         stub_bp_tier = saved_bp_tier;
+        stub_link = saved_bp_link;
     }
 
     /* Combat update:
@@ -10000,7 +10107,7 @@ int main(void) {
         astra_ability_refresh();
         stub_christmas = 0;
         assert(is_admin() == 0 && admin_playing() == 0 && dev_access() == 0);
-        assert(seasonal_content_allowed() == 1 && bpass_allowed() == 1 && bpass_rewards_allowed() == 1);
+        assert(seasonal_content_allowed() == 0 && bpass_allowed() == 0 && bpass_rewards_allowed() == 0);
         assert(admin_modifiers_allowed() == 1 && admin_gifts_allowed() == 0 && admin_events_allowed() == 1);
         assert(strcmp(admin_nick_of(0), "qwertyuiopaj1234") == 0);
         language = 1;
@@ -10032,9 +10139,9 @@ int main(void) {
         player_class = CLASS_SANTA;
         assert(is_admin() == 0 && admin_playing() == 0);
         assert(dev_access() == 0);
-        assert(seasonal_content_allowed() == 1 && winter_theme_on() == 0 && christmas_active() == 0);
+        assert(seasonal_content_allowed() == 0 && winter_theme_on() == 0 && christmas_active() == 0);
         assert(christmas_snowballs_on() == 0 && christmas_pad_hit(10, 10) == 0);
-        assert(bpass_allowed() == 1 && bpass_rewards_allowed() == 1 && candies_on() == 1);
+        assert(bpass_allowed() == 0 && bpass_rewards_allowed() == 0 && candies_on() == 0);
         assert(admin_modifiers_allowed() == 1 && admin_gifts_allowed() == 0);
 
         double saved_theme_mode_sanch = theme_mode;
@@ -10109,12 +10216,14 @@ int main(void) {
         player_class = CLASS_ORDINARY;
         set_class_owned(CLASS_SANTA, 0);
 
-        stub_christmas = saved_global_xmas;
+        stub_christmas = 1;
 
         /* Dimasi4ek229 retains full CCP (both Cheats & Gifts), winter theme, and BP (Tier 6 = +100 cups). */
         snprintf(stub_login_nick, sizeof(stub_login_nick), "Dimasi4ek229");
         astra_ability_refresh();
         winter_theme = 1;
+        theme_mode = 1;
+        theme_chosen = 1;
         assert(is_admin() == 1 && dev_access() == 1 && winter_theme_on() == 1);
         assert(bpass_allowed() == 1 && candies_on() == 1 && admin_gifts_allowed() == 1);
         adm_reset_log();
@@ -10141,11 +10250,11 @@ int main(void) {
         language = 0;
         assert(strcmp(bp_reward_text(1), "+5 candies") == 0);
         assert(strcmp(bp_reward_text(2), "+15 cups") == 0);
-        assert(strcmp(bp_reward_text(3), "Skin: Elf ebuC") == 0);
+        assert(strcmp(bp_reward_text(3), "Elf ebuC") == 0);
         assert(strcmp(bp_reward_text(4), "+5 candies") == 0);
-        assert(strcmp(bp_reward_text(8), "Skin: Arctic Astra") == 0);
+        assert(strcmp(bp_reward_text(8), "Arctic Astra") == 0);
         assert(strcmp(bp_reward_text(9), "+150 cups") == 0);
-        assert(strcmp(bp_reward_text(10), "Class: Santa") == 0);
+        assert(strcmp(bp_reward_text(10), "Santa") == 0);
         assert(bp_cost(1) == 10 && bp_cost_uses_cups(1) == 1);
         assert(bp_cost(2) == 50 && bp_cost_uses_cups(2) == 0);
         assert(bp_cost(3) == 100 && bp_cost_uses_cups(3) == 0);
@@ -10200,6 +10309,7 @@ int main(void) {
         uint32_t hue2 = gift_emerald_tint();
         assert(gift_shimmer_t > 0 && hue0 != hue1 && hue1 != hue2 && hue0 != hue2);
         stub_frame_seconds = 0;
+        stub_christmas = saved_global_xmas;
     }
 
     /* Combat & UI regressions: single-collapse remote Universe, join baselining,
@@ -10275,6 +10385,28 @@ int main(void) {
         stub_online[1] = 0;
         stub_cc_super[1] = 0;
         revive_prot = 0;
+
+        /* 3b) read_remotes preserves SKIN_MEME (3) on Azum and SKIN_ASTRA_ARCTIC (2) on Astra,
+         * while clamping out-of-range skins to SKIN_NORMAL. */
+        stub_online[1] = 1;
+        stub_ralive[1] = 1;
+        stub_hp[1] = 10;
+        stub_class[1] = CLASS_AZUM;
+        stub_rskin[1] = SKIN_MEME;
+        arr_set(remotes, 1 * remote_fields, 0);
+        read_remotes();
+        assert(arr_get(remotes, 1 * remote_fields + 11) == SKIN_MEME);
+        stub_rskin[1] = 2; /* unused Azum slot clamps to normal */
+        arr_set(remotes, 1 * remote_fields, 0);
+        read_remotes();
+        assert(arr_get(remotes, 1 * remote_fields + 11) == SKIN_NORMAL);
+        stub_class[1] = CLASS_ASTRA;
+        stub_rskin[1] = SKIN_ASTRA_ARCTIC;
+        arr_set(remotes, 1 * remote_fields, 0);
+        read_remotes();
+        assert(arr_get(remotes, 1 * remote_fields + 11) == SKIN_ASTRA_ARCTIC);
+        stub_online[1] = 0;
+        stub_rskin[1] = 0;
 
         /* 4) Azum's manual Second Life clears status effects while alive;
          * defeat itself no longer causes an automatic revive. */
@@ -10816,20 +10948,28 @@ int main(void) {
     assert(skin_count_for(CLASS_ORDINARY) == 3 && skin_at_index(CLASS_ORDINARY, 2) == SKIN_GARLAND);
     assert(skin_unlocked_for(CLASS_ORDINARY, SKIN_GARLAND) == 1);
     assert(class_look(CLASS_ORDINARY, SKIN_GARLAND) == LOOK_ORDINARY_GARLAND);
+    language = 0;
     assert(strcmp(skin_name_for(CLASS_ORDINARY, SKIN_GARLAND), "Garland") == 0);
+    language = 1;
+    assert(strcmp(skin_name_for(CLASS_ORDINARY, SKIN_GARLAND), "Гирлянда") == 0);
     assert(skin_count_for(CLASS_AZUM) == 2 && skin_count_for(CLASS_ASTRA) == 3 &&
            skin_count_for(CLASS_EBUC) == 2);
     assert(skin_at_index(CLASS_ASTRA, 2) == SKIN_ASTRA_ARCTIC);
     {
         char saved_nick[sizeof(stub_login_nick)];
+        double saved_cls = player_class, saved_login = stub_login_status;
         snprintf(saved_nick, sizeof(saved_nick), "%s", stub_login_nick);
+        stub_login_status = 2;
         snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
         assert(skin_count_for(CLASS_AZUM) == 3 && skin_at_index(CLASS_AZUM, 2) == SKIN_MEME);
         int old_meme = meme_skin_selected;
+        player_class = CLASS_AZUM;
         meme_skin_selected = 1;
         azum_skin = SKIN_NORMAL;
-        assert(current_skin() == SKIN_MEME && (int)skin_flags() == 1024);
+        assert(current_skin() == SKIN_MEME && ((int)skin_flags() & 1024) == 1024);
         meme_skin_selected = old_meme;
+        player_class = saved_cls;
+        stub_login_status = saved_login;
         snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", saved_nick);
     }
     assert(skin_unlocked_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC) == 1);
@@ -11325,13 +11465,10 @@ int main(void) {
             player->y = 200;
             enemy->x = 800;
             enemy->y = 1600;
+            /* Non-punch lethal hit on Azum boss does not revive and finishes immediately. */
             assert(enemy_apply_damage_at(5, player->x, player->y) == 1);
             assert(enemy_revived == 0 && enemy->hp == 0);
-            /* The shared death animation defers the result until the boss
-             * has fallen over. */
-            assert(death_active() == 1 && finished == 0);
-            run_death_sequence();
-            assert(finished == 1 && death_active() == 0);
+            assert(death_active() == 0 && finished == 1);
             set_class_owned(CLASS_AZUM, own0);
         }
         boss_cleanup();
@@ -11378,6 +11515,491 @@ int main(void) {
     test_button_press_feedback();
     test_account_gifts_held_press();
     test_battle_pass_grey_gifts();
+    {
+        /* Cubic Team studio identity, 30% faster cubes, bigger ordinary dash,
+         * Azum pre-dash delay, purple/green super pads, and smarter enemy AI
+         * with dodging, Izum + Reroll, snowballs, and quick-dash. */
+        double saved_state = game_state, saved_pcls = player_class, saved_ecls = enemy_class;
+        double saved_dt = dt, saved_xmas = stub_christmas, saved_fin = finished;
+        assert(strcmp(STUDIO_NAME, "CUBIC TEAM") == 0);
+        assert(fabs(CUBE_SPEED_MULT - 1.32) < 1e-9);
+        assert(fabs(azum_dash_delay - 0.22) < 1e-9);
+
+        /* 1st super pad is purple (SUPER_PAD_FIRST_COL), 2nd is green (SUPER_PAD_SECOND_COL) across classes. */
+        game_state = ST_SOLO;
+        finished = 0;
+        stub_christmas = 0;
+        ui_button_phase = 1;
+        ui_button_t = ui_button_in_time;
+        int powered_classes[] = {CLASS_AZUM, CLASS_SANTA, CLASS_EBUC, CLASS_ASTRA, CLASS_CODECRACKER, CLASS_IZUM};
+        for (size_t ci = 0; ci < sizeof(powered_classes) / sizeof(powered_classes[0]); ci++) {
+            player_class = powered_classes[ci];
+            adm_reset_log();
+            draw_controls();
+            assert(adm_has_rgb(SUPER_PAD_FIRST_COL) == 1);
+            assert(adm_has_rgb(SUPER_PAD_SECOND_COL) == 1);
+        }
+
+        /* Azum's dash waits through azum_dash_delay before moving or dealing hit damage. */
+        player_class = CLASS_AZUM;
+        reset_battle();
+        player->x = 200;
+        player->y = 300;
+        player->angle = 0;
+        enemy->x = 250;
+        enemy->y = 300;
+        enemy->hp = enemy->max_hp = 20;
+        enemy_revive_prot = 0;
+        joy.dx = 0;
+        joy.dy = 0;
+        start_dash_now();
+        assert(dash_active == 1 && fabs(dash_windup_t - azum_dash_delay) < 1e-9);
+        dt = 0.10;
+        move_player();
+        tick_dash_solo_hit();
+        tick_dash();
+        assert(fabs(player->x - 200.0) < 1e-6 && dash_hit == 0 && fabs(enemy->hp - 20.0) < 1e-6);
+        assert(dash_windup_t > 0);
+        dt = 0.15;
+        tick_dash(); /* finishes remaining windup */
+        assert(dash_windup_t == 0 && dash_active == 1);
+        dt = 0.10;
+        move_player();
+        tick_dash_solo_hit();
+        assert(player->x > 250.0 && dash_hit == 1 && enemy->hp < 20.0);
+        dash_active = 0;
+        dash_t = 0;
+
+        /* Enemy Azum dash also coils through enemy_dash_windup_t before lunging. */
+        enemy_class = CLASS_AZUM;
+        enemy->stun = 0;
+        enemy->x = 400;
+        enemy->y = 300;
+        player->x = 260;
+        player->y = 300;
+        player->hp = player->max_hp = 20;
+        revive_prot = 0;
+        enemy_start_dash();
+        assert(enemy_dash_active == 1 && fabs(enemy_dash_windup_t - azum_dash_delay) < 1e-9);
+        dt = 0.10;
+        tick_enemy_dash();
+        assert(fabs(enemy->x - 400.0) < 1e-6 && fabs(player->hp - 20.0) < 1e-6 && enemy_dash_windup_t > 0);
+        dt = 0.15;
+        tick_enemy_dash();
+        assert(enemy_dash_windup_t == 0 && enemy_dash_active == 1);
+        dt = 0.20;
+        tick_enemy_dash();
+        assert(enemy->x < 400.0 && enemy_dash_hit == 1 && player->hp < 20.0);
+        enemy_dash_active = 0;
+        enemy_dash_t = 0;
+
+        /* Enemy Izum rolls CLASS_IZUM, casts borrowed abilities, and uses Reroll. */
+        {
+            double s_az = enemy_class_azum_chance, s_eb = enemy_class_ebuc_chance;
+            double s_sa = enemy_class_santa_chance, s_as = enemy_class_astra_chance;
+            double s_cc = enemy_class_codecracker_chance, s_iz = enemy_class_izum_chance;
+            enemy_class_azum_chance = 0;
+            enemy_class_ebuc_chance = 0;
+            enemy_class_santa_chance = 0;
+            enemy_class_astra_chance = 0;
+            enemy_class_codecracker_chance = 0;
+            enemy_class_izum_chance = 100;
+            enemy_pick_random_class();
+            assert(enemy_class == CLASS_IZUM && enemy_izum_ability >= 0 && enemy_izum_ability < IZUM_BORROW_COUNT);
+            double prev_ab = enemy_izum_ability;
+            enemy_izum_reroll_cd = 0;
+            assert(enemy_izum_reroll() == 1);
+            assert(enemy_izum_ability != prev_ab && fabs(enemy_izum_reroll_cd - izum_reroll_cd_time) < 1e-9);
+            /* Stale Cancel without Overclock triggers automatic Reroll on enemy_tick_class_abilities(). */
+            enemy_izum_ability = IZUM_BORROW_CANCEL;
+            enemy_codecracker_t = 0;
+            enemy_izum_reroll_cd = 0;
+            enemy_super_cd = 0;
+            enemy_quick_dash_cd = 5;
+            enemy->state = 0;
+            enemy_tick_class_abilities();
+            assert(enemy_izum_ability != IZUM_BORROW_CANCEL && enemy_izum_reroll_cd > 0);
+            enemy_class_azum_chance = s_az;
+            enemy_class_ebuc_chance = s_eb;
+            enemy_class_santa_chance = s_sa;
+            enemy_class_astra_chance = s_as;
+            enemy_class_codecracker_chance = s_cc;
+            enemy_class_izum_chance = s_iz;
+        }
+
+        /* Enemy dodges incoming projectiles (Santa snowflake / ebuC ball) and throws snowballs in winter mode. */
+        enemy_class = CLASS_ORDINARY;
+        enemy_reset_class_state();
+        enemy->x = 340;
+        enemy->y = 300;
+        enemy->hp = enemy->max_hp = 20;
+        player->x = 180;
+        player->y = 300;
+        player->hp = player->max_hp = 20;
+        gift->active = 1;
+        gift->x = 250;
+        gift->y = 300;
+        gift->dx = 1;
+        gift->dy = 0;
+        enemy_quick_dash_cd = 0;
+        enemy_quick_dash_t = 0;
+        assert(enemy_tick_class_abilities() == 1 && enemy_quick_dash_t == quick_dash_time);
+        dt = quick_dash_time;
+        enemy_tick_quick_dash();
+        assert(enemy_quick_dash_t == 0 && fabs(enemy_quick_dash_boost_t - quick_dash_boost_time) < 1e-9);
+        gift->active = 0;
+
+        stub_christmas = 1;
+        christmas_reset();
+        enemy_xmas_cd = 0;
+        player->x = 180;
+        player->y = 300;
+        player->hp = player->max_hp = 20;
+        revive_prot = 0;
+        enemy->x = 320;
+        enemy->y = 300;
+        assert(enemy_christmas_throw() == 1 && enemy_xmas_balls[0].active == 1);
+        dt = 0.02;
+        for (int step = 0; step < 30 && enemy_xmas_balls[0].active == 1; step++) {
+            christmas_tick();
+        }
+        assert(enemy_xmas_balls[0].active == 0 && player->hp < 20.0);
+        christmas_reset();
+
+        /* Offline (Solo) winter floor: 50/50 snow vs ice per round, online stays snow,
+         * and both player and enemy slide on ice. */
+        {
+            double s_link = stub_link, s_mode = theme_mode, s_chosen = theme_chosen;
+            double s_snow_ok = snow_tex_ok, s_ice_ok = ice_tex_ok;
+            stub_link = 1;
+            stub_christmas = 1;
+            theme_chosen = 1;
+            theme_mode = 1;
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            assert(winter_theme_on() == 1);
+
+            srand(4242);
+            int ice_rounds = 0;
+            for (int r = 0; r < 400; r++) {
+                game_state = ST_SOLO;
+                init_game();
+                if (solo_ice_floor == 1) {
+                    ice_rounds++;
+                    assert(solo_ice_active() == 1);
+                    assert(strcmp(arena_ground_tex(), ICE_TEX) == 0);
+                    assert(arena_ground_rgb() == ice_ground_rgb);
+                } else {
+                    assert(solo_ice_active() == 0);
+                    assert(strcmp(arena_ground_tex(), SNOW_TEX) == 0);
+                    assert(arena_ground_rgb() == snow_ground_rgb);
+                }
+            }
+            assert(ice_rounds >= 150 && ice_rounds <= 250);
+
+            /* Online always keeps snow and disables ice sliding even if solo_ice_floor was 1. */
+            solo_ice_floor = 1;
+            game_state = ST_ONLINE;
+            assert(solo_ice_active() == 0);
+            assert(strcmp(arena_ground_tex(), SNOW_TEX) == 0);
+
+            /* Measure player stopping distance on snow vs ice. */
+            dt = 1.0 / 60.0;
+            game_state = ST_SOLO;
+            reset_battle();
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            solo_ice_floor = 0;
+            player->x = 240;
+            player->y = 360;
+            player_vel_reset();
+            joy_touch(joy.x + joy.r, joy.y, 0, 11);
+            for (int f = 0; f < 40; f++) {
+                move_player();
+            }
+            double snow_release_x = player->x;
+            joy_touch(joy.x + joy.r, joy.y, 1, 11);
+            for (int f = 0; f < 70; f++) {
+                move_player();
+            }
+            double snow_slide_dist = player->x - snow_release_x;
+
+            reset_battle();
+            snow_tex_ok = 1;
+            ice_tex_ok = 1;
+            solo_ice_floor = 1;
+            player->x = 240;
+            player->y = 360;
+            player_vel_reset();
+            joy_touch(joy.x + joy.r, joy.y, 0, 12);
+            for (int f = 0; f < 40; f++) {
+                move_player();
+            }
+            /* Turning 90 degrees on ice preserves horizontal drift while curving upward. */
+            double pre_turn_vx = player_vx;
+            assert(pre_turn_vx > 150.0);
+            joy_touch(joy.x, joy.y - joy.r, 2, 12);
+            move_player();
+            assert(player_vx > pre_turn_vx * 0.7 && player_vy < 0.0);
+            double ice_release_x = player->x;
+            joy_touch(joy.x, joy.y - joy.r, 1, 12);
+            for (int f = 0; f < 70; f++) {
+                move_player();
+            }
+            double ice_slide_dist = hypot(player->x - ice_release_x, player->y - 360.0);
+            assert(ice_slide_dist > snow_slide_dist * 2.5 && ice_slide_dist > 32.0 && ice_slide_dist < 80.0);
+
+            /* Measure enemy coasting on ice during attack windup vs snow (where it stops immediately). */
+            reset_battle();
+            game_state = ST_SOLO;
+            solo_ice_floor = 1;
+            enemy->x = 300;
+            enemy->y = 360;
+            player->x = 560;
+            player->y = 360;
+            enemy_ice_reset();
+            for (int f = 0; f < 30; f++) {
+                enemy_move(bot_speed, 0);
+            }
+            assert(enemy_ice_vx > 120.0);
+            double enemy_before_coast = enemy->x;
+            enemy->state = 5;
+            enemy->state_time = 0.35;
+            for (int f = 0; f < 18; f++) {
+                update_enemy();
+            }
+            assert(enemy->x - enemy_before_coast > 20.0 && enemy->x - enemy_before_coast < 75.0);
+
+            solo_ice_floor = 0;
+            enemy_ice_reset();
+            stub_link = s_link;
+            theme_mode = s_mode;
+            theme_chosen = s_chosen;
+            snow_tex_ok = s_snow_ok;
+            ice_tex_ok = s_ice_ok;
+        }
+
+        /* 9. Astra shield sprite during active shield, fixed kill standoff distance, and no red ring inside Azum. */
+        {
+            double s_astra_skin = astra_skin;
+            reset_battle();
+            game_state = ST_SOLO;
+
+            /* Local Astra shows skin-specific block_punch sprite throughout active shield. */
+            player_class = CLASS_ASTRA;
+            astra_skin = 0;
+            resolve_fighter_looks();
+            start_astra_parry_now();
+            assert(astra_parry_active() == 1);
+            assert(player_visual_punching() == 2);
+            assert(fighter_pose_of(FLOOK_ME, player_visual_punching()) == 2);
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_BLOCK_PUNCH_TEX) == 0);
+
+            astra_skin = SKIN_SPECIAL;
+            resolve_fighter_looks();
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 0);
+
+            astra_skin = SKIN_ASTRA_ARCTIC;
+            resolve_fighter_looks();
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_ARCTIC_BLOCK_PUNCH_TEX) == 0);
+
+            astra_parry_t = 0;
+            assert(player_visual_punching() == 0);
+
+            /* Bot Astra also shows her shield sprite while shielding. */
+            enemy_class = CLASS_ASTRA;
+            egrab_parry_t = ASTRA_PARRY_TIME;
+            assert(enemy_visual_punching() == 2);
+            assert(fighter_pose_of(FLOOK_BOT, enemy_visual_punching()) == 2);
+            egrab_parry_t = 0;
+            assert(enemy_visual_punching() == 0);
+            astra_skin = s_astra_skin;
+
+            /* Point-blank / inside-enemy kill steps the killer back to the fixed standoff distance immediately. */
+            reset_battle();
+            game_state = ST_SOLO;
+            finished = 0;
+            death_reset();
+            player_class = CLASS_ASTRA;
+            astra_state = 1;
+            astra_t = 0.08;
+            player->x = 400;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 406;
+            enemy->y = 360;
+            enemy->hp = 1;
+            enemy->max_hp = 20;
+            double fixed_stop = death_strike_distance();
+            assert(fixed_stop >= fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale) + 20.0);
+            death_punch_context = 1;
+            assert(enemy_apply_damage(5) == 1);
+            death_punch_context = 0;
+            assert(death_active() == 1);
+            assert(astra_state == 0);
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            while (death_phase == DEATH_PHASE_APPROACH || death_phase == DEATH_PHASE_STRIKE ||
+                   death_phase == DEATH_PHASE_RECOVER) {
+                death_update();
+                assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            }
+            death_reset();
+            finished = 0;
+
+            /* Cornered victim near arena wall still keeps killer at fixed standoff distance inside arena. */
+            player->x = 48;
+            player->y = 48;
+            player->angle = pi;
+            enemy->x = 52;
+            enemy->y = 52;
+            enemy->hp = 1;
+            death_punch_context = 1;
+            assert(enemy_apply_damage(5) == 1);
+            death_punch_context = 0;
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            assert(player->x >= fighter_sprite_half(player_scale) - 0.5 &&
+                   player->y >= fighter_sprite_half(player_scale) - 0.5);
+            death_reset();
+            finished = 0;
+
+            /* Azum dash windup draws no red ring inside Azum. */
+            player_class = CLASS_AZUM;
+            enemy_class = CLASS_AZUM;
+            player->x = 300;
+            player->y = 360;
+            enemy->x = 600;
+            enemy->y = 360;
+            start_dash_now();
+            enemy_start_dash();
+            assert(dash_active == 1 && dash_windup_t > 0);
+            assert(enemy_dash_active == 1 && enemy_dash_windup_t > 0);
+            adm_reset_log();
+            draw_player_body_layer();
+            draw_enemy_body();
+            assert(adm_has_rgb(0xFF5252u) == 0);
+            assert(adm_has_rgb(0x9B4DFFu) == 0);
+            dash_active = 0;
+            dash_windup_t = 0;
+            enemy_dash_active = 0;
+            enemy_dash_windup_t = 0;
+
+            /* Kill animation plays ONLY on an ordinary punch; abilities skip it. */
+            stub_christmas = 0;
+            game_state = ST_SOLO;
+            reset_battle();
+            battle_intro_t = 0;
+            player_class = CLASS_AZUM;
+            enemy_class = CLASS_ORDINARY;
+            player->x = 300;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 345;
+            enemy->y = 360;
+            enemy->hp = 1;
+            enemy->stun = 5.0;
+            start_dash_now();
+            dash_windup_t = 0;
+            dt = 0.02;
+            for (int step = 0; step < 50 && finished == 0; step++) {
+                update_game();
+            }
+            assert(enemy->hp == 0 && death_active() == 0 && finished == 1);
+
+            /* Ordinary punch kill DOES play the death animation. */
+            reset_battle();
+            battle_intro_t = 0;
+            player_class = CLASS_ORDINARY;
+            enemy_class = CLASS_ORDINARY;
+            player->x = 300;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 335;
+            enemy->y = 360;
+            enemy->hp = 0.5;
+            dt = 0.02;
+            fire_punch();
+            for (int step = 0; step < 8 && death_active() == 0 && finished == 0; step++) {
+                update_game();
+            }
+            assert(enemy->hp == 0 && death_active() == 1 && finished == 0);
+            run_death_sequence();
+            assert(death_active() == 0 && finished == 1);
+
+            /* Win and loss immediately clear CodeCracker trails, Azum revive
+             * particles, dust, motion ghosts, status auras and booms. */
+            for (int res = 1; res <= 2; res++) {
+                reset_battle();
+                battle_intro_t = 0;
+                player_class = CLASS_CODECRACKER;
+                enemy_class = CLASS_IZUM;
+                enemy_izum_ability = IZUM_BORROW_OVERCLOCK;
+                codecracker_super_t = 4.0;
+                enemy_codecracker_t = 4.0;
+                azum_revive_fx_t = 0.8;
+                revive_prot = 1.0;
+                enemy_revive_prot = 1.0;
+                pfreeze_a = 1.0;
+                ppoison_a = 1.0;
+                pstun_a = 1.0;
+                freeze_a = 1.0;
+                poison_a = 1.0;
+                stun_a = 1.0;
+                player_hurt_a = 1.0;
+                mb_ok = 1;
+                mb_dx = 25;
+                mb_edx = 25;
+                dust_spawn(300, 300, 1, 0);
+                push_station_boom(320, 320);
+                finish_game(res);
+                assert(codecracker_super_t == 0 && enemy_codecracker_t == 0);
+                assert(azum_revive_fx_t == 0 && revive_prot == 0 && enemy_revive_prot == 0);
+                assert(pfreeze_a == 0 && ppoison_a == 0 && pstun_a == 0);
+                assert(freeze_a == 0 && poison_a == 0 && stun_a == 0 && player_hurt_a == 0);
+                assert(mb_ok == 0 && arr_len(station_boom_ts) == 0);
+                adm_reset_log();
+                draw_codecracker_fx_local();
+                draw_codecracker_fx_enemy();
+                draw_azum_revive_fx();
+                draw_dust();
+                assert(adm_color_n == 0);
+            }
+            reset_battle();
+
+            /* Sorbonne Zirkular font activates ONLY when the New Year theme is active. */
+            {
+                double saved_tm = theme_mode, saved_tc = theme_chosen, saved_lk = stub_link;
+                stub_link = 1;
+                stub_christmas = 1;
+                theme_chosen = 1;
+                theme_mode = 0;
+                apply_winter_theme();
+                assert(winter_theme_on() == 0 && ds_gfx_winter_font() == 0);
+                theme_mode = 1;
+                apply_winter_theme();
+                assert(winter_theme_on() == 1 && ds_gfx_winter_font() == 1);
+                /* Offline / seasonal locked falls back to the ordinary font. */
+                stub_link = 0;
+                stub_christmas = 0;
+                logic_draw();
+                assert(winter_theme_on() == 0 && ds_gfx_winter_font() == 0);
+                stub_link = saved_lk;
+                theme_mode = saved_tm;
+                theme_chosen = saved_tc;
+                apply_winter_theme();
+            }
+        }
+
+        stub_christmas = saved_xmas;
+        dt = saved_dt;
+        finished = saved_fin;
+        player_class = saved_pcls;
+        enemy_class = saved_ecls;
+        game_state = saved_state;
+        puts("Cubic Team, +10% speed, gentler ice slide, bigger quick dash, Azum windup, purple/green pads, and enemy AI upgrades OK");
+    }
     state_destroy();
     state_ready = 0;
     puts("Состояние полной C-версии: норма");

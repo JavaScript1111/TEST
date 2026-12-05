@@ -36,7 +36,7 @@ static void update_boss_stage(void) {
     }
     if (player->hp <= 0) {
         if (try_revive() == 0) {
-            death_begin_player();
+            death_resolve_player();
             return;
         }
     }
@@ -85,7 +85,10 @@ static void update_boss_stage(void) {
                 if (boss_shield_t > 0) {
                     pd = pd * 0.25;
                 }
-                if (enemy_apply_damage_at(pd, player->x, player->y) == 1) {
+                death_punch_context = 1;
+                double hit_dead = enemy_apply_damage_at(pd, player->x, player->y);
+                death_punch_context = 0;
+                if (hit_dead == 1) {
                     return;
                 }
             }

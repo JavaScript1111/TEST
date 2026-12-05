@@ -7,7 +7,10 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = ROOT / "assets/fonts/ComicRelief-Regular.ttf"
+FONTS = (
+    ROOT / "assets/fonts/ComicRelief-Regular.ttf",
+    ROOT / "assets/fonts/SorbonneZirkular.ttf",
+)
 HARNESS = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -80,7 +83,9 @@ static void test_valid_font(const char *path) {
     DSFont *font = ds_font_create(data, size, 16);
     assert(font);
     const DSFontGlyph *glyph = ds_font_glyph(font, 'A');
+    const DSFontGlyph *ru_glyph = ds_font_glyph(font, 0x0410);
     assert(glyph && glyph->width > 0 && glyph->height > 0);
+    assert(ru_glyph && ru_glyph->width > 0 && ru_glyph->height > 0);
     ds_font_destroy(font);
     free(data);
 }
@@ -90,7 +95,7 @@ static void test_glyph_bounds(const char *path) {
     DSFont meta;
     int glyph;
     assert(setup_font(data, size, &meta, &glyph));
-    assert(meta.loc_format == 0);
+    assert(meta.loc_format == 0 || meta.loc_format == 1);
     uint32_t start = (uint32_t)(size - meta.glyf - 16);
     assert(set_glyph_range(&meta, glyph, start, start + 16));
     memset(data + meta.glyf + start, 0, 16);
@@ -198,8 +203,9 @@ int main(int argc, char **argv) {
 
 
 def main():
-    if not FONT.is_file():
-        raise SystemExit(f"font memory: missing test font {FONT}")
+    for font in FONTS:
+        if not font.is_file():
+            raise SystemExit(f"font memory: missing test font {font}")
     with tempfile.TemporaryDirectory(prefix="cb4-font-memory-") as directory:
         temp = Path(directory)
         source = temp / "test.c"
@@ -218,11 +224,12 @@ def main():
             ],
             check=True,
         )
-        result = subprocess.run([str(binary), str(FONT)], capture_output=True, text=True, timeout=20)
-        print(result.stdout, end="")
-        if result.returncode:
-            print(result.stderr[:6000])
-            raise SystemExit(result.returncode)
+        for font in FONTS:
+            result = subprocess.run([str(binary), str(font)], capture_output=True, text=True, timeout=20)
+            print(result.stdout, end="")
+            if result.returncode:
+                print(result.stderr[:6000])
+                raise SystemExit(result.returncode)
 
 
 if __name__ == "__main__":
