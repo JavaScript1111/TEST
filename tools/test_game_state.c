@@ -242,6 +242,13 @@ void ds_log(const char *format, ...) {
 void ds_gfx_gray(double on) {
     (void)on;
 }
+static int stub_winter_font;
+void ds_gfx_set_winter_font(int winter) {
+    stub_winter_font = winter ? 1 : 0;
+}
+int ds_gfx_winter_font(void) {
+    return stub_winter_font;
+}
 void ds_gfx_shake(double amp, double seconds) {
     (void)amp;
     (void)seconds;
@@ -11960,6 +11967,29 @@ int main(void) {
                 assert(adm_color_n == 0);
             }
             reset_battle();
+
+            /* Sorbonne Zirkular font activates ONLY when the New Year theme is active. */
+            {
+                double saved_tm = theme_mode, saved_tc = theme_chosen, saved_lk = stub_link;
+                stub_link = 1;
+                stub_christmas = 1;
+                theme_chosen = 1;
+                theme_mode = 0;
+                apply_winter_theme();
+                assert(winter_theme_on() == 0 && ds_gfx_winter_font() == 0);
+                theme_mode = 1;
+                apply_winter_theme();
+                assert(winter_theme_on() == 1 && ds_gfx_winter_font() == 1);
+                /* Offline / seasonal locked falls back to the ordinary font. */
+                stub_link = 0;
+                stub_christmas = 0;
+                logic_draw();
+                assert(winter_theme_on() == 0 && ds_gfx_winter_font() == 0);
+                stub_link = saved_lk;
+                theme_mode = saved_tm;
+                theme_chosen = saved_tc;
+                apply_winter_theme();
+            }
         }
 
         stub_christmas = saved_xmas;

@@ -241,11 +241,22 @@ fail:
     return 0;
 }
 
+static void ds_vk_sync_font_slot(void) {
+    int slot = (font_resolved_slot == 1) ? 1 : 0;
+    vk_font_desc = vk_font_descs[slot];
+}
+
 static int ds_vk_upload_font_atlas(void) {
-    if (!font || vk_font_desc != VK_NULL_HANDLE)
-        return font != NULL;
-    int aw = ds_font_aw(font), ah = ds_font_ah(font);
-    const uint8_t *alpha = ds_font_alpha(font);
+    int slot = (font_resolved_slot == 1) ? 1 : 0;
+    DSFont *src = font_slots[slot];
+    if (!src)
+        return 0;
+    if (vk_font_descs[slot] != VK_NULL_HANDLE) {
+        vk_font_desc = vk_font_descs[slot];
+        return 1;
+    }
+    int aw = ds_font_aw(src), ah = ds_font_ah(src);
+    const uint8_t *alpha = ds_font_alpha(src);
     if (aw <= 0 || ah <= 0 || !alpha)
         return 0;
     uint32_t *rgba = (uint32_t *)malloc((size_t)aw * ah * sizeof(uint32_t));
@@ -261,26 +272,30 @@ static int ds_vk_upload_font_atlas(void) {
     int ok = ds_vk_upload_image((uint32_t)aw, (uint32_t)ah, rgba, imgp, &mem, &view, &desc);
     free(rgba);
     if (ok) {
-        vk_font_image = img;
-        vk_font_memory = mem;
-        vk_font_view = view;
+        vk_font_images[slot] = img;
+        vk_font_memories[slot] = mem;
+        vk_font_views[slot] = view;
+        vk_font_descs[slot] = desc;
         vk_font_desc = desc;
     }
     return ok;
 }
 
 static void ds_vk_font_gpu_release(void) {
-    if (vk_device) {
-        if (vk_font_view != VK_NULL_HANDLE)
-            vkDestroyImageView(vk_device, vk_font_view, NULL);
-        if (vk_font_image != VK_NULL_HANDLE)
-            vkDestroyImage(vk_device, vk_font_image, NULL);
-        if (vk_font_memory != VK_NULL_HANDLE)
-            vkFreeMemory(vk_device, vk_font_memory, NULL);
+    for (int slot = 0; slot < 2; slot++) {
+        if (vk_device) {
+            if (vk_font_views[slot] != VK_NULL_HANDLE)
+                vkDestroyImageView(vk_device, vk_font_views[slot], NULL);
+            if (vk_font_images[slot] != VK_NULL_HANDLE)
+                vkDestroyImage(vk_device, vk_font_images[slot], NULL);
+            if (vk_font_memories[slot] != VK_NULL_HANDLE)
+                vkFreeMemory(vk_device, vk_font_memories[slot], NULL);
+        }
+        vk_font_images[slot] = VK_NULL_HANDLE;
+        vk_font_memories[slot] = VK_NULL_HANDLE;
+        vk_font_views[slot] = VK_NULL_HANDLE;
+        vk_font_descs[slot] = VK_NULL_HANDLE;
     }
-    vk_font_image = VK_NULL_HANDLE;
-    vk_font_memory = VK_NULL_HANDLE;
-    vk_font_view = VK_NULL_HANDLE;
     vk_font_desc = VK_NULL_HANDLE;
 }
 

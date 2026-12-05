@@ -267,6 +267,7 @@ static void draw_screen(void) {
 }
 
 static void logic_draw(void) {
+    ds_gfx_set_winter_font((int)winter_theme_on());
     draw_screen();
     if (game_state != ST_SOLO && game_state != ST_ONLINE && game_state != ST_BOSS &&
         !(game_state == ST_BOSS_LEVELS && winter_theme_on() == 1)) {

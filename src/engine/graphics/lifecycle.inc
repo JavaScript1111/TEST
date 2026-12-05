@@ -91,27 +91,66 @@ int png_load_memory(const char *req, const void *data, int size) {
 
 /* Read a whole packaged asset into a caller buffer (mod example zip, etc.). */
 /* Texture pack export needs the size before it allocates the buffer. */
-static int ensure_font(void) {
-    if (font)
-        return 1;
-    if (font_tried)
-        return 0;
-    font_tried = 1;
+static DSFont *load_font_slot(int slot) {
+    int idx = (slot == 1) ? 1 : 0;
+    if (font_slots[idx])
+        return font_slots[idx];
+    if (font_tried_slots[idx])
+        return NULL;
+    font_tried_slots[idx] = 1;
+    const char *asset = idx == 1 ? DS_WINTER_FONT_ASSET : DS_FONT_ASSET;
     uint8_t *data = NULL;
     size_t sz = 0;
-    if (!open_asset(DS_FONT_ASSET, &data, &sz)) {
-        ds_log_err("font not loaded: %s not found", DS_FONT_ASSET);
-        return 0;
+    if (!open_asset(asset, &data, &sz)) {
+        ds_log_err("font not loaded: %s not found", asset);
+        return NULL;
     }
-    font = ds_font_create(data, sz, DS_FONT_PIXEL_HEIGHT);
+    font_slots[idx] = ds_font_create(data, sz, DS_FONT_PIXEL_HEIGHT);
     free(data);
-    if (!font) {
-        ds_log_err("font not loaded: could not parse TrueType font");
+    if (!font_slots[idx]) {
+        ds_log_err("font not loaded: could not parse TrueType font (%s)", asset);
+        return NULL;
+    }
+    ds_log("font loaded: %s", asset);
+    return font_slots[idx];
+}
+
+static int ensure_font(void) {
+    int want = (font_active_slot == 1) ? 1 : 0;
+    DSFont *f = load_font_slot(want);
+    int resolved = want;
+    if (!f && want != 0) {
+        f = load_font_slot(0);
+        resolved = 0;
+    }
+    if (!f) {
+        font = NULL;
         return 0;
     }
-    vk_pending_font = 1;
-    ds_log("font loaded: %s", DS_FONT_ASSET);
+    font = f;
+    font_resolved_slot = resolved;
+    ds_vk_sync_font_slot();
+    if (!vk_font_desc)
+        vk_pending_font = 1;
     return 1;
+}
+
+void ds_gfx_set_winter_font(int winter) {
+    int want = winter ? 1 : 0;
+    if (font_active_slot == want && font != NULL)
+        return;
+    font_active_slot = want;
+    if (amgr || font_slots[0] || font_slots[1]) {
+        ensure_font();
+    } else {
+        font = NULL;
+        font_resolved_slot = want;
+        ds_vk_sync_font_slot();
+    }
+}
+
+int ds_gfx_winter_font(void) {
+    return font_active_slot;
 }
 
 static DSCmd *push(DSCommand t) {
@@ -164,9 +203,12 @@ void ds_release_assets(void) {
         t = n;
     }
     textures = NULL;
-    ds_font_destroy(font);
+    for (int i = 0; i < 2; i++) {
+        ds_font_destroy(font_slots[i]);
+        font_slots[i] = NULL;
+        font_tried_slots[i] = 0;
+    }
     font = NULL;
-    font_tried = 0;
     amgr = NULL;
 }
 void ds_set_asset_manager(AAssetManager *a) {

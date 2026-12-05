@@ -337,6 +337,8 @@ def check_assets() -> None:
         ROOT / "assets" / "hack" / "h4c4k0r.bin",
         ROOT / "assets" / "hack" / "h4c4k0r.so",
         ROOT / "assets" / "fonts" / "ComicRelief-Regular.ttf",
+        ROOT / "assets" / "fonts" / "SorbonneZirkular.ttf",
+        ROOT / "assets" / "fonts" / "SorbonneZirkular-LICENSE.txt",
         ROOT / "assets" / "shaders" / "sprite.vert",
         ROOT / "assets" / "shaders" / "solid.frag",
         ROOT / "assets" / "shaders" / "image.frag",
@@ -397,6 +399,10 @@ def check_assets() -> None:
         bed_rms = rms_of(ROOT / "assets" / "audio" / "tracks" / bed)
         assert bed_rms < lobby_rms * 0.8, f"{bed} is not a quiet bed (RMS={bed_rms:.1f})"
 
+    assert not (ROOT / "Sorbonne Zirkular.ttf").exists(), "Sorbonne Zirkular.ttf must live under assets/fonts/"
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    assert "Sorbonne Zirkular" in notices and "SorbonneZirkular-LICENSE.txt" in notices, \
+        "THIRD_PARTY_NOTICES.md must document the Sorbonne Zirkular font license"
     assert not (ROOT / "assets" / "audio" / "halloween_lobby.wav").exists(), "The Halloween music is back"
 
 

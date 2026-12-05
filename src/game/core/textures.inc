@@ -250,6 +250,7 @@ static void reload_textures(void) {
 }
 
 static void apply_winter_theme(void) {
+    ds_gfx_set_winter_font((int)winter_theme_on());
     if (winter_theme_on() == 1) {
         snow_tex_ok = png_load(SNOW_TEX);
         ice_tex_ok = png_load(ICE_TEX);

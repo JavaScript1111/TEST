@@ -49,6 +49,8 @@ jobs:
           cp -r build/pc/assets build/pc/dist/assets
           test -f build/pc/dist/assets/grass.png
           test -f build/pc/dist/assets/fonts/ComicRelief-Regular.ttf
+          test -f build/pc/dist/assets/fonts/SorbonneZirkular.ttf
+          test -f build/pc/dist/assets/licenses/SorbonneZirkular-LICENSE.txt
           test -f build/pc/dist/assets/sounds/tracks/lobby.wav
           test -f build/pc/dist/assets/sounds/tracks/winter_lobby.wav
           test -f build/pc/dist/assets/sounds/tracks/ambient_lobby.wav
@@ -227,7 +229,9 @@ jobs:
             assets/sounds/tracks/lobby.wav \
             assets/sounds/tracks/Eclipse\ Of\ Two.wav \
             assets/fonts/ComicRelief-Regular.ttf \
+            assets/fonts/SorbonneZirkular.ttf \
             assets/licenses/MONOCYPHER_LICENSE.md \
+            assets/licenses/SorbonneZirkular-LICENSE.txt \
             classes.dex \
             lib/arm64-v8a/libcb_game.so \
             lib/armeabi-v7a/libcb_game.so \
