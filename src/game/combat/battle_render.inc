@@ -118,6 +118,62 @@ static void finish_game(double result) {
     enemy->hit = 0;
     enemy_super_kind = 0;
     enemy_grab_clear();
+    /* Clear CodeCracker trails, Azum revive bursts, dust, motion ghosts,
+     * status auras, shields and turret explosions immediately on win/loss. */
+    codecracker_super_t = 0;
+    enemy_codecracker_t = 0;
+    codecracker_touch_cd_left = 0;
+    enemy_codecracker_touch_cd = 0;
+    azum_revive_fx_t = 0;
+    revive_prot = 0;
+    enemy_revive_prot = 0;
+    mb_ok = 0;
+    mb_dx = 0;
+    mb_dy = 0;
+    mb_edx = 0;
+    mb_edy = 0;
+    player_freeze = 0;
+    player_freeze_slow = 1;
+    player_santa_slow = 0;
+    pfreeze_a = 0;
+    player_poison = 0;
+    player_poison_tick = 0;
+    player_poison_damage = 0;
+    ppoison_a = 0;
+    player_stun = 0;
+    pstun_a = 0;
+    player_hurt_a = 0;
+    enemy->freeze = 0;
+    enemy->freeze_slow = 1;
+    freeze_a = 0;
+    enemy->poison = 0;
+    enemy->poison_tick = 0;
+    enemy->poison_damage = 0;
+    poison_a = 0;
+    enemy->stun = 0;
+    stun_a = 0;
+    player_block = 0;
+    block_success_t = 0;
+    astra_parry_t = 0;
+    astra_parry_blocked = 0;
+    astra_strike_unlock_t = 0;
+    astra_grab_ready_t = 0;
+    egrab_state = 0;
+    egrab_t = 0;
+    egrab_parry_t = 0;
+    if (dust) {
+        double di = 0;
+        while (di < dust_max) {
+            if (di * dust_fields + 4 < arr_len(dust)) {
+                arr_set(dust, di * dust_fields + 4, 0);
+            }
+            di = di + 1;
+        }
+    }
+    if (station_boom_xs) arr_clear(station_boom_xs);
+    if (station_boom_ys) arr_clear(station_boom_ys);
+    if (station_boom_ts) arr_clear(station_boom_ts);
+    boss_clear_after_finish();
     ball_clear_after_finish();
     christmas_clear_after_finish();
     turret_heal_t = 0;
@@ -141,6 +197,8 @@ static void finish_game(double result) {
         arr_set(remote_universe, ub + 1, 0);
         remote_dash_set(i, DASH_GEN, 0);
         remote_dash_set(i, DASH_ACTIVE, 0);
+        remote_grab_set(i, GRAB_ACTIVE, 0);
+        remote_grab_set(i, GRAB_T, 0);
         clear_remote_punch(i);
         arr_set(rpunch_a, i, 0);
         arr_set(rdash_box_a, i, 0);

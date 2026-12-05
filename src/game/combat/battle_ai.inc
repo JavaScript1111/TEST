@@ -179,7 +179,9 @@ static void update_enemy(void) {
                                      enemy_punch_width, player->x, player->y) == 1) {
                     ds_log("enemy punch blocked by ice");
                 } else if (revive_prot <= 0) {
+                    death_punch_context = 1;
                     take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level), enemy->x, enemy->y);
+                    death_punch_context = 0;
                     if (astra_parry_active() == 0 && enemy_class == CLASS_SANTA) {
                         if (player_poison <= 0) {
                             player_poison_tick = santa_poison_tick_interval;

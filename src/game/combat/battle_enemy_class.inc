@@ -181,8 +181,8 @@ static double enemy_apply_damage(double dmg) {
         if (enemy_try_revive() == 1) {
             return 0;
         }
-        /* The shared death animation plays before the result curtain. */
-        death_begin_enemy();
+        /* Only an ordinary punch triggers the death animation; other kills finish immediately. */
+        death_resolve_enemy();
         return 1;
     }
     return 0;

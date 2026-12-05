@@ -216,7 +216,7 @@ static void draw_codecracker_fx_at(double cx, double cy, double angle, double ph
 }
 
 static void draw_codecracker_fx_local(void) {
-    if (codecracker_super_active() == 0) {
+    if (finished != 0 || codecracker_super_active() == 0) {
         return;
     }
     double elapsed = codecracker_super_time - codecracker_super_t;
@@ -224,14 +224,14 @@ static void draw_codecracker_fx_local(void) {
 }
 
 static void draw_codecracker_fx_enemy(void) {
-    if (enemy_codecracker_overclock_active() == 0) {
+    if (finished != 0 || enemy_codecracker_overclock_active() == 0) {
         return;
     }
     draw_codecracker_fx_at(enemy->x, enemy->y, enemy->angle, enemy_codecracker_super_time - enemy_codecracker_t);
 }
 
 static void draw_codecracker_fx_slot(double slot, double x, double y, double angle) {
-    if (codecracker_of_slot(slot) == 0 || net_player_codecracker_super(slot) == 0) {
+    if (finished != 0 || codecracker_of_slot(slot) == 0 || net_player_codecracker_super(slot) == 0) {
         return;
     }
     draw_codecracker_fx_at(x, y, angle, event_t + slot * 0.31);

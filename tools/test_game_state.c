@@ -4727,9 +4727,19 @@ static void test_death_animation(void) {
     enemy->y = 200;
     enemy->angle = 0;
 
-    /* A lethal hit starts the shared death sequence, not the result. */
+    /* Non-punch lethal hits skip the death animation and finish immediately. */
     player->hp = 1;
     assert(take_damage(5) == 1);
+    assert(death_active() == 0 && finished == 2 && death_fade_of(FLOOK_ME) == 0);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+
+    /* An ordinary punch lethal hit starts the shared death sequence, not the result. */
+    player->hp = 1;
+    death_punch_context = 1;
+    assert(take_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_active() == 1 && finished == 0);
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_ENEMY && death_phase == DEATH_PHASE_APPROACH);
@@ -4857,21 +4867,31 @@ static void test_death_animation(void) {
     finished = 0;
     player_class = CLASS_ORDINARY;
 
-    /* The ordinary Solo enemy dies the same way, with the local player as
-     * the killer. */
+    /* Non-punch lethal hit on the Solo enemy finishes immediately with no death animation. */
     finished = 0;
     cups_awarded = 0;
     death_reset();
     enemy->hp = 1;
     enemy->max_hp = 20;
     assert(enemy_apply_damage(5) == 1);
+    assert(death_active() == 0 && finished == 1 && death_fade_of(FLOOK_BOT) == 0);
+
+    /* An ordinary punch killing the Solo enemy plays the shared death sequence. */
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    enemy->hp = 1;
+    enemy->max_hp = 20;
+    death_punch_context = 1;
+    assert(enemy_apply_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_active() == 1 && finished == 0);
     assert(death_actor == DEATH_ACTOR_ENEMY && death_role == DEATH_ROLE_KILLER);
     assert(death_killer == DEATH_KILLER_LOCAL);
     run_death_sequence();
     assert(death_active() == 0 && finished == 1);
 
-    /* The Grounds boss uses the same shared state. */
+    /* The Grounds boss uses the same ordinary-punch-only rule. */
     game_state = ST_BOSS;
     finished = 0;
     cups_awarded = 0;
@@ -4879,13 +4899,21 @@ static void test_death_animation(void) {
     enemy->hp = 1;
     enemy->max_hp = 20;
     assert(enemy_apply_damage(5) == 1);
+    assert(death_active() == 0 && finished == 1);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    enemy->hp = 1;
+    death_punch_context = 1;
+    assert(enemy_apply_damage(5) == 1);
+    death_punch_context = 0;
     assert(death_actor == DEATH_ACTOR_BOSS && death_role == DEATH_ROLE_KILLER);
     run_death_sequence();
     assert(death_active() == 0 && finished == 1);
     game_state = ST_SOLO;
 
-    /* Online victim role: a remote fighter lands the finishing strike on the
-     * local player. */
+    /* Online victim role: a remote ordinary punch lands the finishing strike on
+     * the local player, while non-punch remote damage finishes immediately. */
     game_state = ST_ONLINE;
     finished = 0;
     cups_awarded = 0;
@@ -4904,6 +4932,16 @@ static void test_death_animation(void) {
     player->y = 200;
     player->hp = 1;
     assert(take_damage(5) == 1);
+    assert(death_active() == 0 && finished == 2);
+    finished = 0;
+    cups_awarded = 0;
+    death_reset();
+    player->hp = 1;
+    death_punch_context = 1;
+    death_punch_remote_slot = 1;
+    assert(take_damage(5) == 1);
+    death_punch_context = 0;
+    death_punch_remote_slot = -1;
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_REMOTE && death_killer_index == 1);
     assert(death_zombie_finisher == 1);
@@ -11420,13 +11458,10 @@ int main(void) {
             player->y = 200;
             enemy->x = 800;
             enemy->y = 1600;
+            /* Non-punch lethal hit on Azum boss does not revive and finishes immediately. */
             assert(enemy_apply_damage_at(5, player->x, player->y) == 1);
             assert(enemy_revived == 0 && enemy->hp == 0);
-            /* The shared death animation defers the result until the boss
-             * has fallen over. */
-            assert(death_active() == 1 && finished == 0);
-            run_death_sequence();
-            assert(finished == 1 && death_active() == 0);
+            assert(death_active() == 0 && finished == 1);
             set_class_owned(CLASS_AZUM, own0);
         }
         boss_cleanup();
@@ -11793,7 +11828,9 @@ int main(void) {
             enemy->max_hp = 20;
             double fixed_stop = death_strike_distance();
             assert(fixed_stop >= fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale) + 20.0);
+            death_punch_context = 1;
             assert(enemy_apply_damage(5) == 1);
+            death_punch_context = 0;
             assert(death_active() == 1);
             assert(astra_state == 0);
             assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
@@ -11812,7 +11849,9 @@ int main(void) {
             enemy->x = 52;
             enemy->y = 52;
             enemy->hp = 1;
+            death_punch_context = 1;
             assert(enemy_apply_damage(5) == 1);
+            death_punch_context = 0;
             assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
             assert(player->x >= fighter_sprite_half(player_scale) - 0.5 &&
                    player->y >= fighter_sprite_half(player_scale) - 0.5);
@@ -11839,6 +11878,88 @@ int main(void) {
             dash_windup_t = 0;
             enemy_dash_active = 0;
             enemy_dash_windup_t = 0;
+
+            /* Kill animation plays ONLY on an ordinary punch; abilities skip it. */
+            stub_christmas = 0;
+            game_state = ST_SOLO;
+            reset_battle();
+            battle_intro_t = 0;
+            player_class = CLASS_AZUM;
+            enemy_class = CLASS_ORDINARY;
+            player->x = 300;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 345;
+            enemy->y = 360;
+            enemy->hp = 1;
+            enemy->stun = 5.0;
+            start_dash_now();
+            dash_windup_t = 0;
+            dt = 0.02;
+            for (int step = 0; step < 50 && finished == 0; step++) {
+                update_game();
+            }
+            assert(enemy->hp == 0 && death_active() == 0 && finished == 1);
+
+            /* Ordinary punch kill DOES play the death animation. */
+            reset_battle();
+            battle_intro_t = 0;
+            player_class = CLASS_ORDINARY;
+            enemy_class = CLASS_ORDINARY;
+            player->x = 300;
+            player->y = 360;
+            player->angle = 0;
+            enemy->x = 335;
+            enemy->y = 360;
+            enemy->hp = 0.5;
+            dt = 0.02;
+            fire_punch();
+            for (int step = 0; step < 8 && death_active() == 0 && finished == 0; step++) {
+                update_game();
+            }
+            assert(enemy->hp == 0 && death_active() == 1 && finished == 0);
+            run_death_sequence();
+            assert(death_active() == 0 && finished == 1);
+
+            /* Win and loss immediately clear CodeCracker trails, Azum revive
+             * particles, dust, motion ghosts, status auras and booms. */
+            for (int res = 1; res <= 2; res++) {
+                reset_battle();
+                battle_intro_t = 0;
+                player_class = CLASS_CODECRACKER;
+                enemy_class = CLASS_IZUM;
+                enemy_izum_ability = IZUM_BORROW_OVERCLOCK;
+                codecracker_super_t = 4.0;
+                enemy_codecracker_t = 4.0;
+                azum_revive_fx_t = 0.8;
+                revive_prot = 1.0;
+                enemy_revive_prot = 1.0;
+                pfreeze_a = 1.0;
+                ppoison_a = 1.0;
+                pstun_a = 1.0;
+                freeze_a = 1.0;
+                poison_a = 1.0;
+                stun_a = 1.0;
+                player_hurt_a = 1.0;
+                mb_ok = 1;
+                mb_dx = 25;
+                mb_edx = 25;
+                dust_spawn(300, 300, 1, 0);
+                push_station_boom(320, 320);
+                finish_game(res);
+                assert(codecracker_super_t == 0 && enemy_codecracker_t == 0);
+                assert(azum_revive_fx_t == 0 && revive_prot == 0 && enemy_revive_prot == 0);
+                assert(pfreeze_a == 0 && ppoison_a == 0 && pstun_a == 0);
+                assert(freeze_a == 0 && poison_a == 0 && stun_a == 0 && player_hurt_a == 0);
+                assert(mb_ok == 0 && arr_len(station_boom_ts) == 0);
+                adm_reset_log();
+                draw_codecracker_fx_local();
+                draw_codecracker_fx_enemy();
+                draw_azum_revive_fx();
+                draw_dust();
+                assert(adm_color_n == 0);
+            }
+            reset_battle();
         }
 
         stub_christmas = saved_xmas;

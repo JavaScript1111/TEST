@@ -1,10 +1,19 @@
+static double death_punch_context;
+static double death_punch_remote_slot;
+static double death_local_punch_t;
+static double death_local_punch_slot;
+
 static void death_reset(void);
 static double death_active(void);
+static void death_kill_instant(double actor, double victim_index, double result);
 static void death_begin(double actor, double role, double killer, double victim_index, double killer_index,
                         double result);
 static void death_begin_player(void);
 static void death_begin_enemy(void);
 static void death_begin_remote(double slot);
+static void death_resolve_player(void);
+static void death_resolve_enemy(void);
+static void death_track_online_local_punch(void);
 static void death_update(void);
 static double death_victim_slot(void);
 static double death_killer_slot(void);

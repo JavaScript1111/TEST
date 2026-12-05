@@ -285,11 +285,13 @@ static void draw_online(void) {
             double remote_tint = codecracker_tint_slot(i);
             draw_fighter_tint(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, player_scale,
                               death_tint_alpha(remote_tint, balpha));
-            draw_guard(rx, ry, ra, net_player_block(i) * balpha, player_scale);
-            draw_purple_guard(rx, ry,
-                              (arr_get(remotes, b + 10) == CLASS_IZUM &&
-                               net_player_codecracker_super(i) == 1) * balpha,
-                              player_scale);
+            if (finished == 0) {
+                draw_guard(rx, ry, ra, net_player_block(i) * balpha, player_scale);
+                draw_purple_guard(rx, ry,
+                                  (arr_get(remotes, b + 10) == CLASS_IZUM &&
+                                   net_player_codecracker_super(i) == 1) * balpha,
+                                  player_scale);
+            }
             const char *rn = net_player_nick(i);
             if (str_len(rn) > 0) {
                 uint32_t rncol = admin_head_color_of(rn, 0xFFFFFF);

@@ -348,10 +348,16 @@ static double remote_bricks_live(void) {
 
 /* Clear local and remote projectiles after match finish. */
 static void ball_clear_after_finish(void) {
+    int i = 0;
     ball.active = 0;
     ball.boom_t = 0;
     enemy_ball.active = 0;
     enemy_ball.boom_t = 0;
+    while (i < BALL_TRAIL) {
+        ball.trail_a[i] = 0;
+        enemy_ball.trail_a[i] = 0;
+        i = i + 1;
+    }
     remote_bricks_reset();
 }
 

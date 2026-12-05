@@ -2,6 +2,7 @@ static double boss_is_active(void);
 static void boss_init(void);
 static void boss_cleanup(void);
 static void boss_clear(void);
+static void boss_clear_after_finish(void);
 static void boss_tick(void);
 static void boss_draw(void);
 static const char *boss_level_name(double n);

@@ -29,6 +29,13 @@
 /* The approach is the last step only: the killer never crosses the arena. */
 #define DEATH_MAX_STEP 120
 
+/* Set only while resolving an ordinary melee punch hit; abilities, projectiles,
+ * dashes, poisons and hazards skip the death animation and finish immediately. */
+static double death_punch_context = 0;
+static double death_punch_remote_slot = -1;
+static double death_local_punch_t = 0;
+static double death_local_punch_slot = -1;
+
 static void death_reset(void) {
     death_phase = DEATH_PHASE_NONE;
     death_t = 0;
@@ -46,6 +53,10 @@ static void death_reset(void) {
     death_vangle = 0;
     death_struck = 0;
     death_zombie_finisher = 0;
+    death_punch_context = 0;
+    death_punch_remote_slot = -1;
+    death_local_punch_t = 0;
+    death_local_punch_slot = -1;
 }
 
 /* True only while the animation is still playing. DONE keeps the victim
@@ -277,6 +288,19 @@ static void death_killer_start_pose(double *x, double *y, double *ang, double *s
     }
 }
 
+/* Finish immediately with the dead victim hidden, skipping the multi-phase
+ * death animation.  Used for every kill that is not an ordinary melee punch. */
+static void death_kill_instant(double actor, double victim_index, double result) {
+    if (finished != 0 || death_active() == 1) {
+        return;
+    }
+    death_reset();
+    death_actor = actor;
+    death_victim_index = victim_index;
+    death_phase = DEATH_PHASE_DONE;
+    finish_game(result);
+}
+
 /* Start the shared death sequence.  `result` is the finish_game() result the
  * sequence delivers when the collapse ends; 0 resumes the match instead. */
 static void death_begin(double actor, double role, double killer, double victim_index, double killer_index,
@@ -370,13 +394,19 @@ static double death_pick_dead_remote(void) {
 }
 
 /* The local player is the one who dies.  In Solo and the Grounds boss the
- * shared enemy lands the finishing strike; online the nearest living remote
- * does, which is the online victim role. */
+ * shared enemy lands the finishing strike; online the punching remote (or
+ * nearest living remote) does, which is the online victim role. */
 static void death_begin_player(void) {
     double killer = DEATH_KILLER_ENEMY;
     double killer_index = -1;
     if (game_state == ST_ONLINE) {
-        double s = death_pick_living_remote();
+        double s = -1;
+        if (death_punch_remote_slot >= 0 && death_punch_remote_slot < max_players &&
+            arr_get(remotes, death_punch_remote_slot * remote_fields + 5) == 1) {
+            s = death_punch_remote_slot;
+        } else {
+            s = death_pick_living_remote();
+        }
         if (s >= 0) {
             killer = DEATH_KILLER_REMOTE;
             killer_index = s;
@@ -399,6 +429,51 @@ static void death_begin_enemy(void) {
 /* An online fighter that the local player finished off dies. */
 static void death_begin_remote(double slot) {
     death_begin(DEATH_ACTOR_REMOTE, DEATH_ROLE_KILLER, DEATH_KILLER_LOCAL, slot, -1, 1);
+}
+
+/* Route a lethal hit to the death animation ONLY when caused by an ordinary
+ * melee punch; every other kill source finishes immediately. */
+static void death_resolve_player(void) {
+    if (death_punch_context == 1) {
+        death_begin_player();
+    } else {
+        death_kill_instant(DEATH_ACTOR_PLAYER, -1, 2);
+    }
+}
+
+static void death_resolve_enemy(void) {
+    double actor = game_state == ST_BOSS ? DEATH_ACTOR_BOSS : DEATH_ACTOR_ENEMY;
+    if (death_punch_context == 1) {
+        death_begin_enemy();
+    } else {
+        death_kill_instant(actor, -1, 1);
+    }
+}
+
+static void death_track_online_local_punch(void) {
+    death_local_punch_t = tick_down(death_local_punch_t);
+    if (death_local_punch_t <= 0) {
+        death_local_punch_slot = -1;
+    }
+    if (punch->active == 0 || punch_left > punch_time + 1e-9) {
+        return;
+    }
+    double s = 0;
+    while (s < max_players) {
+        double b = s * remote_fields;
+        if (s != net_slot() && arr_get(remotes, b + 5) == 1) {
+            double rx = arr_get(remotes, b + 1);
+            double ry = arr_get(remotes, b + 2);
+            double ra = arr_get(remotes, b + 3);
+            if (target_is_forward(punch->x, punch->y, punch->dx, punch->dy, rx, ry) == 1 &&
+                strip_hits_box(punch->x, punch->y, punch->dx, punch->dy, punch_forward_offset,
+                               punch_forward_offset + punch_reach, punch_width / 2, rx, ry, ra, player_half()) == 1) {
+                death_local_punch_t = 0.75;
+                death_local_punch_slot = s;
+            }
+        }
+        s = s + 1;
+    }
 }
 
 /* Collapse progress of the fighter that is dying: 0 while it still stands,

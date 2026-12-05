@@ -3,6 +3,9 @@
  * fresh shot is in the air. Each Grounds boss shows its own sprite pair. */
 
 static void boss_draw_lasers(void) {
+    if (finished != 0) {
+        return;
+    }
     double i = 0;
     while (i < boss_laser_n) {
         double x1 = boss_laser_x1[(int)i];
@@ -17,6 +20,9 @@ static void boss_draw_lasers(void) {
 }
 
 static void boss_draw_projectiles(void) {
+    if (finished != 0) {
+        return;
+    }
     double i = 0;
     while (i < BOSS_PROJ_N) {
         if (boss_proj_life[(int)i] > 0) {
@@ -41,13 +47,17 @@ static void boss_draw_body(void) {
     double bx = enemy->x;
     double by = enemy->y;
     double alpha = death_fade_of(FLOOK_BOT) * death_killer_fade_of(FLOOK_BOT);
+    if (alpha <= 0) {
+        return;
+    }
     death_collapse_pose(FLOOK_BOT, &bx, &by, &bang);
     circle(bx - shadow_off, by + shadow_off, half_px, ui_alpha_color(0x00000000u, (0x30 / 255.0) * alpha));
     const char *name = boss_idle_tex;
     if (boss_shoot_t > 0 || death_strike_pose(FLOOK_BOT, 0) == 1) {
         name = boss_punch_tex;
     }
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0 && tex_ready(ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 1) {
+    if (finished == 0 && class_is_astra(enemy_class) == 1 && egrab_parry_t > 0 &&
+        tex_ready(ASTRA_XASTRA_BLOCK_PUNCH_TEX) == 1) {
         name = ASTRA_XASTRA_BLOCK_PUNCH_TEX;
     }
     if (tex_ready(name) == 1) {
@@ -65,10 +75,12 @@ static void boss_draw_body(void) {
         rect(bx - half_px, by - half_px, half_px * 2, half_px * 2, ui_alpha_color(fighter_fallback_rgb, alpha));
         draw_solid_cube_sunlight(bx, by, half_px);
     }
-    /* eBuC shield phase and Astra parry stance are visible. */
-    draw_guard(enemy->x, enemy->y, enemy->angle, (boss_shield_t > 0) * alpha, boss_scale);
-    draw_purple_guard(enemy->x, enemy->y,
-                      (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) * alpha, boss_scale);
+    if (finished == 0) {
+        /* eBuC shield phase and Astra parry stance are visible during combat. */
+        draw_guard(enemy->x, enemy->y, enemy->angle, (boss_shield_t > 0) * alpha, boss_scale);
+        draw_purple_guard(enemy->x, enemy->y,
+                          (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) * alpha, boss_scale);
+    }
 }
 
 static void boss_draw(void) {
