@@ -648,5 +648,8 @@ static double enemy_roll_cooldown(void) {
     if (r < enemy_cooldown_min) {
         r = enemy_cooldown_min;
     }
+    if (player_class == CLASS_ORDINARY) {
+        r = r * 1.25;
+    }
     return r;
 }

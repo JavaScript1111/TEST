@@ -101,8 +101,8 @@ static void heal_after_attack(void) {
     double amount = 0;
     if (player_class == CLASS_AZUM && player_level >= 3) {
         amount = azum_attack_heal;
-    } else if (player_class == CLASS_ORDINARY && player_level >= 3) {
-        amount = ordinary_attack_heal;
+    } else if (player_class == CLASS_ORDINARY) {
+        amount = player_level >= 3 ? ordinary_attack_heal : 0.12;
     }
     if (amount > 0) {
         player->hp = clamp(player->hp + amount, 0, player->max_hp);

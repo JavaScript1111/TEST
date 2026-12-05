@@ -186,11 +186,6 @@ static double enemy_threat_vector(double *out_tx, double *out_ty) {
     double dy = enemy->y - player->y;
     double d = sqrt(dx * dx + dy * dy);
     double vx = 0, vy = 0;
-    if (d < 105 && punch->active == 1 && enemy_in_punch() == 1) {
-        if (out_tx) *out_tx = punch->dx;
-        if (out_ty) *out_ty = punch->dy;
-        return 1;
-    }
     if (dash_active > 0 && d < 395) {
         double reach = dash_windup_t > 0 ? azum_dash_speed * azum_dash_time : fmax(dash_travel, 180.0);
         if (strip_hits_enemy(dash_x0, dash_y0, dash_dx, dash_dy, 0, reach, dash_hit_radius_solo() + 18) == 1) {
@@ -598,7 +593,8 @@ static double enemy_tick_class_abilities(void) {
     /* Offensive / gap-closing ordinary quick-dash when chasing or punishing. */
     if (enemy_quick_dash_cd <= 0 && enemy->freeze <= 0 && astra_parry_active() == 0 &&
         codecracker_super_active() == 0 && d >= 220 && d <= 360 &&
-        (enemy_free_window() == 1 || player_stun > 0 || player_santa_slow > 0 || rand() % 100 < 8)) {
+        ((player_class != CLASS_ORDINARY && enemy_free_window() == 1) || player_stun > 0 || player_santa_slow > 0 ||
+         rand() % 100 < (player_class == CLASS_ORDINARY ? 3 : 8))) {
         double gdx = aim_tx - enemy->x;
         double gdy = aim_ty - enemy->y;
         double gm = sqrt(gdx * gdx + gdy * gdy);

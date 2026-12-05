@@ -7,7 +7,7 @@ static void start_punch_now(void) {
     punch->shot = punch->shot + 1;
     punch->hit = 0;
     punch_left = punch_time;
-    punch_cd = punch_cooldown;
+    punch_cd = player_class == CLASS_ORDINARY ? punch_cooldown * 0.80 : punch_cooldown;
     queued_punch = 0;
     punch_snd();
 }

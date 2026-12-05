@@ -11990,6 +11990,60 @@ int main(void) {
                 theme_chosen = saved_tc;
                 apply_winter_theme();
             }
+
+            /* 65% CLASS_ORDINARY Solo spawn rate and fairer Ordinary Cube combat balance. */
+            {
+                double special_sum = enemy_class_azum_chance + enemy_class_ebuc_chance +
+                                     enemy_class_santa_chance + enemy_class_astra_chance +
+                                     enemy_class_codecracker_chance + enemy_class_izum_chance;
+                assert(fabs((100.0 - special_sum) - 65.0) < 1e-9);
+                int ord_rolls = 0, az_rolls = 0, eb_rolls = 0, sa_rolls = 0, as_rolls = 0, cc_rolls = 0, iz_rolls = 0;
+                srand(12345);
+                for (int r = 0; r < 4000; r++) {
+                    enemy_pick_random_class();
+                    if (enemy_class == CLASS_ORDINARY) ord_rolls++;
+                    else if (enemy_class == CLASS_AZUM) az_rolls++;
+                    else if (enemy_class == CLASS_EBUC) eb_rolls++;
+                    else if (enemy_class == CLASS_SANTA) sa_rolls++;
+                    else if (enemy_class == CLASS_ASTRA) as_rolls++;
+                    else if (enemy_class == CLASS_CODECRACKER) cc_rolls++;
+                    else if (enemy_class == CLASS_IZUM) iz_rolls++;
+                }
+                assert(ord_rolls >= 2450 && ord_rolls <= 2750);
+                assert(az_rolls > 0 && eb_rolls > 0 && sa_rolls > 0 &&
+                       as_rolls > 0 && cc_rolls > 0 && iz_rolls > 0);
+
+                /* Enemy does NOT frame-1 input-read an ordinary punch windup via enemy_threat_vector. */
+                reset_battle();
+                game_state = ST_SOLO;
+                player_class = CLASS_ORDINARY;
+                player_level = 0;
+                enemy_class = CLASS_ORDINARY;
+                player->x = 300;
+                player->y = 300;
+                player->angle = 0;
+                enemy->x = 355;
+                enemy->y = 300;
+                punch_cd = 0;
+                punch_left = 0;
+                start_punch_now();
+                assert(fabs(punch_cd - punch_cooldown * 0.80) < 1e-9);
+                double tx = 0, ty = 0;
+                assert(punch->active == 1 && enemy_in_punch() == 1);
+                assert(enemy_threat_vector(&tx, &ty) == 0);
+                punch->active = 0;
+                punch_left = 0;
+
+                /* Ordinary Cube passively heals +0.12 HP per hit at Lv0 and +0.28 HP at Lv3. */
+                player->max_hp = 20;
+                player->hp = 15.0;
+                heal_after_attack();
+                assert(fabs(player->hp - 15.12) < 1e-9);
+                player_level = 3;
+                heal_after_attack();
+                assert(fabs(player->hp - (15.12 + ordinary_attack_heal)) < 1e-9);
+                player_level = 0;
+            }
         }
 
         stub_christmas = saved_xmas;
