@@ -79,7 +79,7 @@ static void bp_set_msg(const char *text) {
 static const char *bp_reward_text(double t) {
     if (t == 1) return ds_concat("+5 ", tr_candies_unit());
     if (t == 2) return ds_concat("+15 ", tr_cups_unit());
-    if (t == 3) return language == 1 ? "Эльф буКа" : "Elf ebuC";
+    if (t == 3) return language == 1 ? "Разгон I 30с" : "Speed I 30s";
     if (t == 4) return ds_concat("+5 ", tr_candies_unit());
     if (t == 5) return language == 1 ? "Гирлянда" : "Garland";
     if (t == 6) return ds_concat("+100 ", tr_cups_unit());

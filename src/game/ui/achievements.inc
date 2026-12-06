@@ -26,9 +26,10 @@ static double achievement_bit(double i) {
     if (i == 4) {
         return ACH_EAX229;
     }
-    if (i == 5) {
-        return ACH_BUK_GIFT;
-    }
+    /* Achievement "Подарок буКа" removed from standard gameplay; restricted to Battle Pass only */
+    /* if (i == 5) { */
+    /*     return ACH_BUK_GIFT; */
+    /* } */
     return ACH_LEGENDS;
 }
 
@@ -48,9 +49,10 @@ static const char *achievement_title(double i) {
     if (i == 4) {
         return tr_achievement_eax229();
     }
-    if (i == 5) {
-        return tr_achievement_buk();
-    }
+    /* Achievement "Подарок буКа" removed from standard gameplay; restricted to Battle Pass only */
+    /* if (i == 5) { */
+    /*     return tr_achievement_buk(); */
+    /* } */
     return tr_achievement_legends();
 }
 
@@ -70,9 +72,10 @@ static const char *achievement_desc(double i) {
     if (i == 4) {
         return tr_achievement_eax229_desc();
     }
-    if (i == 5) {
-        return tr_achievement_buk_desc();
-    }
+    /* Achievement "Подарок буКа" removed from standard gameplay; restricted to Battle Pass only */
+    /* if (i == 5) { */
+    /*     return tr_achievement_buk_desc(); */
+    /* } */
     return tr_achievement_legends_desc();
 }
 

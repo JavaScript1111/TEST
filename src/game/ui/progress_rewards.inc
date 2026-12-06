@@ -49,22 +49,8 @@ static void check_achievements(void) {
 }
 
 static void check_buk_elf_achievement(void) {
-    if (has_achievement(ACH_BUK_GIFT) == 1) {
-        return;
-    }
-    if (game_state != ST_ONLINE) {
-        return;
-    }
-    if (event_mode != 3) {
-        return;
-    }
-    if (player_class != CLASS_SANTA) {
-        return;
-    }
-    if (online_ready != 1) {
-        return;
-    }
-    grant_achievement(ACH_BUK_GIFT);
+    /* Achievement "Подарок буКа" removed from standard gameplay; restricted to Battle Pass only */
+    return;
 }
 
 /* Award ACH_EAX229 when sharing an online room with Dimasi4ek229. */

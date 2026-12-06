@@ -47,9 +47,10 @@ static void update_event(void) {
     update_hacker_event();
     /* Unlock ebuC's gift achievement when playing Santa online during event 3. */
     if (game_state == ST_ONLINE && event_mode == 3 && player_class == CLASS_SANTA && online_ready == 1) {
-        if (has_achievement(ACH_BUK_GIFT) == 0) {
-            grant_achievement(ACH_BUK_GIFT);
-        }
+        /* Achievement "Подарок буКа" removed from standard gameplay; restricted to Battle Pass only */
+        /* if (has_achievement(ACH_BUK_GIFT) == 0) { */
+        /*     grant_achievement(ACH_BUK_GIFT); */
+        /* } */
     }
 }
 
