@@ -4,10 +4,10 @@ Sorbonne Zirkular (Regular, Version 1.000, 2026)
 Font Family:    Sorbonne Zirkular
 Subfamily:      Regular
 PostScript:     SorbonneZirkular
-Unique ID:      GophmannA.L: Sorbonne Zirkular: 2026
+Unique ID:      DimaGustenyov: Sorbonne Zirkular: 2026
 Version:        Version 1.000 2026 initial release
-Designer:       Alexandra Leopoldovna Gophmann (Gophmann A.L.)
-Contact:        gophmann@mail.ru
+Designer:       Дима Густенёв (Dima Gustenyov)
+Contact:        dimagustenyov@example.com
 
 Embedded Copyright & Trademark Notice
 -------------------------------------

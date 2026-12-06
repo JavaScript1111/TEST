@@ -35,10 +35,10 @@ for that component.
 
 - Файлы: `assets/fonts/SorbonneZirkular.ttf`,
   `assets/fonts/SorbonneZirkular-LICENSE.txt`
-- Автор: Александра Леопольдовна Гофманн (`Gophmann A.L.`, `gophmann@mail.ru`),
+- Автор: Дима Густенёв (Dima Gustenyov),
   цифровая версия исторического образца H. Berthold Schriftgiesserei und
   Messinglinienfabrik (*Handprobe*, 1907):
-  `Copyright (c) 2026 by Gophmann A.L. All rights reserved.`
+  `Copyright (c) 2026 by Dima Gustenyov. All rights reserved.`
 - Лицензия: бесплатно для личного / некоммерческого использования
   (`Free for personal / non-commercial use`; полный текст уведомления лежит
   рядом со шрифтом в `assets/fonts/SorbonneZirkular-LICENSE.txt`)
