@@ -6,6 +6,13 @@ static void play_button_click(void) {
 }
 
 static const char *lobby_music_for_theme(void) {
+    /* The New Year music plays only when the New Year theme is selected AND
+     * the seasonal content flag is confirmed online (or locally if offline).
+     * This prevents the music from jumping to the ordinary theme while the
+     * app waits for the remote theme flag request. */
+    if (active_theme_mode() == 1 && winter_theme_on() == 1) {
+        return LOBBY_MUSIC_WINTER;
+    }
     return LOBBY_MUSIC;
 }
 

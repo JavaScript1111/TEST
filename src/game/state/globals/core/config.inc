@@ -480,6 +480,7 @@ char login_nick_buf[128];
 char login_pass_buf[128];
 char login_pin2_buf[128];
 const char *LOBBY_MUSIC;
+const char *LOBBY_MUSIC_WINTER;
 const char *AMBIENT_ORDINARY;
 const char *AMBIENT_WINTER;
 double ambient_volume_pct;
