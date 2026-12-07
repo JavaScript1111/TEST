@@ -220,6 +220,11 @@ static void xmas_draw_body(double x, double y) {
 static void draw_christmas_snowballs(void) {
     double i = 0;
     int s = 0, k = 0;
+    /* During the kill animation snowballs (and their trails/booms) disappear
+     * together with the snowflakes: the death sequence owns the frame. */
+    if (death_active() == 1) {
+        return;
+    }
     if (christmas_snowballs_on() == 0) {
         return;
     }

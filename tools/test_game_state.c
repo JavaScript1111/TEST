@@ -4718,16 +4718,31 @@ static void test_death_animation(void) {
     enemy->angle = 0; /* Facing away: the kill approach must turn before moving. */
     death_reset();
 
-    /* If the killer starts inside the victim, it backs out to strike spacing
-     * instead of staying overlapped through the finisher. */
+    /* If the killer starts inside the victim, it backs out smoothly instead
+     * of teleporting to strike spacing on the first animation frame. */
     enemy->x = player->x + 8;
     enemy->angle = pi;
+    double close_start_x = enemy->x;
+    double close_start_y = enemy->y;
     death_begin(DEATH_ACTOR_PLAYER, DEATH_ROLE_VICTIM, DEATH_KILLER_ENEMY, -1, -1, 2);
-    death_update();
-    assert(dist(enemy->x, enemy->y, player->x, player->y) >= death_strike_distance() - 1);
+    assert(enemy->x == close_start_x && enemy->y == close_start_y);
+    double close_prev_x = enemy->x;
+    double close_prev_y = enemy->y;
+    double close_max_step = 0;
+    double close_moved = 0;
     while (death_phase == DEATH_PHASE_APPROACH) {
         death_update();
+        double step = dist(enemy->x, enemy->y, close_prev_x, close_prev_y);
+        if (step > close_max_step) {
+            close_max_step = step;
+        }
+        if (step > 0.001) {
+            close_moved = 1;
+        }
+        close_prev_x = enemy->x;
+        close_prev_y = enemy->y;
     }
+    assert(close_moved == 1 && close_max_step < 10);
     assert(dist(enemy->x, enemy->y, player->x, player->y) >= death_strike_distance() - 1);
     death_reset();
     enemy->x = 420;
@@ -4750,6 +4765,34 @@ static void test_death_animation(void) {
     assert(death_active() == 1 && finished == 0);
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_ENEMY && death_phase == DEATH_PHASE_APPROACH);
+
+    /* Winter precipitation and every local/remote snowball rendering path are
+     * hidden for the whole death sequence. */
+    double saved_christmas = stub_christmas;
+    stub_christmas = 1;
+    assert(christmas_snowballs_on() == 1 && snow_active() == 0);
+    snowflake_centre_n = 0;
+    draw_snow();
+    assert(snowflake_centre_n == 0);
+    xmas_balls[0].active = 1;
+    xmas_balls[0].x = 300;
+    xmas_balls[0].y = 200;
+    adm_reset_log();
+    draw_christmas_snowballs();
+    assert(adm_circle_n == 0);
+    xmas_ball_clear(&xmas_balls[0]);
+    double remote_snow_on = arr_get(remote_snow, 1);
+    double remote_snow_x = arr_get(remote_snow, 3);
+    double remote_snow_y = arr_get(remote_snow, 4);
+    arr_set(remote_snow, 1, 1);
+    arr_set(remote_snow, 3, 300);
+    arr_set(remote_snow, 4, 200);
+    draw_remote_snow();
+    assert(snowflake_centre_n == 0);
+    arr_set(remote_snow, 1, remote_snow_on);
+    arr_set(remote_snow, 3, remote_snow_x);
+    arr_set(remote_snow, 4, remote_snow_y);
+    stub_christmas = saved_christmas;
 
     /* The killer first turns toward its route without moving, then walks to
      * the victim and turns from the path toward the opponent. */
@@ -11818,7 +11861,8 @@ int main(void) {
             assert(enemy_visual_punching() == 0);
             astra_skin = s_astra_skin;
 
-            /* Point-blank / inside-enemy kill steps the killer back to the fixed standoff distance immediately. */
+            /* Point-blank / inside-enemy kills move the killer smoothly to the
+             * fixed standoff position instead of snapping there immediately. */
             reset_battle();
             game_state = ST_SOLO;
             finished = 0;
@@ -11835,21 +11879,38 @@ int main(void) {
             enemy->max_hp = 20;
             double fixed_stop = death_strike_distance();
             assert(fixed_stop >= fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale) + 20.0);
+            double point_start_x = player->x;
+            double point_start_y = player->y;
             death_punch_context = 1;
             assert(enemy_apply_damage(5) == 1);
             death_punch_context = 0;
             assert(death_active() == 1);
             assert(astra_state == 0);
-            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
-            while (death_phase == DEATH_PHASE_APPROACH || death_phase == DEATH_PHASE_STRIKE ||
-                   death_phase == DEATH_PHASE_RECOVER) {
+            assert(player->x == point_start_x && player->y == point_start_y);
+            assert(dist(player->x, player->y, enemy->x, enemy->y) < fixed_stop);
+            assert(snow_active() == 0);
+            double point_prev_x = player->x;
+            double point_prev_y = player->y;
+            double point_max_step = 0;
+            while (death_phase == DEATH_PHASE_APPROACH) {
                 death_update();
-                assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+                double step = dist(player->x, player->y, point_prev_x, point_prev_y);
+                if (step > point_max_step) {
+                    point_max_step = step;
+                }
+                point_prev_x = player->x;
+                point_prev_y = player->y;
+            }
+            assert(point_max_step > 0 && point_max_step < 10);
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
+            while (death_phase == DEATH_PHASE_STRIKE || death_phase == DEATH_PHASE_RECOVER) {
+                death_update();
             }
             death_reset();
             finished = 0;
 
-            /* Cornered victim near arena wall still keeps killer at fixed standoff distance inside arena. */
+            /* A cornered victim still gets the smooth approach, and the killer
+             * remains inside the arena before reaching its standoff point. */
             player->x = 48;
             player->y = 48;
             player->angle = pi;
@@ -11859,9 +11920,14 @@ int main(void) {
             death_punch_context = 1;
             assert(enemy_apply_damage(5) == 1);
             death_punch_context = 0;
-            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
             assert(player->x >= fighter_sprite_half(player_scale) - 0.5 &&
                    player->y >= fighter_sprite_half(player_scale) - 0.5);
+            while (death_phase == DEATH_PHASE_APPROACH) {
+                death_update();
+                assert(player->x >= fighter_sprite_half(player_scale) - 0.5 &&
+                       player->y >= fighter_sprite_half(player_scale) - 0.5);
+            }
+            assert(dist(player->x, player->y, enemy->x, enemy->y) >= fixed_stop - 1.0);
             death_reset();
             finished = 0;
 

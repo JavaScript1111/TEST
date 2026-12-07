@@ -47,6 +47,11 @@ static void draw_status_aura(double x, double y, double size, double rgb, double
 
 static void draw_remote_snow(void) {
     double s = 0;
+    /* Remote snowballs disappear during the kill animation, like all other
+     * snowflakes/snowballs: the death sequence owns the frame. */
+    if (death_active() == 1) {
+        return;
+    }
     while (s < max_players) {
         double b = s * snow_fields;
         if (arr_get(remote_snow, b + 1) == 1) {

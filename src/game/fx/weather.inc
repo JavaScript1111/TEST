@@ -73,6 +73,12 @@ static void draw_arena_background(void) {
 }
 
 static double snow_active(void) {
+    /* During the kill animation all snowflakes, rain and hail disappear:
+     * the death sequence owns the frame, so winter precipitation is hidden
+     * (and snow_t is frozen by update_weather) until the animation ends. */
+    if (death_active() == 1) {
+        return 0;
+    }
     if (game_state == ST_SOLO || game_state == ST_ONLINE) {
         return winter_theme_on();
     }

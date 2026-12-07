@@ -196,37 +196,16 @@ static double death_turn_toward(double from, double to, double t) {
     return from + da * t;
 }
 
-/* Keep the killer outside the victim's body on every interpolated frame. The
- * approach path can otherwise cut through the victim when the fight ended at
- * point-blank range, even though its final strike position is valid. */
-static void death_killer_keep_clear(double *x, double *y) {
-    double dx = *x - death_vx;
-    double dy = *y - death_vy;
-    double d = sqrt(dx * dx + dy * dy);
-    double min_gap = fmax(death_strike_distance(), player_half() + enemy_half());
+/* Keep the killer inside the arena on every interpolated frame. The killer
+ * walks smoothly to its standoff position (see death_killer_pose): even when
+ * the fight ended at point-blank range and the cubes overlap, it backs out
+ * gradually during the approach instead of teleporting to strike spacing.
+ * Only the arena bounds are enforced here, so the interpolated walk is never
+ * snapped to the final position. */
+static void death_killer_keep_in_arena(double *x, double *y) {
     double margin = death_killer_sprite_half();
-    if (d >= min_gap && death_point_in_arena(*x, *y, margin) == 1) {
-        return;
-    }
-    if (d < 1e-6) {
-        dx = death_kx - death_vx;
-        dy = death_ky - death_vy;
-        d = sqrt(dx * dx + dy * dy);
-    }
-    if (d < 1e-6) {
-        dx = cos(death_kangle + pi);
-        dy = sin(death_kangle + pi);
-        d = 1;
-    }
-    double out_dx = dx / d;
-    double out_dy = dy / d;
-    if (d < min_gap) {
-        death_pick_standoff_point(death_vx, death_vy, 0 - out_dx, 0 - out_dy, min_gap, 0, x, y);
-        return;
-    }
-    if (death_point_in_arena(*x, *y, margin) == 0) {
-        death_pick_standoff_point(death_vx, death_vy, 0 - out_dx, 0 - out_dy, d, 0, x, y);
-    }
+    *x = clamp(*x, margin, battle_world_w() - margin);
+    *y = clamp(*y, margin, battle_world_h() - margin);
 }
 
 /* Pose of the fighter that is dying: position, facing angle and fighter-look
@@ -621,7 +600,7 @@ static void death_killer_pose(double *x, double *y, double *ang) {
         *x = death_kx;
         *y = death_ky;
         *ang = atan2(death_vy - death_ky, death_vx - death_kx);
-        death_killer_keep_clear(x, y);
+        death_killer_keep_in_arena(x, y);
         return;
     }
     if (death_phase != DEATH_PHASE_APPROACH || death_t >= DEATH_APPROACH_TIME) {
@@ -649,7 +628,7 @@ static void death_killer_pose(double *x, double *y, double *ang) {
         *y = ny;
         *ang = death_turn_toward(path_angle, victim_angle, face);
     }
-    death_killer_keep_clear(x, y);
+    death_killer_keep_in_arena(x, y);
 }
 
 /* Move the killer for real.  The local player and the shared enemy own their
