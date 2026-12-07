@@ -154,7 +154,10 @@ void ds_sound_resume(void);
 void ds_sound_set_java_vm(void *vm);
 
 #define DS_FONT_ASSET "fonts/ComicRelief-Regular.ttf"
+#define DS_WINTER_FONT_ASSET "fonts/SorbonneZirkular.ttf"
 #define DS_FONT_PIXEL_HEIGHT 32
+void ds_gfx_set_winter_font(int winter);
+int ds_gfx_winter_font(void);
 void text(const char *string, float x, float y, uint32_t color);
 void text_scaled(const char *string, float x, float y, uint32_t color, float scale);
 /* Draw scaled text with per-glyph rainbow hue starting at `hue` in [0, 1). */

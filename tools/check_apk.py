@@ -20,10 +20,12 @@ REQUIRED = [
     "assets/boss1.png",
     "assets/boss1_punch.png",
     "assets/fonts/ComicRelief-Regular.ttf",
+    "assets/fonts/SorbonneZirkular.ttf",
     "assets/sounds/tracks/disco_01_roller_rink_sunset.wav",
     "assets/sounds/tracks/Eclipse Of Two.wav",
     "assets/hack/h4c4k0r.bin",
     "assets/licenses/MONOCYPHER_LICENSE.md",
+    "assets/licenses/SorbonneZirkular-LICENSE.txt",
 ]
 ABIS = ["lib/arm64-v8a/libcb_game.so", "lib/armeabi-v7a/libcb_game.so", "lib/x86_64/libcb_game.so"]
 SIG_BLOCK = b"APK Sig Block 42"

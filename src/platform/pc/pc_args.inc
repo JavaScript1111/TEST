@@ -27,7 +27,7 @@ static void pc_args_default(PcArgs *a) {
     a->height = 960;
     a->headless = 0;
     snprintf(a->assets, sizeof(a->assets), "assets");
-    snprintf(a->data, sizeof(a->data), "cb4_data");
+    a->data[0] = '\0';
 }
 
 static void pc_args_push_event(PcArgs *a, const char *name, const char *value) {

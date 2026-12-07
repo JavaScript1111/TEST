@@ -1,0 +1,34 @@
+Sorbonne Zirkular (Regular, Version 1.000, 2026)
+================================================
+
+Font Family:    Sorbonne Zirkular
+Subfamily:      Regular
+PostScript:     SorbonneZirkular
+Unique ID:      DimaGustenyov: Sorbonne Zirkular: 2026
+Version:        Version 1.000 2026 initial release
+Designer:       Дима Густенёв (Dima Gustenyov)
+Contact:        dimagustenyov@example.com
+
+Embedded Copyright & Trademark Notice
+-------------------------------------
+Digital vers. H. Berthold Schriftgiesserei und Messinglinienfabrik:
+Handprobe , 1907 Copyright (c) 2026 by Gophmann A.L. All rights reserved.
+Sorbonne Zirkular is a trademark of Gophmann A.L.
+
+License Terms (RU / EN)
+-----------------------
+RU:
+НЕ ДЛЯ КОММЕРЦИИ, только для ЛИЧНОГО (персонального / некоммерческого)
+использования. Шрифтовой файл предоставляется бесплатно для некоммерческого и
+личного использования с сохранением авторства Gophmann A.L. Отдельная продажа
+шрифтового файла запрещена. По вопросам коммерческого использования необходимо
+обратиться к автору: gophmann@mail.ru.
+
+EN:
+FREE FOR PERSONAL / NON-COMMERCIAL USE ONLY.
+This digital revival typeface by Alexandra Gophmann (Gophmann A.L.), based on
+the historical 1907 specimen of H. Berthold Schriftgiesserei und
+Messinglinienfabrik ("Handprobe"), may be used free of charge for personal and
+non-commercial projects provided that attribution and copyright notices are
+retained. Standalone sale of the font file is prohibited. For commercial
+licensing inquiries, contact the author at gophmann@mail.ru.

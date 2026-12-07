@@ -109,6 +109,7 @@ static void christmas_tick(void) {
     int s = 0, k = 0;
     double i = 0;
     xmas_cd = tick_down(xmas_cd);
+    enemy_xmas_cd = tick_down(enemy_xmas_cd);
     while (k < XMAS_MAX_BALLS) {
         XmasBall *b = &xmas_balls[k];
         i = 0;
@@ -126,6 +127,54 @@ static void christmas_tick(void) {
         }
         xmas_step_local(b);
         k = k + 1;
+    }
+    if (game_state == ST_SOLO) {
+        k = 0;
+        while (k < XMAS_MAX_BALLS) {
+            XmasBall *eb = &enemy_xmas_balls[k];
+            i = 0;
+            if (eb->boom_t > 0) {
+                eb->boom_t = tick_down(eb->boom_t);
+            }
+            while (i < XMAS_TRAIL) {
+                if (eb->trail_a[(int)i] > 0) {
+                    eb->trail_a[(int)i] = eb->trail_a[(int)i] - dt / 0.45;
+                    if (eb->trail_a[(int)i] < 0) {
+                        eb->trail_a[(int)i] = 0;
+                    }
+                }
+                i = i + 1;
+            }
+            if (eb->active == 1) {
+                double left = 1, piece, ox, oy;
+                eb->t = eb->t + dt;
+                while (left > 0 && eb->active == 1) {
+                    ox = eb->x;
+                    oy = eb->y;
+                    piece = left < 0.125 ? left : 0.125;
+                    left = left - piece;
+                    eb->x = eb->x + eb->vx * dt * piece;
+                    eb->y = eb->y + eb->vy * dt * piece;
+                    eb->bounces = eb->bounces + xmas_bounce(&eb->x, &eb->y, &eb->vx, &eb->vy);
+                    eb->bounces = eb->bounces + ice_bounce_ball(ox, oy, &eb->x, &eb->y, XMAS_RADIUS, &eb->vx, &eb->vy);
+                    eb->bounces = eb->bounces + hack_bounce_ball(&eb->x, &eb->y, XMAS_RADIUS, &eb->vx, &eb->vy);
+                    if (eb->bounces > XMAS_MAX_BOUNCES || eb->t > XMAS_MAX_TIME) {
+                        enemy_xmas_burst(eb);
+                        break;
+                    }
+                    if (player != NULL && player->hp > 0 && finished == 0 && revive_prot <= 0 &&
+                        ball_seg_hits_fighter(ox, oy, eb->x, eb->y, XMAS_RADIUS, player->x, player->y, player->angle,
+                                              player_scale) == 1) {
+                        enemy_xmas_burst(eb);
+                        break;
+                    }
+                }
+                if (eb->active == 1) {
+                    xmas_trail_push(eb);
+                }
+            }
+            k = k + 1;
+        }
     }
     if (game_state != ST_ONLINE) {
         return;
@@ -171,6 +220,11 @@ static void xmas_draw_body(double x, double y) {
 static void draw_christmas_snowballs(void) {
     double i = 0;
     int s = 0, k = 0;
+    /* During the kill animation snowballs (and their trails/booms) disappear
+     * together with the snowflakes: the death sequence owns the frame. */
+    if (death_active() == 1) {
+        return;
+    }
     if (christmas_snowballs_on() == 0) {
         return;
     }
@@ -192,6 +246,28 @@ static void draw_christmas_snowballs(void) {
             draw_boom_at_r(b->boom_x, b->boom_y, b->boom_t, XMAS_BOOM_RADIUS);
         }
         k = k + 1;
+    }
+    if (game_state == ST_SOLO) {
+        k = 0;
+        while (k < XMAS_MAX_BALLS) {
+            XmasBall *eb = &enemy_xmas_balls[k];
+            i = 0;
+            while (i < XMAS_TRAIL) {
+                if (eb->trail_a[(int)i] > 0) {
+                    double a = eb->trail_a[(int)i];
+                    circle(eb->trail_x[(int)i], eb->trail_y[(int)i], XMAS_RADIUS * (0.12 + 0.45 * a),
+                           ((unsigned)(int)(a * 170) << 24) | 0x00EAF7FFu);
+                }
+                i = i + 1;
+            }
+            if (eb->active == 1) {
+                xmas_draw_body(eb->x, eb->y);
+            }
+            if (eb->boom_t > 0) {
+                draw_boom_at_r(eb->boom_x, eb->boom_y, eb->boom_t, XMAS_BOOM_RADIUS);
+            }
+            k = k + 1;
+        }
     }
     while (s < NET_SLOTS) {
         if (xmas_remote[s].on == 1) {

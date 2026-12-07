@@ -41,6 +41,10 @@ AAsset *AAssetManager_open(AAssetManager *mgr, const char *filename, int mode) {
     AAsset *a;
     snprintf(path, sizeof(path), "%s/%s", pc_asset_root, filename);
     FILE *f = fopen(path, "rb");
+    if (!f && strchr(filename, '/') == NULL) {
+        snprintf(path, sizeof(path), "%s/textures/%s", pc_asset_root, filename);
+        f = fopen(path, "rb");
+    }
     /* Nothing on disk: serve the copy embedded in the executable, so a bare
      * CubicBattle4.exe (no assets folder) still has textures, font and music. */
     if (!f) {
@@ -98,38 +102,45 @@ struct AAssetDir {
     char **names;
 };
 
+static void pc_dir_append_files(const char *folder, char *listing, int cap) {
+    DIR *d = opendir(folder);
+    struct dirent *e;
+    int used = (int)strlen(listing);
+    if (!d)
+        return;
+    while ((e = readdir(d)) != NULL) {
+        struct stat st;
+        char full[1200];
+        int len = (int)strlen(e->d_name);
+        if (e->d_name[0] == '.')
+            continue;
+        snprintf(full, sizeof(full), "%s/%s", folder, e->d_name);
+        if (stat(full, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+        if (used + len + 2 >= cap)
+            break;
+        memcpy(listing + used, e->d_name, (size_t)len);
+        listing[used + len] = '\n';
+        listing[used + len + 1] = '\0';
+        used = used + len + 1;
+    }
+    closedir(d);
+}
+
 AAssetDir *AAssetManager_openDir(AAssetManager *mgr, const char *dirname) {
     char path[1024];
     char listing[16384];
-    DIR *d;
-    struct dirent *e;
     AAssetDir *dir;
-    int used = 0;
     (void)mgr;
     listing[0] = '\0';
     if (dirname && *dirname)
         snprintf(path, sizeof(path), "%s/%s", pc_asset_root, dirname);
     else
         snprintf(path, sizeof(path), "%s", pc_asset_root);
-    d = opendir(path);
-    if (d) {
-        while ((e = readdir(d)) != NULL) {
-            struct stat st;
-            char full[1200];
-            int len = (int)strlen(e->d_name);
-            if (e->d_name[0] == '.')
-                continue;
-            snprintf(full, sizeof(full), "%s/%s", path, e->d_name);
-            if (stat(full, &st) != 0 || !S_ISREG(st.st_mode))
-                continue;
-            if (used + len + 2 >= (int)sizeof(listing))
-                break;
-            memcpy(listing + used, e->d_name, (size_t)len);
-            listing[used + len] = '\n';
-            listing[used + len + 1] = '\0';
-            used = used + len + 1;
-        }
-        closedir(d);
+    pc_dir_append_files(path, listing, (int)sizeof(listing));
+    if (!dirname || !*dirname) {
+        snprintf(path, sizeof(path), "%s/textures", pc_asset_root);
+        pc_dir_append_files(path, listing, (int)sizeof(listing));
     }
     /* A bare .exe has no folder at all: take what it carries inside. */
     pc_embedded_dir_list(dirname, listing, (int)sizeof(listing));
@@ -145,9 +156,19 @@ AAssetDir *AAssetManager_openDir(AAssetManager *mgr, const char *dirname) {
         char *p = listing;
         while (*p && dir->count < 256) {
             char *nl = strchr(p, '\n');
+            int dup = 0, i;
             if (nl)
                 *nl = '\0';
-            dir->names[dir->count++] = strdup(p);
+            if (*p) {
+                for (i = 0; i < dir->count; i++) {
+                    if (strcmp(dir->names[i], p) == 0) {
+                        dup = 1;
+                        break;
+                    }
+                }
+                if (!dup)
+                    dir->names[dir->count++] = strdup(p);
+            }
             if (!nl)
                 break;
             p = nl + 1;

@@ -108,8 +108,8 @@ static void *room_list_job(void *arg) {
     int code, count, i;
     snprintf(url, sizeof(url), "%s/rooms.json?shallow=true", job->base);
     code = fb_http("GET", url, NULL, resp, sizeof(resp));
-    /* A short retry helps recover from transient VPN tunnel setup failures,
-     * while the generation watchdog below still bounds total spinner time. */
+    /* Retry once on transient transport or 5xx errors while the generation
+     * watchdog bounds total loading time. */
     if ((code == 0 || code == 408 || code == 429 || (code >= 500 && code < 600)) &&
         room_list_job_current(job->generation)) {
         sleep_ms(250);
@@ -119,7 +119,7 @@ static void *room_list_job(void *arg) {
     }
     count = code == 200 ? parse_room_names(resp, names, ROOM_LIST_MAX) : -1;
     ds_mutex_lock(room_list.lock);
-    /* A timed-out or superseded VPN request must not revive stale UI state. */
+    /* A timed-out or superseded request must not revive stale UI state. */
     if (room_list.generation == job->generation && room_list.status == 1) {
         if (count >= 0) {
             room_list.count = count;

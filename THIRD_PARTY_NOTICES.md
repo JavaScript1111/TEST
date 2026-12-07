@@ -27,11 +27,24 @@ for that component.
 - Файлы: `assets/fonts/ComicRelief-Regular.ttf`, `ComicRelief-OFL.txt`,
   `ComicRelief-FONTLOG.txt`
 - Лицензия: SIL Open Font License 1.1 (полный текст лежит рядом со шрифтом)
-- Назначение: весь текст интерфейса игры
+- Назначение: текст интерфейса игры при обычной теме
 - Условия OFL соблюдены: шрифт не продаётся отдельно, имя файла шрифта не
   изменено, лицензия поставляется вместе со шрифтом
 
-## 4. Музыка и звуки
+## 4. Шрифт Sorbonne Zirkular
+
+- Файлы: `assets/fonts/SorbonneZirkular.ttf`,
+  `assets/fonts/SorbonneZirkular-LICENSE.txt`
+- Автор: Дима Густенёв (Dima Gustenyov),
+  цифровая версия исторического образца H. Berthold Schriftgiesserei und
+  Messinglinienfabrik (*Handprobe*, 1907):
+  `Copyright (c) 2026 by Dima Gustenyov. All rights reserved.`
+- Лицензия: бесплатно для личного / некоммерческого использования
+  (`Free for personal / non-commercial use`; полный текст уведомления лежит
+  рядом со шрифтом в `assets/fonts/SorbonneZirkular-LICENSE.txt`)
+- Назначение: текст интерфейса игры при включённой новогодней теме
+
+## 5. Музыка и звуки
 
 - Файлы: `assets/audio/tracks/*.wav` (темы и диско-луп) и
   `assets/audio/sfx/*.wav` (короткие звуки)
@@ -54,12 +67,12 @@ for that component.
 - Сторонних музыкальных произведений в проекте нет: трек «Disco Medusae»
   (Kevin MacLeod, CC BY 4.0) из основной ветки в этот набор не входит
 
-## 5. Платформенные библиотеки
+## 6. Платформенные библиотеки
 
 - Android NDK (libandroid, liblog, libEGL, libvulkan): условия Android NDK
 - Java/Kotlin-код платформы: стандартная библиотека Android
 
-## 6. Сервисы
+## 7. Сервисы
 
 - Google Firebase Realtime Database и Firebase Authentication используются как
   облачное хранилище и сервис входа; обработка данных описана в

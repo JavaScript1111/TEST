@@ -100,6 +100,7 @@ const char *EBUC_TEX;
 const char *EBUC_PUNCH_TEX;
 const char *DESPENSER_TEX;
 const char *SNOW_TEX;
+const char *ICE_TEX;
 const char *AZUM_ZOMBIE_TEX;
 const char *PUNCH_SOUND;
 const char *DASH_SOUND;
@@ -141,3 +142,6 @@ double ST_BPASS;
 /* Player walk acceleration and braking durations. */
 double walk_accel_time;
 double walk_stop_time;
+double ice_accel_time;
+double ice_stop_time;
+double ice_speed_mult;

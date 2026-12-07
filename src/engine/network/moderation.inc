@@ -45,12 +45,28 @@ void net_logout(void) {
 }
 
 void net_set_data_path(const char *path) {
-    lg_lock();
+    char next[sizeof(lg.path)] = "";
+    int changed = 0;
     if (path && *path)
-        snprintf(lg.path, sizeof(lg.path), "%s", path);
-    else
-        lg.path[0] = 0;
+        snprintf(next, sizeof(next), "%s", path);
+    lg_lock();
+    if (strcmp(lg.path, next) != 0) {
+        snprintf(lg.path, sizeof(lg.path), "%s", next);
+        changed = 1;
+    }
     lg_unlock();
+    if (changed) {
+        settings_invalidate_cache();
+        pg_lock();
+        pg.loaded = 0;
+        pg_unlock();
+        ds_mutex_lock(ach_lock);
+        ach_loaded = 0;
+        ds_mutex_unlock(ach_lock);
+        pr_lock();
+        pr.loaded = 0;
+        pr_unlock();
+    }
 }
 
 /* A local account is one device-only profile.  It has a normal UI nick but no

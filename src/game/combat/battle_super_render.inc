@@ -69,6 +69,9 @@ static void draw_turret_shadow_at(double x, double y, double spawn) {
 }
 
 static void draw_turret_shadows(void) {
+    if (finished != 0) {
+        return;
+    }
     double i = 0;
     double local_elf = ebuc_elf_local();
     while (i < turret_max) {
@@ -181,6 +184,9 @@ static void draw_turret_boom_skin(double x, double y, double bt, double is_elf) 
 }
 
 static void draw_station(void) {
+    if (finished != 0) {
+        return;
+    }
     double beam = -1;
     if (station_beam_visible(player->hp) == 1) {
         if (turret_alive(last_turret_slot) == 1) {
@@ -300,7 +306,7 @@ static void draw_universe(void) {
 }
 
 static void draw_remote_station(void) {
-    if (net_slot() < 0) {
+    if (finished != 0 || net_slot() < 0) {
         return;
     }
     double s = 0;
@@ -381,7 +387,7 @@ static void draw_azum_revive_burst(double cx, double cy, double t, double alpha_
 }
 
 static void draw_azum_revive_fx(void) {
-    if (azum_revive_fx_t <= 0) {
+    if (finished != 0 || azum_revive_fx_t <= 0) {
         return;
     }
     double t = clamp((0.9 - azum_revive_fx_t) / 0.9, 0, 1);

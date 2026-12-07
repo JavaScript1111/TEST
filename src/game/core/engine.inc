@@ -6,6 +6,27 @@ static void play_button_click(void) {
 }
 
 static const char *lobby_music_for_theme(void) {
+    /* The New Year music plays only when the New Year theme is selected AND
+     * the seasonal content flag is confirmed online (or locally if offline).
+     * When entering the Shop (packs_open == 1) or during network theme checks,
+     * the music should remain New Year's if it was already playing, and only
+     * switch to ordinary AFTER the check completes and winter_theme_on() == 0.
+     * To prevent the music from jumping to ordinary while the theme request
+     * is pending or while in the Shop, we preserve the current music if the
+     * transition is in progress, or if we're in the Shop and the theme was
+     * New Year's previously.
+     */
+    if (active_theme_mode() == 1 && winter_theme_on() == 1) {
+        return LOBBY_MUSIC_WINTER;
+    }
+    /* If we are in the Shop (packs_open == 1) and the music was already
+     * the winter music, keep it playing until the check finishes and the
+     * theme is officially switched off. This avoids the "ordinary" restart
+     * during the network request or shop navigation.
+     */
+    if (packs_open == 1 && lobby_music_current != NULL && strcmp(lobby_music_current, LOBBY_MUSIC_WINTER) == 0) {
+        return LOBBY_MUSIC_WINTER;
+    }
     return LOBBY_MUSIC;
 }
 
@@ -267,6 +288,7 @@ static void draw_screen(void) {
 }
 
 static void logic_draw(void) {
+    ds_gfx_set_winter_font((int)winter_theme_on());
     draw_screen();
     if (game_state != ST_SOLO && game_state != ST_ONLINE && game_state != ST_BOSS &&
         !(game_state == ST_BOSS_LEVELS && winter_theme_on() == 1)) {

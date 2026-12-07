@@ -140,9 +140,10 @@ static VkCommandPool vk_upload_pool;
 static VkCommandBuffer vk_upload_cmd;
 static VkFence vk_upload_fence;
 
-static VkImage vk_font_image;
-static VkDeviceMemory vk_font_memory;
-static VkImageView vk_font_view;
+static VkImage vk_font_images[2];
+static VkDeviceMemory vk_font_memories[2];
+static VkImageView vk_font_views[2];
+static VkDescriptorSet vk_font_descs[2];
 static VkDescriptorSet vk_font_desc;
 
 #define DS_VK_PENDING_CAP 64

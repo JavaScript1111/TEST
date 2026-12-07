@@ -18,6 +18,8 @@ C_SOURCES = (
     "src/platform/pc/pc_main.c",
 )
 CPP_SOURCES = ("src/game/cpp/ui_fx.cpp",)
+WIN_RC_SOURCE = "platform/pc/CubicBattle4.rc"
+WIN_ICO_FILE = ROOT / "platform" / "pc" / "CubicBattle4.ico"
 INCLUDES = ("-I.", "-Isrc", "-Isrc/platform/pc/shim")
 COMMON_FLAGS = ("-std=c99", "-DCB_PC", "-O2")
 
@@ -123,6 +125,14 @@ def compile_windows(extra: list[str]) -> tuple[Path, list[str]]:
         obj = BUILD / ("win_" + Path(source).stem + ".o")
         run([*driver, "c++", *target, "-std=c++17", "-O2", *INCLUDES, "-c", source, "-o", str(obj)], f"компилирую {source} для Windows")
         objects.append(obj)
+    if not WIN_ICO_FILE.is_file():
+        run([sys.executable, "tools/gen_pc_icon.py"], "генерирую иконку Windows (.ico)")
+    res_obj = BUILD / "win_icon.res"
+    run(
+        [*driver, "rc", "-i", "src", "--", WIN_RC_SOURCE, str(res_obj)],
+        f"компилирую ресурсы иконки {WIN_RC_SOURCE}",
+    )
+    objects.append(res_obj)
     binary = BUILD / "CubicBattle4.exe"
     link = [
         *driver,
@@ -256,6 +266,7 @@ def main() -> int:
         # One self-contained .exe: the whole asset tree is appended to the image,
         # so the game has textures, font and music without an assets folder.
         run([sys.executable, "tools/embed_assets.py", str(assets), str(binary)], "встраиваю ресурсы в .exe")
+        run([sys.executable, "tools/sign_pc_exe.py", str(binary)], "подписываю и проверяю метаданные издателя .exe")
         log(f"готово: {binary.relative_to(ROOT)} ({binary.stat().st_size} байт)")
     else:
         binary = compile_linux(extra)

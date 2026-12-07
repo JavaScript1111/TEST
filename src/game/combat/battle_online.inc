@@ -52,7 +52,15 @@ static void read_remotes(void) {
                     rcls != CLASS_ASTRA && rcls != CLASS_CODECRACKER && rcls != CLASS_IZUM) {
                     rcls = CLASS_ORDINARY;
                 }
-                if (rskin < SKIN_NORMAL || rskin >= (rcls == CLASS_AZUM ? 3 : 2)) {
+                double max_skin = SKIN_SPECIAL;
+                if (rcls == CLASS_AZUM) {
+                    max_skin = SKIN_MEME;
+                } else if (rcls == CLASS_ASTRA || rcls == CLASS_ORDINARY) {
+                    max_skin = SKIN_ASTRA_ARCTIC;
+                } else if (rcls == CLASS_CODECRACKER || rcls == CLASS_IZUM) {
+                    max_skin = SKIN_NORMAL;
+                }
+                if (rskin < SKIN_NORMAL || rskin > max_skin || (rcls == CLASS_AZUM && rskin == 2)) {
                     rskin = SKIN_NORMAL;
                 }
                 arr_set(remotes, b + 10, floor(rcls));
@@ -127,8 +135,12 @@ static void update_remote_punches(void) {
                         if (ice_blocks_punch(px, py, pdx, pdy, punch_reach, punch_width, player->x, player->y) == 1) {
                             ds_log("remote punch blocked by ice");
                         } else if (revive_prot <= 0) {
+                            death_punch_context = 1;
+                            death_punch_remote_slot = s;
                             take_damage_at(rdmg, arr_get(remotes, s * remote_fields + 1),
                                            arr_get(remotes, s * remote_fields + 2));
+                            death_punch_context = 0;
+                            death_punch_remote_slot = -1;
                             if (astra_parry_active() == 0 && rcls == CLASS_SANTA) {
                                 if (player_poison <= 0) {
                                     player_poison_tick = santa_poison_tick_interval;
@@ -300,10 +312,13 @@ static void check_online_finish(void) {
         alone_t = 0;
         foes_gone_t = foes_gone_t + dt;
         if (foes_gone_t >= foes_dead_min) {
-            /* The last remote fighter falls over before the round is won. */
+            /* Only a local ordinary punch triggers the death animation; any
+             * ability, projectile or hazard kill finishes immediately. */
             double slot = death_pick_dead_remote();
-            if (slot >= 0) {
+            if (slot >= 0 && death_local_punch_t > 0) {
                 death_begin_remote(slot);
+            } else if (slot >= 0) {
+                death_kill_instant(DEATH_ACTOR_REMOTE, slot, 1);
             } else {
                 finish_game(1);
             }
@@ -374,7 +389,7 @@ static void push_self(void) {
     }
     push_astra_grab();
     if (player_class == CLASS_AZUM || player_class == CLASS_IZUM) {
-        if (dash_active == 1 && dash_pub == 0) {
+        if (dash_active == 1 && dash_windup_t <= 0 && dash_pub == 0) {
             net_publish_dash(dash_x0 / battle_world_w(), dash_y0 / battle_world_h(), dash_dx, dash_dy, dash_seq);
             dash_pub = 1;
         } else if (dash_active == 0 && dash_pub == 1) {
@@ -450,7 +465,7 @@ static void update_online(void) {
     }
     if (player->hp <= 0) {
         if (try_revive() == 0) {
-            death_begin_player();
+            death_resolve_player();
             return;
         }
     }
@@ -461,6 +476,7 @@ static void update_online(void) {
     tick_quick_dash();
     punch_left = tick_down(punch_left);
     follow_punch();
+    death_track_online_local_punch();
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
     }

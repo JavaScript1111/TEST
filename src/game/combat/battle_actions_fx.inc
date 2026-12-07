@@ -7,7 +7,7 @@ static void start_punch_now(void) {
     punch->shot = punch->shot + 1;
     punch->hit = 0;
     punch_left = punch_time;
-    punch_cd = punch_cooldown;
+    punch_cd = player_class == CLASS_ORDINARY ? punch_cooldown * 0.80 : punch_cooldown;
     queued_punch = 0;
     punch_snd();
 }
@@ -64,6 +64,7 @@ static void fire_punch(void) {
 
 static void start_dash_now(void) {
     dash_active = 1;
+    dash_windup_t = azum_dash_delay;
     dash_t = azum_dash_time;
     dash_dx = cos(player->angle);
     dash_dy = sin(player->angle);

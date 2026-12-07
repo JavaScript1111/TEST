@@ -100,6 +100,9 @@ static void draw_shadow_blur_tex(double cx, double cy, double half_px, double sc
 /* Draw semi-transparent motion-blur sprites along recent movement vector. */
 static void draw_motion_ghosts(double x, double y, double dx, double dy, double half_px, double scale,
                                const char *name, double ang) {
+    if (finished != 0) {
+        return;
+    }
     double len = sqrt(dx * dx + dy * dy);
     double lim = half_px * 1.1;
     if (len < 2) {
@@ -138,6 +141,9 @@ static double fighter_sprite_half(double gameplay_scale) {
 }
 
 static void draw_fighter_shadow(double x, double y, double ang, double look, double punching, double alpha) {
+    if (alpha <= 0) {
+        return;
+    }
     double half_px = fighter_sprite_half(player_scale);
     double sprite_scale = fighter_sprite_scale(player_scale);
     double sx = x - shadow_off;
@@ -199,7 +205,7 @@ static void draw_fighter_body(double x, double y, double ang, double look, doubl
  * Each cube uses the fighter's own sprite scaled down, fading behind. */
 static void draw_dash_cube_trail(double x, double y, double ang, double look, double punching,
                                   double scale) {
-    if (look == LOOK_NONE) {
+    if (finished != 0 || look == LOOK_NONE) {
         return;
     }
     int i = 1;

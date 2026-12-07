@@ -31,8 +31,8 @@ static int stream_is_live(void) {
     at = net.stream_live_at;
     active = net.stream_active;
     unlock();
-    /* A stale SSE connection is common on restrictive VPN routes. Fall back to
-     * ETag polling quickly instead of freezing remote-player updates. */
+    /* Fall back to ETag polling when the SSE stream goes silent so remote
+     * player updates never freeze on a stalled socket. */
     return active && at && now_ms() - at < 45000;
 }
 

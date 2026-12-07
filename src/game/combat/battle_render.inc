@@ -47,6 +47,11 @@ static void draw_status_aura(double x, double y, double size, double rgb, double
 
 static void draw_remote_snow(void) {
     double s = 0;
+    /* Remote snowballs disappear during the kill animation, like all other
+     * snowflakes/snowballs: the death sequence owns the frame. */
+    if (death_active() == 1) {
+        return;
+    }
     while (s < max_players) {
         double b = s * snow_fields;
         if (arr_get(remote_snow, b + 1) == 1) {
@@ -96,6 +101,7 @@ static void finish_game(double result) {
     gift->active = 0;
     boom_t = 0;
     dash_active = 0;
+    dash_windup_t = 0;
     dash_t = 0;
     dash_hit = 0;
     dash_pub = 0;
@@ -105,15 +111,74 @@ static void finish_game(double result) {
     enemy_gift->active = 0;
     enemy_boom_t = 0;
     enemy_dash_active = 0;
+    enemy_dash_windup_t = 0;
     enemy_dash_t = 0;
     enemy_dash_hit = 0;
     enemy_quick_dash_t = 0;
     enemy_quick_dash_cd = 0;
+    enemy_quick_dash_boost_t = 0;
+    enemy_quick_dash_boost_suppressed = 0;
     enemy->state = 0;
     enemy->state_time = 0;
     enemy->hit = 0;
     enemy_super_kind = 0;
     enemy_grab_clear();
+    /* Clear CodeCracker trails, Azum revive bursts, dust, motion ghosts,
+     * status auras, shields and turret explosions immediately on win/loss. */
+    codecracker_super_t = 0;
+    enemy_codecracker_t = 0;
+    codecracker_touch_cd_left = 0;
+    enemy_codecracker_touch_cd = 0;
+    azum_revive_fx_t = 0;
+    revive_prot = 0;
+    enemy_revive_prot = 0;
+    mb_ok = 0;
+    mb_dx = 0;
+    mb_dy = 0;
+    mb_edx = 0;
+    mb_edy = 0;
+    player_freeze = 0;
+    player_freeze_slow = 1;
+    player_santa_slow = 0;
+    pfreeze_a = 0;
+    player_poison = 0;
+    player_poison_tick = 0;
+    player_poison_damage = 0;
+    ppoison_a = 0;
+    player_stun = 0;
+    pstun_a = 0;
+    player_hurt_a = 0;
+    enemy->freeze = 0;
+    enemy->freeze_slow = 1;
+    freeze_a = 0;
+    enemy->poison = 0;
+    enemy->poison_tick = 0;
+    enemy->poison_damage = 0;
+    poison_a = 0;
+    enemy->stun = 0;
+    stun_a = 0;
+    player_block = 0;
+    block_success_t = 0;
+    astra_parry_t = 0;
+    astra_parry_blocked = 0;
+    astra_strike_unlock_t = 0;
+    astra_grab_ready_t = 0;
+    egrab_state = 0;
+    egrab_t = 0;
+    egrab_parry_t = 0;
+    if (dust) {
+        double di = 0;
+        while (di < dust_max) {
+            if (di * dust_fields + 4 < arr_len(dust)) {
+                arr_set(dust, di * dust_fields + 4, 0);
+            }
+            di = di + 1;
+        }
+    }
+    if (station_boom_xs) arr_clear(station_boom_xs);
+    if (station_boom_ys) arr_clear(station_boom_ys);
+    if (station_boom_ts) arr_clear(station_boom_ts);
+    boss_clear_after_finish();
     ball_clear_after_finish();
     christmas_clear_after_finish();
     turret_heal_t = 0;
@@ -137,6 +202,8 @@ static void finish_game(double result) {
         arr_set(remote_universe, ub + 1, 0);
         remote_dash_set(i, DASH_GEN, 0);
         remote_dash_set(i, DASH_ACTIVE, 0);
+        remote_grab_set(i, GRAB_ACTIVE, 0);
+        remote_grab_set(i, GRAB_T, 0);
         clear_remote_punch(i);
         arr_set(rpunch_a, i, 0);
         arr_set(rdash_box_a, i, 0);
@@ -225,14 +292,14 @@ static double player_punching_now(void) {
 }
 
 static double player_visual_punching(void) {
-    if (astra_parry_hit_t > 0) {
+    if (astra_parry_hit_t > 0 || (class_is_astra(player_class) == 1 && astra_parry_active() == 1)) {
         return 2;
     }
     return player_punching_now();
 }
 
 static void draw_player_shadow_layer(void) {
-    double sh = astra_strike_shift(astra_state != 0, astra_t);
+    double sh = death_active() == 1 ? 0 : astra_strike_shift(astra_state != 0, astra_t);
     double pang = player->angle;
     double px = player->x + cos(pang) * sh;
     double py = player->y + sin(pang) * sh;
@@ -282,7 +349,7 @@ static void draw_purple_guard(double x, double y, double on, double scale) {
 static void draw_player_body_layer(void) {
     double punching = fighter_pose_of(FLOOK_ME, death_strike_pose(FLOOK_ME, player_visual_punching()));
     double look = fighter_look_of(FLOOK_ME);
-    double sh = astra_strike_shift(astra_state != 0, astra_t);
+    double sh = death_active() == 1 ? 0 : astra_strike_shift(astra_state != 0, astra_t);
     double pang = player->angle;
     double px = player->x + cos(pang) * sh;
     double py = player->y + sin(pang) * sh;
@@ -292,7 +359,7 @@ static void draw_player_body_layer(void) {
         draw_motion_ghosts(px, py, mb_dx, mb_dy, fighter_sprite_half(player_scale),
                            fighter_sprite_scale(player_scale), look_tex(look, punching), sprite_a(pang));
     }
-    if (dash_active > 0 && look != LOOK_NONE && alpha >= 1) {
+    if (dash_active > 0 && dash_windup_t <= 0 && death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
     }
     draw_fighter_body(px, py, pang, look, punching, alpha);
@@ -303,7 +370,7 @@ static void draw_player_body_layer(void) {
 }
 
 static double enemy_pale_tint(void) {
-    return enemy_class == CLASS_CODECRACKER ? codecracker_tint() : 0;
+    return (enemy_class == CLASS_CODECRACKER || enemy_codecracker_overclock_active() == 1) ? codecracker_tint() : 0;
 }
 
 static double enemy_punching_now(void) {
@@ -316,11 +383,18 @@ static double enemy_punching_now(void) {
     return 0;
 }
 
+static double enemy_visual_punching(void) {
+    if (class_is_astra(enemy_class) == 1 && (egrab_parry_t > 0 || enemy_grab_punching() == 1)) {
+        return 2;
+    }
+    return enemy_punching_now();
+}
+
 static void draw_enemy_shadow(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
     double look = fighter_look_of(FLOOK_BOT);
-    double esh = astra_strike_shift(egrab_state != 0, egrab_t);
+    double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
     double eang = enemy->angle;
     double ex = enemy->x + cos(eang) * esh;
     double ey = enemy->y + sin(eang) * esh;
@@ -332,7 +406,8 @@ static void draw_enemy_shadow(void) {
         draw_shadow_blur_circle(sx, sy, ehw, shadow_alpha * 2.5 * clamp(alpha, 0, 1), ehw * 0.07);
         return;
     }
-    draw_shadow_blur_tex(sx, sy, ehw, es, look_tex(look, fighter_pose_of(FLOOK_BOT, enemy_punching_now())),
+    draw_shadow_blur_tex(sx, sy, ehw, es,
+                         look_tex(look, fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()))),
                          sprite_a(eang), shadow_alpha * 2.5 * clamp(alpha, 0, 1), ehw * 0.07);
 }
 
@@ -349,9 +424,9 @@ static void draw_enemy_hitbox(void) {
 static void draw_enemy_body(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
-    double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_punching_now()));
+    double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()));
     double look = fighter_look_of(FLOOK_BOT);
-    double esh = astra_strike_shift(egrab_state != 0, egrab_t);
+    double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
     double eang = enemy->angle;
     double ex = enemy->x + cos(eang) * esh;
     double ey = enemy->y + sin(eang) * esh;
@@ -360,7 +435,8 @@ static void draw_enemy_body(void) {
     if (look != LOOK_NONE && alpha >= 1) {
         draw_motion_ghosts(ex, ey, mb_edx, mb_edy, ehw, es, look_tex(look, punching), sprite_a(eang));
     }
-    if ((enemy_dash_active > 0 || enemy_quick_dash_t > 0) && look != LOOK_NONE && alpha >= 1) {
+    if (((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) &&
+        death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
     }
     if (look == LOOK_NONE) {
@@ -380,8 +456,7 @@ static void draw_enemy_body(void) {
     }
     draw_fighter_tint(ex, ey, eang, look, punching, enemy_scale, death_tint_alpha(enemy_pale_tint(), alpha));
     if (alpha > 0) {
-        draw_purple_guard(enemy->x, enemy->y,
-                          (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) * alpha, enemy_scale);
+        draw_purple_guard(enemy->x, enemy->y, (enemy_class == CLASS_IZUM && egrab_parry_t > 0) * alpha, enemy_scale);
     }
 }
 
@@ -457,44 +532,33 @@ static void draw_controls(void) {
         }
         draw_pad(blk_x, blk_y, battle_pad_r(), dash_col, dash_label, dash_scale);
     }
+#define SUPER_PAD_FIRST_COL 0x7E2ECEu
+#define SUPER_PAD_SECOND_COL 0x1FA855u
+
     if (class_has_super(player_class) == 1 &&
         (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS)) {
         const char *first = super_label_for(player_class, 1);
         const char *second = super_label_for(player_class, 2);
-        uint32_t first_col = 0x5F10A0;
-        uint32_t second_col = 0x1671A8;
+        uint32_t first_col = SUPER_PAD_FIRST_COL;
+        uint32_t second_col = SUPER_PAD_SECOND_COL;
         double first_left = super_cd;
         double second_left = super2_cd;
         double first_disabled = 0;
         double second_disabled = 0;
 
         if (player_class == CLASS_IZUM) {
-            first_col = 0x666666;
-            second_col = 0x888888;
             first_left = super_cd;
             second_left = izum_reroll_cd;
         } else if (player_class == CLASS_AZUM) {
-            first_col = 0x8A2BE2;
-            second_col = 0x18A999;
             first_left = dash_cd;
             second_left = 0;
             second_disabled = azum_revived >= 1 ? 1 : 0;
-        } else if (player_class == CLASS_SANTA) {
-            first_col = 0x357EDD;
-            second_col = 0x1C8ED4;
-        } else if (player_class == CLASS_EBUC) {
-            first_col = 0x6D4C41;
-            second_col = 0xD4861B;
         } else if (class_is_astra(player_class) == 1) {
-            first_col = 0x7B1FA2;
-            second_col = 0xB238CE;
             first_left = astra_cd;
             first_disabled = (astra_parry_t > 0 || astra_strike_unlock_t > 0 || astra_grab_ready_t > 0 || astra_state != 0) ? 1 : 0;
             second_left = 0;
             second_disabled = astra_grab_ready_t > 0 && astra_state == 0 ? 0 : 1;
         } else if (player_class == CLASS_CODECRACKER) {
-            first_col = 0x0868D8;
-            second_col = 0x137BA5;
             first_left = codecracker_super_t > 0 ? codecracker_super_t : super_cd;
             first_disabled = codecracker_super_t > 0 ? 1 : 0;
             second_left = 0;

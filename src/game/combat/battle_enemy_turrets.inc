@@ -112,6 +112,9 @@ static void enemy_tick_turrets(void) {
 }
 
 static void draw_enemy_turrets(void) {
+    if (finished != 0) {
+        return;
+    }
     double beam = -1;
     if (station_beam_visible(enemy->hp) == 1) {
         if (enemy_turret_alive(enemy_last_turret_slot) == 1) {

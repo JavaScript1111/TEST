@@ -82,11 +82,11 @@ static void codecracker_tick_solo(void) {
 }
 
 static double enemy_codecracker_overclock_active(void) {
-    return enemy_class == CLASS_CODECRACKER && enemy_codecracker_t > 0 ? 1 : 0;
+    return (enemy_class == CLASS_CODECRACKER || enemy_class == CLASS_IZUM) && enemy_codecracker_t > 0 ? 1 : 0;
 }
 
 static void enemy_codecracker_start(void) {
-    if (enemy_class != CLASS_CODECRACKER || enemy_codecracker_t > 0) {
+    if ((enemy_class != CLASS_CODECRACKER && enemy_class != CLASS_IZUM) || enemy_codecracker_t > 0) {
         return;
     }
     enemy_codecracker_t = enemy_codecracker_super_time;
@@ -102,7 +102,9 @@ static void enemy_codecracker_tick(void) {
     }
     enemy_codecracker_t = tick_down(enemy_codecracker_t);
     if (enemy_codecracker_t <= 0) {
-        enemy_super_cd = enemy_codecracker_super_cd;
+        if (enemy_class == CLASS_CODECRACKER) {
+            enemy_super_cd = enemy_codecracker_super_cd;
+        }
         return;
     }
     if (finished != 0 || player->hp <= 0 || revive_prot > 0 || enemy_codecracker_touch_cd > 0) {
@@ -214,7 +216,7 @@ static void draw_codecracker_fx_at(double cx, double cy, double angle, double ph
 }
 
 static void draw_codecracker_fx_local(void) {
-    if (codecracker_super_active() == 0) {
+    if (finished != 0 || codecracker_super_active() == 0) {
         return;
     }
     double elapsed = codecracker_super_time - codecracker_super_t;
@@ -222,14 +224,14 @@ static void draw_codecracker_fx_local(void) {
 }
 
 static void draw_codecracker_fx_enemy(void) {
-    if (enemy_codecracker_overclock_active() == 0) {
+    if (finished != 0 || enemy_codecracker_overclock_active() == 0) {
         return;
     }
     draw_codecracker_fx_at(enemy->x, enemy->y, enemy->angle, enemy_codecracker_super_time - enemy_codecracker_t);
 }
 
 static void draw_codecracker_fx_slot(double slot, double x, double y, double angle) {
-    if (codecracker_of_slot(slot) == 0 || net_player_codecracker_super(slot) == 0) {
+    if (finished != 0 || codecracker_of_slot(slot) == 0 || net_player_codecracker_super(slot) == 0) {
         return;
     }
     draw_codecracker_fx_at(x, y, angle, event_t + slot * 0.31);

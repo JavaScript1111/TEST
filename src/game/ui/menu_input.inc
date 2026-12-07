@@ -477,13 +477,21 @@ static void touch_modes(double x, double y, double action, double id) {
 
 static double settings_control_at(double x, double y) {
     double i = 0;
-    while (i < SETTINGS_ROWS) {
+    while (i < SETTINGS_ROWS + 1) {
         if (i == 5) {
             double y0 = settings_row_y(i);
             if (hit_button(x, y, menu_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_DOWN;
             if (hit_button(x, y, settings_volume_plus_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_UP;
+        } else if (i == 6) {
+            /* UST (Unofficial Sound Track) button at the bottom-left of the settings column. */
+            double y0 = settings_row_y(i);
+            double w = menu_btn_w();
+            double h = settings_btn_h();
+            double x0 = menu_x();
+            if (hit_button(x, y, x0, y0, w, h) == 1)
+                return SETTINGS_CTRL_ROW0 + i;
         } else if (hit_settings_row(x, y, i) == 1) {
             return SETTINGS_CTRL_ROW0 + i;
         }
@@ -535,6 +543,10 @@ static void settings_activate(double kind) {
             graphics_mode = 1;
         ds_graphics_set_quality_mode((int)graphics_mode);
         save_settings();
+        return;
+    }
+    if (row == 5) {
+        /* UST (Unofficial Sound Track) placeholder: currently no action. */
         return;
     }
 }

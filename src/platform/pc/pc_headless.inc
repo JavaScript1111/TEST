@@ -341,6 +341,8 @@ static int pc_gfx_test(const PcArgs *args, const char *bmp) {
 }
 #endif
 
+extern int pc_headless_skip_raster;
+
 static int pc_run_headless(PcArgs *args) {
     int frame;
     int failed = 0;
@@ -359,13 +361,19 @@ static int pc_run_headless(PcArgs *args) {
     }
     for (frame = 0; frame < args->frames; frame++) {
         uint64_t t0 = args->pace_ms > 0 ? monotonic_ns() : 0;
+        int need_pixels = (frame == 0 || frame + 1 == args->frames);
         int i;
-        for (i = 0; i < pc_event_count; i++)
+        for (i = 0; i < pc_event_count; i++) {
             if (pc_events[i].frame == frame)
                 pc_apply_event(&pc_events[i], frame);
+            if (pc_events[i].kind == 5 && (pc_events[i].frame == frame + 1 || pc_events[i].frame == frame))
+                need_pixels = 1;
+        }
+        pc_headless_skip_raster = !need_pixels;
         pc_login_retry_tick(frame);
         game_pc_room_tick();
         (void)pc_step();
+        pc_headless_skip_raster = 0;
         if (ds_game_has_error())
             failed = 1;
         if (args->pace_ms > 0) {

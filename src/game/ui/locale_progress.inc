@@ -172,20 +172,20 @@ static const char *tr_class_level_effect(double cls, double n) {
     }
     if (cls == 0 && n == 1) {
         if (language == 1) {
-            return "Урон атаки +5%";
+            return "Урон атаки +12%";
         }
-        return "Attack damage +5%";
+        return "Attack damage +12%";
     }
     if (cls == 0 && n == 2) {
         if (language == 1) {
-            return "Скорость +2%";
+            return "Скорость +6%";
         }
-        return "Speed +2%";
+        return "Speed +6%";
     }
     if (language == 1) {
-        return "Атака лечит +0.05 HP";
+        return "Атака лечит +0.28 HP";
     }
-    return "Attack heals +0.05 HP";
+    return "Attack heals +0.28 HP";
 }
 
 static const char *tr_cups_unit(void) {

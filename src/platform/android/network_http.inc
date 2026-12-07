@@ -346,8 +346,8 @@ static int http_stream(const char *url, const char *accept, DSStreamChunkFn cb, 
         jstring jm = (*env)->NewStringUTF(env, "GET");
         (*env)->CallVoidMethod(env, conn, http_jni.c_method, jm);
         (*env)->CallVoidMethod(env, conn, http_jni.c_ctmo, TIMEOUT);
-        /* Keep SSE alive normally, but unblock quickly enough for polling
-         * fallback when a VPN or captive route silently stalls the stream. */
+        /* Keep SSE alive normally while unblocking quickly enough for polling
+         * fallback when a route silently stalls the stream. */
         (*env)->CallVoidMethod(env, conn, http_jni.c_rtmo, 60000);
         (*env)->CallVoidMethod(env, conn, http_jni.c_cache, JNI_FALSE);
         if (accept) {

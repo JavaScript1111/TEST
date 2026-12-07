@@ -128,6 +128,11 @@ static void draw_settings(void) {
     button_scaled(volume, settings_volume_label_x(), vy, settings_volume_label_w(), vh,
                   fit_text_scale(volume, settings_volume_label_w() - 12, 0.68));
     button_scaled("+", settings_volume_plus_x(), vy, side, vh, fit_text_scale("+", side - 8, 0.8));
+
+    /* UST (Unofficial Sound Track) button at the bottom-left. */
+    double vy_ust = settings_row_y(6);
+    button_scaled("UST", menu_x(), vy_ust, menu_btn_w(), settings_btn_h(),
+                  fit_text_scale("UST", menu_btn_w() - 24, 0.76));
 }
 
 static void draw_card_look(double look, double x, double y, double scale) {

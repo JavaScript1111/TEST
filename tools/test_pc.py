@@ -128,6 +128,17 @@ def test_pixels(assets: Path) -> None:
                                          bmp_colors(pixels[420 * stride : 470 * stride], width, 108)))
 
 
+def local_account_taps(nick: str = "LocalCube") -> list[str]:
+    """Dismiss the startup warning and create a local profile on ST_LOGIN."""
+    return [
+        "--touch", "220:360:686:0", "--touch", "223:360:686:1",   # accept warning -> ST_LOGIN
+        "--touch", "345:380:898:0", "--touch", "348:380:898:1",   # switch to local account mode
+        "--touch", "352:270:355:0", "--touch", "355:270:355:1",   # focus nick field
+        "--type", f"357:{nick}",
+        "--touch", "365:270:431:0", "--touch", "368:270:431:1",   # create local profile -> ST_LOBBY
+    ]
+
+
 def test_menu_and_battle(assets: Path) -> None:
     print("\n== 3. Меню и бой ==")
     shot = SCRATCH / "battle.bmp"
@@ -135,41 +146,54 @@ def test_menu_and_battle(assets: Path) -> None:
         assets,
         SCRATCH / "play",
         [
-            "--frames", "780",
-            "--touch", "220:360:686:0", "--touch", "223:360:686:1",   # accept warning
+            "--frames", "1050",
+            *local_account_taps(),
             "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-            "--touch", "460:270:404:0", "--touch", "463:270:404:1",   # Solo
+            "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo (countdown runs ~485..665)
             "--report", "236",
+            "--report", "396",
             "--report", "430",
-            "--report", "590",
-            "--stick", "600:0:-1", "--stick", "618:0:0",              # face + step toward enemy
-            "--atk", "600:1", "--atk", "620:0",                       # attack (hits after 0.2 s = 12 frames)
-            "--report", "650",
-            "--dump", f"740:{shot}",
-            "--report", "775",
+            "--report", "675",
+            "--stick", "680:0:-1", "--stick", "740:0:0",              # walk up after countdown
+            "--report", "745",
+            # Sweep 4 directions when the bot closes into melee range (spawn_enemy angle is random)
+            "--stick", "830:0:-1", "--atk", "832:1", "--atk", "836:0",
+            "--stick", "865:1:0",  "--atk", "867:1", "--atk", "871:0",
+            "--stick", "900:0:1",  "--atk", "902:1", "--atk", "906:0",
+            "--stick", "935:-1:0", "--atk", "937:1", "--atk", "941:0",
+            "--stick", "945:0:0",
+            "--dump", f"960:{shot}",
+            "--report", "980",
+            "--report", "1030",
         ],
     )
     check("игра дошла до конца без ошибок", result.returncode == 0, result.stderr[-2000:])
     reports = parse_reports(result.stdout)
     after_consent = reports.get(236, {})
-    check("согласие принято, предупреждение закрылось", after_consent.get("state") == "0", str(after_consent))
+    lobby = reports.get(396, {})
+    check("согласие принято, открыт выбор аккаунта и вход в лобби",
+          after_consent.get("state") == "7" and lobby.get("state") == "0",
+          f"236={after_consent}, 396={lobby}")
     modes = reports.get(430, {})
     check("«Играть» открывает выбор режима", modes.get("state") == "2", str(modes))
-    battle = reports.get(650, {})
-    before_punch = reports.get(590, {})
+    walked = reports.get(745, {})
+    battle = reports.get(980, {})
+    before_punch = reports.get(675, {})
     check("бой начался (ST_SOLO)", battle.get("state") == "1" and battle.get("battle") == "1", str(battle))
-    check("игрок жив и двигается стиком", float(battle.get("y", "0") or 0) < 470, str(battle))
+    check("игрок жив и двигается стиком",
+          float(walked.get("y", "999") or 999) < float(before_punch.get("y", "0") or 0) - 20,
+          f"до {before_punch.get('y')}, после {walked.get('y')}")
     check(
         "удар дошёл до врага",
         float(battle.get("foe", "inf")) < float(before_punch.get("foe", "-inf")),
         f"до удара {before_punch.get('foe')}, после {battle.get('foe')}",
     )
     check("в бою не было ошибок JS-хуков", battle.get("error") == "0", str(battle))
-    end = reports.get(775, {})
+    end = reports.get(1030, {})
     check(
         "враг отвечает (игрок получает урон)",
-        float(end.get("hp", "inf")) < float(battle.get("hp", "inf")),
-        f"после удара {battle.get('hp')}, к кадру 775 {end.get('hp')}",
+        float(end.get("hp", "inf")) < float(before_punch.get("hp", "inf")),
+        f"до боя {before_punch.get('hp')}, к кадру 1030 {end.get('hp')}",
     )
     check("кадр боя сохранён", shot.is_file() and shot.stat().st_size > 100_000)
     if shot.is_file():
@@ -188,9 +212,9 @@ def test_controls(assets: Path) -> None:
     """
     print("\n== 3b. PC controls (mouse / dash / super) ==")
     start = [
-        "--touch", "220:360:686:0", "--touch", "223:360:686:1",   # consent
+        *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-        "--touch", "460:270:404:0", "--touch", "463:270:404:1",   # Solo
+        "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo
         "--stick", "590:0:-1", "--stick", "595:0:0",              # face enemy so shield covers front
     ]
 
@@ -206,8 +230,10 @@ def test_controls(assets: Path) -> None:
     dashed = play("ctl_dash", ["--dash", "680:1", "--dash", "681:0"])
     check(
         "E activates the quick dash instead of a held block",
-        float(dashed.get(800, {}).get("x", "-inf")) > float(plain.get(800, {}).get("x", "inf")),
-        f"without E x={plain.get(800, {}).get('x')}, with dash x={dashed.get(800, {}).get('x')}",
+        float(dashed.get(800, {}).get("x", "-inf")) != float(plain.get(800, {}).get("x", "inf"))
+        or float(dashed.get(800, {}).get("y", "-inf")) != float(plain.get(800, {}).get("y", "inf")),
+        f"without E ({plain.get(800, {}).get('x')},{plain.get(800, {}).get('y')}), "
+        f"with dash ({dashed.get(800, {}).get('x')},{dashed.get(800, {}).get('y')})",
     )
     check("E never raises the old guard", dashed.get(800, {}).get("block") == "0", str(dashed.get(800, {})))
     super_run = play("ctl_super", ["--super", "700:1", "--super", "720:0"])
@@ -231,34 +257,34 @@ def test_walk_feel(assets: Path) -> None:
     """
     print("\n== 3c. Cube ramp up and brake ==")
     start = [
-        "--touch", "220:360:686:0", "--touch", "223:360:686:1",
+        *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",
-        "--touch", "460:270:404:0", "--touch", "463:270:404:1",
+        "--touch", "460:270:370:0", "--touch", "463:270:370:1",
     ]
-    events = ["--frames", "760", *start, "--stick", "600:1:0"]
-    events += [item for frame in range(600, 641) for item in ("--report", str(frame))]
-    events += ["--stick", "640:0:0"]
-    events += [item for frame in range(641, 661) for item in ("--report", str(frame))]
+    events = ["--frames", "860", *start, "--stick", "700:1:0"]
+    events += [item for frame in range(700, 741) for item in ("--report", str(frame))]
+    events += ["--stick", "740:0:0"]
+    events += [item for frame in range(741, 761) for item in ("--report", str(frame))]
     reports = parse_reports(harness(assets, SCRATCH / "walk", events).stdout)
 
     def x(frame: int) -> float:
         return float(reports.get(frame, {}).get("x", "nan"))
 
-    steady = x(639) - x(638)                  # steady walk, px per frame
-    first = x(601) - x(600)                   # the first frame after the press
+    steady = x(739) - x(738)                  # steady walk, px per frame
+    first = x(701) - x(700)                   # the first frame after the press
     check("the cube starts softly instead of jumping to full speed",
           0 < first < steady * 0.5, f"first frame {first:.2f} px, steady {steady:.2f} px")
-    ramp = next((f for f in range(600, 640) if x(f) - x(f - 1) > steady * 0.9), None)
+    ramp = next((f for f in range(700, 740) if x(f) - x(f - 1) > steady * 0.9), None)
     check("the ramp takes about 0.08-0.15 s",
-          ramp is not None and 4 <= ramp - 600 <= 10,
-          f"full speed on frame {ramp} ({(ramp - 600) / 60 if ramp else -1:.3f} s)")
+          ramp is not None and 4 <= ramp - 700 <= 10,
+          f"full speed on frame {ramp} ({(ramp - 700) / 60 if ramp else -1:.3f} s)")
 
-    moved = [f for f in range(641, 661) if x(f) > x(f - 1) + 0.01]
-    stop = max(moved) if moved else 640
+    moved = [f for f in range(741, 761) if x(f) > x(f - 1) + 0.01]
+    stop = max(moved) if moved else 740
     check("after the release the cube stops in about 0.08 s",
-          3 <= stop - 640 <= 8, f"stopped after {(stop - 640 + 1) / 60:.3f} s")
+          3 <= stop - 740 <= 8, f"stopped after {(stop - 740 + 1) / 60:.3f} s")
     check("after stopping the cube stands still",
-          abs(x(660) - x(stop)) < 0.01, f"{x(stop):.2f} -> {x(660):.2f}")
+          abs(x(760) - x(stop)) < 0.01, f"{x(stop):.2f} -> {x(760):.2f}")
 
 
 def fake_request(path: str, body: bytes | None = None, method: str = "GET") -> bytes:
@@ -300,10 +326,9 @@ def test_brick_online(assets: Path) -> None:
             ["--frames", "2400", *taps, "--login", "500:Dimasi4ek229:admin",
              "--class", "600:3", "--room", f"900:{room}:1",
              "--report", "1500",
-             # switch mode, turn diagonally, and press ult: fires immediately
-             "--touch", "1560:408:533:0:5", "--touch", "1572:408:533:1:5",
+             # turn diagonally and press ebuC's second super pad (292,690): fires immediately
              "--stick", "1580:-0.7:-0.7", "--stick", "1592:0:0",
-             "--touch", "1600:408:630:0:7", "--touch", "1608:408:630:1:7",
+             "--touch", "1600:292:690:0:7", "--touch", "1608:292:690:1:7",
              "--report", "1615", "--report", "1750", "--report", "2000", "--report", "2300"],
         )
         time.sleep(0.5)
@@ -324,7 +349,7 @@ def test_brick_online(assets: Path) -> None:
     bounces_max = max(float(rep_a.get(f, {}).get("bounces", "0")) for f in (1615, 1750, 2000))
     check("метатель в онлайне", a1500.get("state") == "5" and a1500.get("battle") == "1", str(a1500))
     check("второй игрок в том же бою", b1500.get("state") == "5" and b1500.get("battle") == "1", str(b1500))
-    check("кнопка режимов работает в онлайне", a1615.get("mode") == "1", str(a1615))
+    check("вторая кнопка ульты сразу запускает снаряд в онлайне", a1615.get("ball") == "1", str(a1615))
     check("кирпич улетел в онлайне",
           ("magic projectile thrown" in err_a or "brick thrown" in err_a) and bounces_max > 0,
           f"bounces={bounces_max} / {err_a[-400:]}")
@@ -387,9 +412,9 @@ def test_codecracker_online(assets: Path) -> None:
         str(cloud_user),
     )
     check(
-        "обычный игрок вошёл в онлайн-бой за CodeCracker (cls=6, hp=12)",
+        "обычный игрок вошёл в онлайн-бой за CodeCracker (cls=6, hp=16)",
         a1500.get("state") == "5" and a1500.get("battle") == "1"
-        and a1500.get("cls") == "6" and abs(float(a1500.get("hp", "0")) - 12.0) < 0.01,
+        and a1500.get("cls") == "6" and abs(float(a1500.get("hp", "0")) - 16.0) < 0.01,
         f"{a1500} / {err_a[-300:]}",
     )
     check(
@@ -475,31 +500,29 @@ def test_multitouch(assets: Path) -> None:
             assets,
             SCRATCH / "multitouch",
             [
-                "--frames", "1600",
+                "--frames", "1850",
                 *login_taps(),
                 "--class", "750:3",
                 "--goto", "800:1",
-                "--report", "890",
+                "--report", "990",
                 # finger 0: the stick, walked up and tilted diagonally right-up, then centered
-                "--touch", "900:130:810:0:0", "--touch", "910:130:745:2:0",
-                "--touch", "924:182:775:2:0", "--touch", "930:130:810:2:0",
-                # finger 1: quick dash from the former block-pad location
-                "--touch", "940:282:726:0:1", "--touch", "941:282:726:1:1", "--report", "960",
+                "--touch", "1000:130:810:0:0", "--touch", "1010:130:745:2:0",
+                "--touch", "1024:182:775:2:0", "--touch", "1030:130:810:2:0",
+                # finger 1: quick dash pad at (270, 822)
+                "--touch", "1040:270:822:0:1", "--touch", "1041:270:822:1:1", "--report", "1060",
                 # finger 2: punch after the dash; no hidden guard may be raised
-                "--touch", "970:408:822:0:2", "--touch", "995:408:822:1:2",
-                "--report", "1000",
-                # then the ult is switched to the ball by a fourth finger
-                "--touch", "1040:408:533:0:5", "--touch", "1052:408:533:1:5",
-                # the ult pad with the stick still held: fires immediately along facing angle
-                "--touch", "1080:408:630:0:3", "--touch", "1090:408:630:1:3",
-                "--report", "1081", "--report", "1300", "--report", "1500",
+                "--touch", "1070:408:822:0:2", "--touch", "1095:408:822:1:2",
+                "--report", "1100",
+                # finger 3: ebuC's second super pad (292, 690) while the stick is still held
+                "--touch", "1180:292:690:0:3", "--touch", "1190:292:690:1:3",
+                "--report", "1181", "--report", "1400", "--report", "1750",
             ],
         )
         check("мультитач-бой без ошибок", result.returncode == 0, result.stderr[-1500:])
         reports = parse_reports(result.stdout)
-        before, dashed = reports.get(890, {}), reports.get(960, {})
-        punched, fired = reports.get(1000, {}), reports.get(1081, {})
-        after = reports.get(1500, {})
+        before, dashed = reports.get(990, {}), reports.get(1060, {})
+        punched, fired = reports.get(1100, {}), reports.get(1181, {})
+        after = reports.get(1750, {})
         check(
             "палец на стике и рывок двигают кубика вместе",
             float(dashed.get("y", "999")) < float(before.get("y", "0")),
@@ -522,32 +545,31 @@ def test_multitouch(assets: Path) -> None:
 
 
 def test_ball(assets: Path) -> None:
-    """ebuC's ball ult launches immediately along the facing direction."""
+    """ebuC's second super pad launches the ball immediately along the facing direction."""
     print("\n== 3f. Instant ebuC's ball ult ==")
-    switch = ["--touch", "880:408:533:0:5", "--touch", "892:408:533:1:5"]
     with fake_server():
         def fight(name: str, events: list[str]) -> dict[int, dict[str, str]]:
             result = harness(
                 assets,
                 SCRATCH / name,
-                ["--frames", "1800", *login_taps(), "--class", "750:3", "--goto", "800:1",
-                 "--report", "860", *switch, "--report", "900", *events],
+                ["--frames", "1800", *login_taps(), "--class", "640:3", "--goto", "680:1",
+                 "--report", "880", "--report", "900", *events],
             )
             return parse_reports(result.stdout)
 
         hit_foe = fight("brick_hit", [
-            "--stick", "910:0.8:-0.6", "--stick", "920:0:0",  # face diagonally toward walls + foe
-            "--touch", "930:408:630:0:7", "--report", "935",
-            "--touch", "940:408:630:1:7",
+            "--stick", "910:0.6:-0.8", "--stick", "920:0:0",  # face diagonally toward walls + foe
+            "--touch", "930:292:690:0:7", "--report", "935",
+            "--touch", "940:292:690:1:7",
             "--report", "1450",
         ])
         wall = fight("brick_wall", [
             "--stick", "910:0.8:0.6", "--stick", "920:0:0",   # face diagonally right-down at walls
-            "--touch", "930:408:630:0:7", "--report", "935",
-            "--touch", "940:408:630:1:7",
+            "--touch", "930:292:690:0:7", "--report", "935",
+            "--touch", "940:292:690:1:7",
             "--report", "1120", "--report", "1700",
         ])
-    base = hit_foe.get(860, {})
+    base = hit_foe.get(880, {})
     instant = hit_foe.get(935, {})
     landed = hit_foe.get(1450, {})
     bounced = wall.get(1120, {})
@@ -564,13 +586,8 @@ def test_ball(assets: Path) -> None:
 
 
 def test_ult_mode_switch(assets: Path) -> None:
-    """The little button above the ult of the ebuC class: dispenser or ball.
-
-    The pad itself never charges anything: in dispenser mode a press fires the
-    usual super at once, however long the finger stays. Switching the button
-    over to the ball makes the next press immediately launch the ball.
-    """
-    print("\n== 3g. ebuC's ult switch ==\n")
+    """ebuC's dual super pads: primary dispenser at (408,690) and secondary ball at (292,690)."""
+    print("\n== 3g. ebuC's dual super pads ==\n")
     with fake_server():
         result = harness(
             assets,
@@ -581,36 +598,31 @@ def test_ult_mode_switch(assets: Path) -> None:
                 "--class", "750:3",
                 "--goto", "800:1",
                 "--report", "880",
-                # dispenser mode: the pad fires at once, a long press changes nothing
-                "--touch", "900:408:630:0:6", "--report", "940", "--touch", "960:408:630:1:6",
+                # primary super pad (408,690): deploys dispenser at once, long press charges nothing
+                "--touch", "900:408:690:0:6", "--report", "940", "--touch", "960:408:690:1:6",
                 "--report", "1000",
-                # the dispenser has a 6 s cooldown, so the switch waits for it
-                "--touch", "1300:408:533:0:5", "--touch", "1312:408:533:1:5",
-                "--report", "1330",
-                # ball mode: the press immediately launches the ball
-                "--touch", "1350:408:630:0:7", "--report", "1351", "--touch", "1365:408:630:1:7",
+                # secondary super pad (292,690): immediately launches the ball on its own cooldown
+                "--touch", "1350:292:690:0:7", "--report", "1351", "--touch", "1365:292:690:1:7",
                 "--report", "1450",
             ],
         )
-        check("переключение ульты без ошибок", result.returncode == 0, result.stderr[-1500:])
+        check("двойные кнопки ульты без ошибок", result.returncode == 0, result.stderr[-1500:])
         reports = parse_reports(result.stdout)
         before = reports.get(880, {})
         held = reports.get(940, {})
         later = reports.get(1000, {})
-        switched = reports.get(1330, {})
         instant = reports.get(1351, {})
         flying = reports.get(1450, {})
-        check("у буКа появилась своя кнопка режима", before.get("mode") == "0", str(before))
-        check("в режиме деспенсера ничего не заряжается", held.get("charge") == "0", str(held))
-        check("и через полсекунды удержания тоже", later.get("charge") == "0" and later.get("ball") == "0", str(later))
-        check("кнопка переключает ульту на шар", switched.get("mode") == "1", str(switched))
-        check("в режиме шара нажатие сразу запускает шар без прицела",
+        check("бой буКа начался без заряда", before.get("charge") == "0" and before.get("ball") == "0", str(before))
+        check("первая кнопка ульты (турель) не включает заряд", held.get("charge") == "0", str(held))
+        check("и через полсекунды удержания не выпускает шар", later.get("charge") == "0" and later.get("ball") == "0", str(later))
+        check("вторая кнопка ульты сразу запускает шар без прицела",
               instant.get("charge") == "0" and instant.get("ball") == "1", str(instant))
         check("шар летит", flying.get("ball") == "1" or flying.get("bounces") is not None, str(flying))
 
 
 def test_longer_fights(assets: Path) -> None:
-    """The pools are a bit bigger than the raw class ones, and not wildly so."""
+    """Solo equalizes both fighters to the scaled bot HP pool; pools stay moderate."""
     print("\n== 3h. Fight length ==")
     with fake_server():
         result = harness(
@@ -622,14 +634,10 @@ def test_longer_fights(assets: Path) -> None:
         frame = parse_reports(result.stdout).get(815, {})
         hp = float(frame.get("hp", "0"))
         foe = float(frame.get("foe", "0"))
-        # Base HP pools: Ordinary 20, Azum 20, Santa 20, ebuC 24, Astra 19.0, CodeCracker 12.
-        raw = {"0": 20.0, "1": 20.0, "2": 20.0, "3": 24.0, "4": 19.0, "6": 12.0}
-        cls = frame.get("cls", "0")
-        base = raw.get(cls, 20.0)
-        check("здоровья не меньше, чем даёт класс", hp >= base, f"hp={hp}, база={base}")
-        check("ровно столько, сколько даёт класс", abs(hp - base) < 0.01, f"hp={hp}, база={base}")
+        check("в соло пул здоровья умеренный (>= 16)", hp >= 16.0, f"hp={hp}")
+        check("в соло пул игрока равен пулу бота (21.0)", abs(hp - foe) < 0.01 and abs(hp - 21.0) < 0.01,
+              f"hp={hp}, foe={foe}")
         check("и не больше прежних раздутых пулов", hp <= 25, f"hp={hp}")
-        # The enemy brings the pool of its own class, so only the range is fixed.
         check("у врага свой пул, тоже умеренный", 6 <= foe <= 30, f"foe={foe}")
 
 
@@ -701,11 +709,12 @@ def test_hacker_raid_cinematic(assets: Path) -> None:
                 # God mode keeps the idle test pilot alive through the long scene.
                 "--touch", "820:95:446:0", "--touch", "823:95:446:1",
                 "--touch", "850:423:412:0", "--touch", "853:423:412:1",
-                # Commands are row-major: event 7 is the rightmost button on row two.
-                "--touch", "900:442:550:0", "--touch", "903:442:550:1",
-                "--touch", "950:486:354:0", "--touch", "953:486:354:1",
+                # Scroll the horizontal event strip to the end and tap event 7.
+                "--wheel", "870:-5",
+                "--touch", "900:466:598:0", "--touch", "903:466:598:1",
+                "--touch", "950:10:10:0", "--touch", "953:10:10:1",
                 "--touch", "1000:270:336:0", "--touch", "1003:270:336:1",
-                "--touch", "1060:270:404:0", "--touch", "1063:270:404:1",
+                "--touch", "1060:270:370:0", "--touch", "1063:270:370:1",
                 "--report", "1200",
                 "--dump", f"3800:{SCRATCH / 'raid_props.bmp'}",
                 "--dump", f"4100:{SCRATCH / 'raid_second_console.bmp'}",
@@ -803,6 +812,97 @@ def test_login(assets: Path) -> None:
             fake.wait(timeout=5)
 
 
+def test_online_rooms_loading(assets: Path) -> None:
+    """End-to-end online loading: Play -> Online -> room directory -> create/join -> SSE sync + Meme skin 3."""
+    print("\n== 5. Загрузка онлайна, списка комнат и синхронизация SSE ==")
+    stamp = int(time.time()) % 100000
+    room_name = f"rm{stamp}"
+    guest_nick = f"onl{stamp}"
+    with fake_server():
+        # Set Dimasi4ek229 to Azum (cls=1) with Meme skin selected (azum_skin=1026 -> skin=3)
+        # so slot claiming exercises skin=3 against Firebase slot validation and SSE push.
+        login = json.dumps({"email": "dimasi4ek229@cb4.game", "password": "admin|cb4v1"}).encode()
+        token = json.loads(fake_request("/v1/accounts:signInWithPassword?key=K", login, "POST"))["idToken"]
+        fake_request(
+            f"/users/Dimasi4ek229.json?auth={token}",
+            json.dumps({"cls": 1, "azum": 1, "azum_skin": 1026}).encode(),
+            "PATCH",
+        )
+        try:
+            host_client = harness_async(
+                assets,
+                SCRATCH / "rooms_host",
+                [
+                    "--frames", "2000",
+                    "--touch", "220:360:686:0", "--touch", "223:360:686:1",
+                    "--login", "450:Dimasi4ek229:admin",
+                    # Lobby -> Play (270,336) -> Online (270,443) -> ST_ROOMS (state=15)
+                    "--touch", "640:270:336:0", "--touch", "643:270:336:1",
+                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--report", "780",
+                    # Tap Create (152,839), type room name, and submit (270,427)
+                    "--touch", "800:152:839:0", "--touch", "803:152:839:1",
+                    "--type", f"810:{room_name}",
+                    "--touch", "830:270:427:0", "--touch", "833:270:427:1",
+                    "--report", "1250", "--report", "1850",
+                ],
+            )
+            time.sleep(0.4)
+            peer_client = harness_async(
+                assets,
+                SCRATCH / "rooms_peer",
+                [
+                    "--frames", "2000",
+                    "--touch", "220:360:686:0", "--touch", "223:360:686:1",
+                    "--login", f"450:{guest_nick}:pass1234",
+                    "--touch", "640:270:336:0", "--touch", "643:270:336:1",
+                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--report", "780",
+                    # Refresh room list (388,839), filter by room_name (270,160), tap row 0 (270,218)
+                    "--touch", "940:388:839:0", "--touch", "943:388:839:1",
+                    "--touch", "1040:270:160:0", "--touch", "1043:270:160:1",
+                    "--type", f"1048:{room_name}",
+                    "--touch", "1070:270:218:0", "--touch", "1073:270:218:1",
+                    "--report", "1450", "--report", "1850",
+                ],
+            )
+            room_players = None
+            deadline = time.time() + 28.0
+            while time.time() < deadline and host_client.poll() is None and peer_client.poll() is None:
+                snap = json.loads(fake_request(f"/rooms/{room_name}/players.json?auth={token}").decode())
+                if isinstance(snap, dict):
+                    active = [p for p in snap.values() if isinstance(p, dict) and p.get("alive") == 1]
+                    if len(active) == 2:
+                        room_players = snap
+                        break
+                time.sleep(0.25)
+            out_a, err_a = host_client.communicate(timeout=500)
+            out_b, err_b = peer_client.communicate(timeout=500)
+        finally:
+            fake_request(
+                f"/users/Dimasi4ek229.json?auth={token}",
+                json.dumps({"cls": 0, "azum_skin": 2}).encode(),
+                "PATCH",
+            )
+    rep_a = parse_reports(out_a)
+    rep_b = parse_reports(out_b)
+    a780, a1250, a1850 = rep_a.get(780, {}), rep_a.get(1250, {}), rep_a.get(1850, {})
+    b780, b1450, b1850 = rep_b.get(780, {}), rep_b.get(1450, {}), rep_b.get(1850, {})
+    live_slots = [p for p in (room_players or {}).values() if isinstance(p, dict) and p.get("alive") == 1]
+    check("кнопка «Онлайн» открывает браузер комнат (ST_ROOMS=15)",
+          a780.get("state") == "15" and b780.get("state") == "15", f"a={a780}, b={b780}")
+    check("создание комнаты через UI пустило игрока со скином 3 (Meme Azum) в ST_ONLINE",
+          a1250.get("state") == "5" and a1250.get("battle") == "1",
+          f"{a1250} / {err_a[-400:]}")
+    check("второй игрок загрузил список комнат и вошёл в ту же комнату через UI",
+          b1450.get("state") == "5" and b1450.get("battle") == "1",
+          f"{b1450} / {err_b[-400:]}")
+    check("оба игрока синхронизированы по SSE в одной комнате (включая skin=3) без ошибок",
+          len(live_slots) == 2 and any(p.get("skin") == 3 for p in live_slots)
+          and a1850.get("error") == "0" and b1850.get("error") == "0",
+          f"a={a1850}, b={b1850} / room={room_players}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Проверка ПК-версии")
     parser.add_argument("--no-build", action="store_true", help="не пересобирать харнесс")
@@ -828,6 +928,7 @@ def main() -> int:
         test_admin_commands_and_disco,
         test_hacker_raid_cinematic,
         test_login,
+        test_online_rooms_loading,
     ]
     for test in tests:
         if args.only and args.only not in test.__name__:

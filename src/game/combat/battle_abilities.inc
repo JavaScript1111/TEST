@@ -274,11 +274,20 @@ static void flush_queued_action(void) {
 
 static void tick_dash(void) {
     if (dash_active > 0) {
-        dash_t = dash_t - dt;
-        if (dash_t <= 0) {
-            dash_t = 0;
-            dash_active = 0;
-            dash_hit = 0;
+        if (dash_windup_t > 0) {
+            dash_windup_t = tick_down(dash_windup_t);
+            if (dash_windup_t <= 0) {
+                dash_x0 = player->x;
+                dash_y0 = player->y;
+                dash_travel = 0;
+            }
+        } else {
+            dash_t = dash_t - dt;
+            if (dash_t <= 0) {
+                dash_t = 0;
+                dash_active = 0;
+                dash_hit = 0;
+            }
         }
     }
     if (dash_cd > 0) {
@@ -378,7 +387,7 @@ static void update_game(void) {
     }
     if (player->hp <= 0) {
         if (try_revive() == 0) {
-            death_begin_player();
+            death_resolve_player();
             return;
         }
     }
@@ -438,7 +447,10 @@ static void update_game(void) {
                     }
                 }
                 heal_after_attack();
-                if (enemy_apply_damage_at(astra_ability_self_damage(), player->x, player->y) == 1) {
+                death_punch_context = 1;
+                double hit_dead = enemy_apply_damage_at(astra_ability_self_damage(), player->x, player->y);
+                death_punch_context = 0;
+                if (hit_dead == 1) {
                     return;
                 }
             }

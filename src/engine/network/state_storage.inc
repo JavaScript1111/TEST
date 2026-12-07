@@ -36,8 +36,8 @@
 #define HEARTBEAT_TICK 1200
 
 #define CHAT_PRUNE_TICK 5000
-/* HTTP requests must tolerate ordinary VPN latency; shorter shared timeouts
- * caused live multiplayer writes to fail and made healthy leases look stale. */
+/* Shared HTTP timeout in ms so live multiplayer writes and lease refreshes
+ * tolerate transient mobile/wireless latency without false stale drops. */
 #define TIMEOUT 12000
 #define PLAYER_STATE_STALE_MS 20000
 #define STALE 20000

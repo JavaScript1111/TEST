@@ -111,7 +111,7 @@ static void draw_efy_gradient_nick(const char *nick, double x, double y, double 
     }
 }
 
-static const char *verified_nick_list[] = {"Dimasi4ek229"};
+static const char *verified_nick_list[] = {"Dimasi4ek229", "USER"};
 
 static double nick_has_verified_badge(const char *nick) {
     for (int i = 0; i < (int)(sizeof(verified_nick_list) / sizeof(verified_nick_list[0])); i++) {
