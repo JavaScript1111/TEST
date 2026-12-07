@@ -18,11 +18,11 @@
 
 ## Скачать готовый .exe
 
-В GitHub Actions бандл `Cubic-Battle-4-PC-Windows` содержит
-`CubicBattle4.exe` и папку `assets/`, но **exe работает и один**: вся папка
-ресурсов вшита в него (см. «Один .exe без папки ресурсов» ниже), поэтому можно
-скачать только `CubicBattle4.exe`, положить куда угодно и запустить - будут
-и текстуры, и шрифт, и музыка.
+В релизе `latest-build` публикуется только самодостаточный
+`CubicBattle4.exe` (и файл его контрольной суммы). Отдельного ZIP-архива и
+папки `assets/` в релизе нет: все текстуры, шрифты, музыка и остальные ресурсы
+вшиты прямо в EXE (см. «Один .exe без папки ресурсов» ниже). Файл можно
+положить куда угодно и сразу запустить.
 Установка не нужна, Visual C++ Redistributable тоже не нужен: Zig линкует
 рантайм в exe, из системного нужны только `WINHTTP`, `WINMM`, `USER32`,
 `GDI32` - они есть в любой Windows 10/11.
@@ -35,7 +35,7 @@
 - флаги защиты памяти PE (`DYNAMIC_BASE`, `NX_COMPAT`, `HIGH_ENTROPY_VA`) и точная контрольная сумма PE (`OptionalHeader.CheckSum`);
 - цифровая подпись **Authenticode** издателя **Cubic Team** (`tools/sign_pc_exe.py`).
 
-В архиве `CubicBattle4-Windows.zip` лежат сертификат `CubicTeam.cer` и скрипт `TrustPublisher-CubicTeam.cmd` (запуск от имени администратора один раз добавляет сертификат в доверенные на ПК, чтобы Windows отображала проверенного издателя). Для автоматической подписи коммерческим сертификатом (OV/EV/Trusted Signing) в GitHub Actions поддерживаются секреты `WINDOWS_SIGN_PFX_BASE64`, `WINDOWS_SIGN_PASSWORD` и `WINDOWS_SIGN_TIMESTAMP_URL`.
+Отдельный архив с сертификатом не публикуется: релиз содержит только готовый EXE. Для автоматической подписи коммерческим сертификатом (OV/EV/Trusted Signing) в GitHub Actions поддерживаются секреты `WINDOWS_SIGN_PFX_BASE64`, `WINDOWS_SIGN_PASSWORD` и `WINDOWS_SIGN_TIMESTAMP_URL`.
 
 ## Собрать самому
 
@@ -46,9 +46,9 @@ pip install ziglang
 python3 tools/build_pc.py --windows
 ```
 
-Результат - `build/pc/CubicBattle4.exe` и `build/pc/assets/` (текстуры лежат
-в корне, рядом папки `fonts/` и `sounds/` с подпапками `tracks/` и `sfx/` -
-та же раскладка, что внутри APK).
+Результат - самодостаточный `build/pc/CubicBattle4.exe`. Временная папка
+`build/pc/assets/` используется при сборке, после чего целиком встраивается
+в EXE; для запуска рядом с программой она не нужна.
 
 Linux-харнесс без окна (тот же код, фиксированные кадры, BMP-скриншоты):
 
