@@ -47,6 +47,7 @@
 #define SESSION_FILE "auth.dat"
 #define LOCAL_PROFILE_FILE "local_profile.dat"
 #define PROGRESS_FILE "progress.dat"
+#define CLASS_RANK_FILE "class_ranks.dat"
 #define ACHIEVEMENTS_FILE "achievements.dat"
 #define BANS_FILE "bans.dat"
 #define BAN_MAX 64
@@ -199,6 +200,9 @@ typedef struct {
     int codecracker, codecracker_level, codecracker_levels_unlocked;
     /* Izum is a distinct roster class, despite intentionally sharing cards. */
     int izum, izum_level, izum_levels_unlocked;
+    /* Hidden per-character Rank XP. Class id 5 stays unused. */
+    int rank_xp[8];
+    int ranks_loaded;
 } Progress;
 static Progress pg = {.lock = DS_MUTEX_INIT};
 #define LEVEL_MAX 4
@@ -295,6 +299,9 @@ static void progress_write(int cups, int candies, int cls, int azum, int santa, 
                            int codecracker_levels_unlocked, int codecracker, int wheel_spins, int wheel_wins,
                            int izum_level, int izum_levels_unlocked, int izum);
 static void progress_read(void);
+static void class_ranks_read(void);
+static void class_ranks_write_snapshot(const int ranks[8]);
+static void class_ranks_merge_cloud(const char *json);
 static void achievements_read(void);
 int codecracker_merge_local(int local_owned, int local_level, int local_unlocked);
 int izum_merge_local(int local_owned, int local_level, int local_unlocked);

@@ -264,6 +264,7 @@ static int put_default_user(const char *req_url, const char *nick, const char *p
              "\"ebuc_level\":0,\"ebuc_levels\":0,\"astra_level\":0,\"astra_levels\":0,"
              "\"codecracker_level\":0,\"codecracker_levels\":0,\"izum_level\":0,\"izum_levels\":0,"
              "\"bp\":0,\"azum_skin\":0,\"wheel_spins\":0,\"wheel_wins\":0,"
+             "\"rank0\":0,\"rank1\":0,\"rank2\":0,\"rank3\":0,\"rank4\":0,\"rank6\":0,\"rank7\":0,"
              "\"ach_flags\":0,\"ach_revives\":0%s%s}",
              enick, fb_enabled() ? "" : ",\"pass\":\"", fb_enabled() ? "" : epass);
     net_seal_body(body, sizeof(body));

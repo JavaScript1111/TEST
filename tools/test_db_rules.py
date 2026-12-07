@@ -69,6 +69,13 @@ def main() -> int:
     for key, maximum in (("wheel_spins", "999"), ("wheel_wins", "5")):
         if f"<= {maximum}" not in profile.get(key, {}).get(".validate", ""):
             return fail(f"{key} validation is missing or too narrow")
+    for key in ("rank0", "rank1", "rank2", "rank3", "rank4", "rank6", "rank7"):
+        rule = profile.get(key, {}).get(".validate", "")
+        if "newData.val() >= 0" not in rule or "newData.val() <= 600" not in rule or \
+           "newData.val() >= data.val()" not in rule:
+            return fail(f"{key} must preserve monotonic hidden Rank XP from 0 through 600")
+    if "rank5" in profile:
+        return fail("retired class id 5 must not have Rank progression")
     if "<= 12" not in profile.get("bp", {}).get(".validate", ""):
         return fail("the complete 12-tier Battle Pass cannot be saved")
     if "<= 2047" not in profile.get("azum_skin", {}).get(".validate", ""):

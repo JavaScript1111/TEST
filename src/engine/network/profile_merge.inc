@@ -9,10 +9,13 @@ static int apply_user_json_keep_local(const char *resp) {
     int local_cups = 0, local_candies = 0, local_ol = 0, local_ou = 0, local_sk = 0;
     int local_lv = 0, local_lu = 0, local_bp = 0, local_bpx = 0;
     int local_wheel_spins = 0, local_wheel_wins = 0;
+    int local_ranks[8] = {0};
+    int local_rank_progress = 0;
     int cloud_wheel_spins = num_int(resp, "wheel_spins", -1);
     int cloud_wheel_wins = num_int(resp, "wheel_wins", -1);
     int cloud_bpx = num_int(resp, "bpx", -1);
     progress_read();
+    class_ranks_read();
     pg_lock();
     if (pg.loaded) {
         had = 1;
@@ -46,18 +49,30 @@ static int apply_user_json_keep_local(const char *resp) {
         local_ol = pg.ordinary_level;
         local_ou = pg.ordinary_levels_unlocked;
         local_sk = pg.azum_skin;
+        for (int ri = 0; ri < 8; ri++) {
+            local_ranks[ri] = pg.rank_xp[ri];
+            if (pg.rank_xp[ri] > 0) local_rank_progress = 1;
+        }
     }
     pg_unlock();
     apply_user_json(resp);
     if (!had)
         return 0;
+    /* apply_user_json merged Rank XP by maximum. Flag a cloud push when this
+     * device had a higher counter, including profiles whose only progress is Rank. */
+    if (local_ranks[0] > num_int(resp, "rank0", 0) || local_ranks[1] > num_int(resp, "rank1", 0) ||
+        local_ranks[2] > num_int(resp, "rank2", 0) || local_ranks[3] > num_int(resp, "rank3", 0) ||
+        local_ranks[4] > num_int(resp, "rank4", 0) || local_ranks[6] > num_int(resp, "rank6", 0) ||
+        local_ranks[7] > num_int(resp, "rank7", 0))
+        restored = 1;
     /* Do not overwrite cloud profile from an empty local state. */
     int local_has_progress = local_cups > 0 || local_candies > 0 || local_azum || local_santa || local_ebuc ||
                              local_astra || local_cc || local_iz || local_cls != 0 || local_bp > 0 || local_bpx > 0 ||
                              local_lv > 0 || local_lu > 0 || local_ol > 0 || local_ou > 0 || local_al > 0 ||
                              local_au > 0 || local_sl > 0 || local_su > 0 || local_el > 0 || local_eu > 0 ||
                              local_atl > 0 || local_atu > 0 || local_ccl > 0 || local_ccu > 0 || local_izl > 0 ||
-                             local_izu > 0 || local_sk != 0 || local_wheel_spins > 0 || local_wheel_wins > 0;
+                             local_izu > 0 || local_sk != 0 || local_wheel_spins > 0 || local_wheel_wins > 0 ||
+                             local_rank_progress;
     if (!local_has_progress) {
         cloud_dirty_set(0);
         return 0;

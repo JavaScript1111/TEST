@@ -48,7 +48,7 @@ static void remote_grab_begin(double slot) {
     remote_grab_set(slot, GRAB_ASTRA_KIT, astra_ability_of_slot(slot));
     arr_set(rgrab_box_a, slot, 0);
     remote_grab_swing(slot);
-    punch_snd();
+    ability_snd(STRIKE_SOUND);
 }
 
 static double update_remote_grab(double slot) {

@@ -297,7 +297,7 @@ static void fire_super(void) {
     punch_left = 0;
     punch->active = 0;
     punch->hit = 0;
-    ability_snd(player_class == CLASS_SANTA ? GIFT_SOUND : STATION_SOUND);
+    ability_snd(player_class == CLASS_SANTA ? SNOWFLAKE_SOUND : STATION_SOUND);
     if (admin_cheat_nocd() == 1) {
         super_cd = 0;
     } else if (player_class == CLASS_EBUC) {

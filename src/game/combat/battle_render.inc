@@ -229,6 +229,9 @@ static void finish_game(double result) {
     }
     if ((result == 1 || result == 2) && cups_awarded == 0) {
         cups_awarded = 1;
+        /* Wins and losses both advance only the character used in this fight.
+         * cups_awarded is the shared one-shot guard for local and online play. */
+        award_class_rank_xp(player_class);
         award_battle_result(result);
     }
 }

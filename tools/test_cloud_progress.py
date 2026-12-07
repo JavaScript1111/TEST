@@ -149,6 +149,38 @@ static int run_wheel_progress(const char *dir) {
     return 0;
 }
 
+static int run_class_ranks(const char *dir) {
+    net_set_data_path(dir);
+    assert(net_load_class_rank_xp(0) == 0);
+    net_save_class_rank_xp(0, 2);
+    net_save_class_rank_xp(0, 0); /* hidden XP is monotonic */
+    net_save_class_rank_xp(4, 599);
+    net_save_class_rank_xp(4, 601); /* Rank 100 cap */
+    net_save_class_rank_xp(5, 200); /* retired class id is never persisted */
+    assert(net_load_class_rank_xp(0) == 2);
+    assert(net_load_class_rank_xp(4) == 600);
+    assert(net_load_class_rank_xp(5) == 0);
+
+    /* Simulate a process reload, then merge each class independently by max. */
+    pg_lock();
+    memset(pg.rank_xp, 0, sizeof(pg.rank_xp));
+    pg.ranks_loaded = 0;
+    pg_unlock();
+    assert(net_load_class_rank_xp(0) == 2 && net_load_class_rank_xp(4) == 600);
+    class_ranks_merge_cloud("{\"rank0\":8,\"rank1\":6,\"rank4\":12,\"rank7\":14}");
+    assert(net_load_class_rank_xp(0) == 8);
+    assert(net_load_class_rank_xp(1) == 6);
+    assert(net_load_class_rank_xp(4) == 600);
+    assert(net_load_class_rank_xp(7) == 14);
+    assert(apply_user_json_keep_local(
+        "{\"nick\":\"tester\",\"cups\":0,\"candies\":0,\"cls\":0,"
+        "\"rank0\":2,\"rank1\":0,\"rank4\":20,\"rank7\":4}") == 1);
+    assert(net_load_class_rank_xp(0) == 8 && net_load_class_rank_xp(1) == 6);
+    assert(net_load_class_rank_xp(4) == 600 && net_load_class_rank_xp(7) == 14);
+    puts("class ranks: hidden XP persists separately, merges monotonically, and caps at Rank 100");
+    return 0;
+}
+
 static int run_clean(const char *dir) {
     net_set_data_path(dir);
     net_save_progress_all(100, 50, 3, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -509,6 +541,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "lower-cups") == 0) return run_lower_cups(argv[2]);
     if (strcmp(argv[1], "clean") == 0) return run_clean(argv[2]);
     if (strcmp(argv[1], "wheel-progress") == 0) return run_wheel_progress(argv[2]);
+    if (strcmp(argv[1], "class-ranks") == 0) return run_class_ranks(argv[2]);
     if (strcmp(argv[1], "astra") == 0) return run_astra(argv[2]);
     if (strcmp(argv[1], "codecracker") == 0) return run_codecracker(argv[2]);
     if (strcmp(argv[1], "legacy-local") == 0) return run_legacy_local(argv[2]);
@@ -605,6 +638,12 @@ def main():
         subprocess.run([*run, "wheel-progress", str(wheel)], check=True)
         saved = (wheel / "progress.dat").read_text(encoding="utf-8").split()
         assert len(saved) == 30 and saved[17] == "48" and saved[25:27] == ["4", "5"] and saved[27:] == ["0", "0", "0"], saved
+
+        ranks = temp / "ranks"
+        ranks.mkdir()
+        subprocess.run([*run, "class-ranks", str(ranks)], check=True)
+        saved_ranks = (ranks / "class_ranks.dat").read_text(encoding="utf-8").split()
+        assert saved_ranks == ["8", "6", "0", "0", "600", "0", "0", "14"], saved_ranks
 
         clean = temp / "clean"
         clean.mkdir()

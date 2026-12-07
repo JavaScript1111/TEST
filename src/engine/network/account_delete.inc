@@ -6,8 +6,8 @@ static volatile int s_acct_del_status = 0;
 static char s_acct_del_pass[64];
 
 static void acct_wipe_local(void) {
-    static const char *const files[] = {SESSION_FILE, PROGRESS_FILE, ACHIEVEMENTS_FILE, PROGRESS_DIRTY_FILE,
-                                        PROMO_FILE};
+    static const char *const files[] = {SESSION_FILE, PROGRESS_FILE, CLASS_RANK_FILE, ACHIEVEMENTS_FILE,
+                                        PROGRESS_DIRTY_FILE, PROMO_FILE};
     char path[320], deleted_nick[LOGIN_NICK_MAX + 2] = "";
     size_t i;
     lg_lock();
@@ -22,6 +22,7 @@ static void acct_wipe_local(void) {
     }
     pg_lock();
     pg.loaded = 0;
+    pg.ranks_loaded = 0;
     pg_unlock();
     ds_mutex_lock(ach_lock);
     ach_loaded = 0;

@@ -177,6 +177,7 @@ static void draw_class_card(double vi) {
     centered_text(class_name_of(cls), x, w, class_title_y(),
                   cls == CLASS_AZUM && azum_buff_active == 1 ? shade(RGB(255,48,48), 1 - PRESS_SHADE * p) : tc,
                   class_title_scale());
+    centered_text(ds_concat("Rank ", ds_num_to_string(class_rank_of(cls))), x, w, class_rank_y(), tc, 0.48);
     const char *motto = class_desc_of(cls);
     centered_text(motto, x, w, class_desc_y(), tc, fit_text_scale(motto, w - 16, 0.5));
     centered_text(ds_concat(ds_concat(tr_level(), " "), ds_num_to_string((double)(class_level_of(cls)))), x, w,

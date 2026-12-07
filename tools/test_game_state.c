@@ -1062,6 +1062,15 @@ void net_save_izum(double owned, double level, double levels_unlocked) {
     (void)level;
     (void)levels_unlocked;
 }
+static double stub_class_rank_xp[8];
+double net_load_class_rank_xp(double cls) {
+    int id = (int)cls;
+    return id >= 0 && id < 8 ? stub_class_rank_xp[id] : 0;
+}
+void net_save_class_rank_xp(double cls, double xp) {
+    int id = (int)cls;
+    if (id >= 0 && id < 8) stub_class_rank_xp[id] = xp;
+}
 double net_load_achievement_flags(void) { return 0; }
 double net_load_azum_revives(void) { return 0; }
 void net_connect(const char *url, const char *room) { (void)url; (void)room; }
@@ -6802,6 +6811,7 @@ static void test_christmas_snowballs(void) {
     christmas_throw();
     assert(xmas_balls[0].active == 1);
     assert(xmas_cd > 0.99 && xmas_cd < 1.01);
+    assert(strcmp(stub_last_snd, "snowball.wav") == 0);
     snowflake_draws = snowflake_tinted = 0;
     snowflake_tint_scale = 0;
     adm_reset_log();
@@ -7421,33 +7431,31 @@ static void test_two_super_kits(void) {
     player_class = CLASS_IZUM;
     reset_battle();
     assert(class_has_super(CLASS_IZUM) == 1 && strcmp(super_label_for(CLASS_IZUM, 2), "Reroll") == 0);
-    assert(IZUM_BORROW_COUNT == 10 && fabs(izum_ability_cd_time - super_cd_time) < 1e-9 &&
+    assert(IZUM_BORROW_COUNT == 9 && fabs(izum_ability_cd_time - super_cd_time) < 1e-9 &&
            fabs(izum_reroll_cd_time - 5) < 1e-9);
+    assert(strstr(tr_class_izum_desc(), "Life") != NULL); /* description explicitly says Life is excluded */
 
     izum_first_ability = IZUM_BORROW_DASH;
     fire_super();
     assert(dash_active == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
 
     reset_battle();
-    player->hp = 1;
-    izum_first_ability = IZUM_BORROW_LIFE;
-    fire_super();
-    assert(player->hp == player->max_hp && fabs(super_cd - izum_ability_cd_time) < 1e-9);
-
-    reset_battle();
     izum_first_ability = IZUM_BORROW_SNOW;
     fire_super();
-    assert(gift->active == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(gift->active == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "snowflake.wav") == 0);
 
     reset_battle();
     izum_first_ability = IZUM_BORROW_BACK;
     fire_super();
-    assert(quick_dash_t > 0 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(quick_dash_t > 0 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "back_dash.wav") == 0);
 
     reset_battle();
     izum_first_ability = IZUM_BORROW_TURRET;
     fire_super();
-    assert(turret_count_alive() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(turret_count_alive() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "station.wav") == 0);
     double izum_turret_hp = arr_get(turret_hp, 0);
     double izum_hp = player->hp;
     assert(take_damage(1) == 0 && player->hp == izum_hp && arr_get(turret_hp, 0) == izum_turret_hp - 1);
@@ -7455,28 +7463,40 @@ static void test_two_super_kits(void) {
     reset_battle();
     izum_first_ability = IZUM_BORROW_BALL;
     fire_super();
-    assert(ball.active == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 && super2_cd == 0);
+    assert(ball.active == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 && super2_cd == 0 &&
+           strcmp(stub_last_snd, "ball.wav") == 0);
 
     reset_battle();
     izum_first_ability = IZUM_BORROW_SHIELD;
     fire_super();
-    assert(astra_parry_active() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(astra_parry_active() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "shield.wav") == 0);
 
     reset_battle();
+    player->angle = 0;
+    joy.dx = joy.dy = 0;
+    double izum_strike_x = player->x;
     izum_first_ability = IZUM_BORROW_STRIKE;
     fire_super();
-    assert(astra_state == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(astra_state == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           astra_ability_lunge_tx > izum_strike_x && strcmp(stub_last_snd, "strike.wav") == 0);
+    tick_astra();
+    assert(player->x > izum_strike_x); /* borrowed Strike now performs Astra's physical dash */
 
     reset_battle();
     izum_first_ability = IZUM_BORROW_OVERCLOCK;
     fire_super();
-    assert(codecracker_super_active() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(codecracker_super_active() == 1 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "overclock.wav") == 0);
 
     reset_battle();
-    codecracker_super_t = 2;
     izum_first_ability = IZUM_BORROW_CANCEL;
     fire_super();
-    assert(codecracker_super_t == 0 && quick_dash_t > 0 && fabs(super_cd - izum_ability_cd_time) < 1e-9);
+    assert(codecracker_super_t == 0 && quick_dash_t == 0 && super_cd == 0);
+    codecracker_super_t = 2;
+    fire_super();
+    assert(codecracker_super_t == 0 && quick_dash_t > 0 && fabs(super_cd - izum_ability_cd_time) < 1e-9 &&
+           strcmp(stub_last_snd, "cancel.wav") == 0);
 
     reset_battle();
     izum_first_ability = IZUM_BORROW_SHIELD;
@@ -7484,7 +7504,7 @@ static void test_two_super_kits(void) {
     double before_reroll = izum_first_ability;
     fire_super2();
     assert(fabs(izum_reroll_cd - 5) < 1e-9 && izum_first_ability >= 0 && izum_first_ability < IZUM_BORROW_COUNT &&
-           izum_first_ability != before_reroll);
+           izum_first_ability != before_reroll && strcmp(stub_last_snd, "reroll.wav") == 0);
 
     player_class = CLASS_AZUM;
     reset_battle();
@@ -8156,6 +8176,32 @@ int main(void) {
     assert(punch_reach == 86 && punch_width == 86);
     assert(enemy_punch_reach == 86 && enemy_punch_width == 86);
 
+    /* Character Rank is hidden XP: every completed win or loss grants exactly
+     * 2 XP once, three battles make Rank 1, and characters progress alone. */
+    {
+        int fight;
+        memset(stub_class_rank_xp, 0, sizeof(stub_class_rank_xp));
+        game_state = ST_SOLO;
+        player_class = CLASS_ASTRA;
+        cheat_stain = 0;
+        cups = 100;
+        for (fight = 0; fight < 3; fight++) {
+            finished = 0;
+            cups_awarded = 0;
+            finish_game(fight == 1 ? 2 : 1);
+            finish_game(1); /* repeated result rendering must not grant again */
+        }
+        assert(stub_class_rank_xp[(int)CLASS_ASTRA] == 6);
+        assert(class_rank_of(CLASS_ASTRA) == 1);
+        assert(stub_class_rank_xp[(int)CLASS_ORDINARY] == 0);
+        stub_class_rank_xp[(int)CLASS_ASTRA] = 599;
+        finished = 0;
+        cups_awarded = 0;
+        finish_game(2);
+        assert(stub_class_rank_xp[(int)CLASS_ASTRA] == 600);
+        assert(class_rank_of(CLASS_ASTRA) == 100);
+    }
+
     /* Flawless victory requires full health and no incoming hit. */
     {
         game_state = ST_SOLO;
@@ -8543,7 +8589,7 @@ int main(void) {
         punch_cd = 0;
         super_cd = 0;
         fire_super();
-        assert(strcmp(stub_last_snd, "gift.wav") == 0);
+        assert(strcmp(stub_last_snd, "snowflake.wav") == 0);
         assert(gift->active == 1); /* Santa launches immediately */
         gift->active = 0; /* the immediate Santa cast finishes before testing ebuC's station */
         player_class = CLASS_EBUC;
@@ -8553,12 +8599,19 @@ int main(void) {
         fire_super();
         assert(strcmp(stub_last_snd, "station.wav") == 0);
         assert(turret_count_alive() > 0); /* ebuC's station appears immediately */
+        player_class = CLASS_EBUC;
+        super2_cd = 0;
+        ball_reset();
+        assert(ball_fire() == 1 && strcmp(stub_last_snd, "ball.wav") == 0);
+        ball_reset();
         player_class = CLASS_ASTRA;
         player->hp = 18;
         finished = 0;
         stub_last_snd[0] = 0;
+        start_astra_parry_now();
+        assert(strcmp(stub_last_snd, "shield.wav") == 0);
         start_grab_now();
-        assert(strcmp(stub_last_snd, "punch.wav") == 0);
+        assert(strcmp(stub_last_snd, "strike.wav") == 0);
         astra_state = 0;
         astra_punch_t = 0;
         player_class = CLASS_ORDINARY;
@@ -11196,7 +11249,8 @@ int main(void) {
     assert(skin_unlocked_for(CLASS_AZUM, SKIN_ASTRA_ARCTIC) == 0);
     assert(class_look(CLASS_AZUM, SKIN_ASTRA_ARCTIC) == LOOK_AZUM);
     assert(class_look(CLASS_ASTRA, SKIN_ASTRA_ARCTIC) == LOOK_ASTRA_ARCTIC);
-    assert(strcmp(skin_name_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC), "Арктик Астра") == 0);
+    assert(strcmp(skin_name_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC), "Арктическая Астра") == 0);
+    assert(strcmp(skin_name_for(CLASS_SANTA, SKIN_SPECIAL), "Арктический Дед Мороз") == 0);
     astra_skin = SKIN_NORMAL;
     ebuc_elf_owned = 0;
     astra_arctic_owned = 0;
@@ -11743,7 +11797,7 @@ int main(void) {
         double saved_dt = dt, saved_xmas = stub_christmas, saved_fin = finished;
         assert(strcmp(STUDIO_NAME, "CUBIC TEAM") == 0);
         assert(fabs(CUBE_SPEED_MULT - 1.32) < 1e-9);
-        assert(fabs(azum_dash_delay - 0.22) < 1e-9);
+        assert(fabs(azum_dash_delay - 0.10) < 1e-9);
 
         /* 1st super pad is purple (SUPER_PAD_FIRST_COL), 2nd is green (SUPER_PAD_SECOND_COL) across classes. */
         game_state = ST_SOLO;
@@ -11774,14 +11828,14 @@ int main(void) {
         joy.dy = 0;
         start_dash_now();
         assert(dash_active == 1 && fabs(dash_windup_t - azum_dash_delay) < 1e-9);
-        dt = 0.10;
+        dt = 0.05;
         move_player();
         tick_dash_solo_hit();
         tick_dash();
         assert(fabs(player->x - 200.0) < 1e-6 && dash_hit == 0 && fabs(enemy->hp - 20.0) < 1e-6);
         assert(dash_windup_t > 0);
-        dt = 0.15;
-        tick_dash(); /* finishes remaining windup */
+        dt = 0.06;
+        tick_dash(); /* finishes the shorter remaining windup */
         assert(dash_windup_t == 0 && dash_active == 1);
         dt = 0.10;
         move_player();
@@ -11801,10 +11855,10 @@ int main(void) {
         revive_prot = 0;
         enemy_start_dash();
         assert(enemy_dash_active == 1 && fabs(enemy_dash_windup_t - azum_dash_delay) < 1e-9);
-        dt = 0.10;
+        dt = 0.05;
         tick_enemy_dash();
         assert(fabs(enemy->x - 400.0) < 1e-6 && fabs(player->hp - 20.0) < 1e-6 && enemy_dash_windup_t > 0);
-        dt = 0.15;
+        dt = 0.06;
         tick_enemy_dash();
         assert(enemy_dash_windup_t == 0 && enemy_dash_active == 1);
         dt = 0.20;

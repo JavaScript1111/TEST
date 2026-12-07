@@ -10,11 +10,15 @@ static void ability_snd(const char *name) {
 /* Ability sounds are one-shots, but a long sample can outlive a screen
  * transition. Stop every combat voice together when leaving the fight. */
 static void ability_sounds_stop(void) {
-    const char *names[] = {PUNCH_SOUND, DASH_SOUND, GRAB_SOUND, GIFT_SOUND,
-                           STATION_SOUND, OVERCLOCK_SOUND, ZOMBIE_PUNCH_SOUND,
-                           ZOMBIE_DASH_SOUND, AZUM_MEME_DASH_SOUND};
+    const char *names[] = {
+        PUNCH_SOUND, DASH_SOUND, GRAB_SOUND, GIFT_SOUND, STATION_SOUND,
+        SNOWFLAKE_SOUND, SNOWBALL_SOUND, BALL_SOUND, SHIELD_SOUND, STRIKE_SOUND,
+        BACK_DASH_SOUND, REROLL_SOUND, CANCEL_SOUND, OVERCLOCK_SOUND,
+        ZOMBIE_PUNCH_SOUND, ZOMBIE_DASH_SOUND, AZUM_MEME_DASH_SOUND
+    };
+    int count = (int)(sizeof(names) / sizeof(names[0]));
     int i = 0;
-    while (i < 9) {
+    while (i < count) {
         snd_stop(names[i]);
         i++;
     }
@@ -22,11 +26,15 @@ static void ability_sounds_stop(void) {
 
 /* Preload ability sound samples at startup. */
 static void ability_sounds_init(void) {
-    const char *names[] = {PUNCH_SOUND, DASH_SOUND, GRAB_SOUND, GIFT_SOUND,
-                           STATION_SOUND, OVERCLOCK_SOUND, ZOMBIE_PUNCH_SOUND, ZOMBIE_DASH_SOUND,
-                           AZUM_MEME_DASH_SOUND};
+    const char *names[] = {
+        PUNCH_SOUND, DASH_SOUND, GRAB_SOUND, GIFT_SOUND, STATION_SOUND,
+        SNOWFLAKE_SOUND, SNOWBALL_SOUND, BALL_SOUND, SHIELD_SOUND, STRIKE_SOUND,
+        BACK_DASH_SOUND, REROLL_SOUND, CANCEL_SOUND, OVERCLOCK_SOUND,
+        ZOMBIE_PUNCH_SOUND, ZOMBIE_DASH_SOUND, AZUM_MEME_DASH_SOUND
+    };
+    int count = (int)(sizeof(names) / sizeof(names[0]));
     int i = 0;
-    while (i < 9) {
+    while (i < count) {
         if (snd_load(names[i]) == 1) {
             snd_volume(names[i], 0.8);
         }

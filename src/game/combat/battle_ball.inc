@@ -123,7 +123,7 @@ static double ball_fire(void) {
     } else {
         super2_cd = admin_cheat_nocd() == 1 ? 0 : super_cd_time;
     }
-    ability_snd(STATION_SOUND);
+    ability_snd(BALL_SOUND);
     ds_log("magic projectile thrown");
     return 1;
 }
@@ -145,7 +145,7 @@ static void enemy_ball_fire(void) {
     enemy_ball.spin = 0;
     enemy_ball.active = 1;
     enemy_ball.shot = enemy_ball.shot + 1;
-    ability_snd(STATION_SOUND);
+    ability_snd(BALL_SOUND);
 }
 
 /* ebuC's brick keeps its bounce-powered damage; only ordinary punches use

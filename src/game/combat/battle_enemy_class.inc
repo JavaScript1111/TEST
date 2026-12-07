@@ -138,6 +138,7 @@ static double enemy_izum_reroll(void) {
     }
     enemy_izum_ability = next;
     enemy_izum_reroll_cd = izum_reroll_cd_time;
+    ability_snd(REROLL_SOUND);
     ds_log("enemy Izum reroll -> %g", enemy_izum_ability);
     return 1;
 }
@@ -214,6 +215,7 @@ static void enemy_start_snow(void) {
     enemy_gift->t = 0;
     enemy_gift->shot = enemy_gift->shot + 1;
     enemy_gift->pierce = 0;
+    ability_snd(SNOWFLAKE_SOUND);
     ds_log("enemy snow thrown");
 }
 

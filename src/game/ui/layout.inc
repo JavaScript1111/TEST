@@ -141,9 +141,11 @@ static double class_title_scale(void) { return 0.85; }
 
 static double class_title_y(void) { return classes_top() + 126; }
 
-static double class_desc_y(void) { return classes_top() + 161; }
+static double class_rank_y(void) { return classes_top() + 157; }
 
-static double class_level_y(void) { return classes_top() + 185; }
+static double class_desc_y(void) { return classes_top() + 181; }
+
+static double class_level_y(void) { return classes_top() + 205; }
 
 static double class_pick_inset(void) { return 24; }
 

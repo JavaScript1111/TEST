@@ -26,10 +26,16 @@ void net_logout(void) {
     pg.astra = pg.astra_level = pg.astra_levels_unlocked = 0;
     pg.codecracker = pg.codecracker_level = pg.codecracker_levels_unlocked = 0;
     pg.izum = pg.izum_level = pg.izum_levels_unlocked = 0;
+    for (int ri = 0; ri < 8; ri++) pg.rank_xp[ri] = 0;
+    pg.ranks_loaded = 1;
     pg.loaded = 1;
     pg_unlock();
     cloud_dirty_set(0);
     progress_write(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    {
+        int empty_ranks[8] = {0};
+        class_ranks_write_snapshot(empty_ranks);
+    }
     ds_mutex_lock(ach_lock);
     ach_loaded = 1;
     ach_flags = 0;
@@ -59,6 +65,7 @@ void net_set_data_path(const char *path) {
         settings_invalidate_cache();
         pg_lock();
         pg.loaded = 0;
+        pg.ranks_loaded = 0;
         pg_unlock();
         ds_mutex_lock(ach_lock);
         ach_loaded = 0;
@@ -77,8 +84,9 @@ static void local_profile_path(char *path, size_t cap) {
 
 static void local_profile_reset_cached_data(void) {
     pg_lock();
-    /* Keep Progress.lock intact; progress_read repopulates every data field. */
+    /* Keep Progress.lock intact; readers repopulate every data field. */
     pg.loaded = 0;
+    pg.ranks_loaded = 0;
     pg_unlock();
     ds_mutex_lock(ach_lock);
     ach_loaded = 0;

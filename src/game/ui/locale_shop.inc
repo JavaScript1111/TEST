@@ -71,7 +71,8 @@ static const char *tr_class_izum(void) {
 }
 
 static const char *tr_class_izum_desc(void) {
-    return language == 1 ? "Любая суперспособность · КД 5 сек" : "Any super ability · 5 sec cooldown";
+    return language == 1 ? "9 суперспособностей без Life · КД 3 сек"
+                         : "9 super abilities, no Life · 3 sec cooldown";
 }
 
 static const char *tr_class_ebuc(void) {

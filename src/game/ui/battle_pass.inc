@@ -84,7 +84,7 @@ static const char *bp_reward_text(double t) {
     if (t == 5) return language == 1 ? "Гирлянда" : "Garland";
     if (t == 6) return ds_concat("+100 ", tr_cups_unit());
     if (t == 7) return ds_concat("+125 ", tr_cups_unit());
-    if (t == 8) return language == 1 ? "Арктик Астра" : "Arctic Astra";
+    if (t == 8) return language == 1 ? "Арктическая Астра" : "Arctic Astra";
     if (t == 9) return ds_concat("+150 ", tr_cups_unit());
     if (t == 10) return language == 1 ? "Дед Мороз" : "Santa";
     if (t == 11) return ds_concat("+225 ", tr_cups_unit());

@@ -76,6 +76,7 @@ static void enemy_place_turret(void) {
     arr_set(enemy_turret_hp, slot, mh);
     arr_set(enemy_turret_spawn_t, slot, station_spawn_time);
     enemy_last_turret_slot = slot;
+    ability_snd(STATION_SOUND);
     ds_log("enemy turret placed, alive %g/%g", enemy_turret_count_alive(), turret_max);
 }
 

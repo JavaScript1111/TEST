@@ -64,13 +64,10 @@ static double astra_zone_hits_enemy(double gx, double gy, double gdx, double gdy
 }
 
 static double astra_locked(void) {
-    if (class_is_astra(player_class) == 0) {
+    if (astra_state != 1) {
         return 0;
     }
-    if (astra_state == 1) {
-        return 1;
-    }
-    return 0;
+    return class_is_astra(player_class) == 1 || player_class == CLASS_IZUM ? 1 : 0;
 }
 
 static double astra_parry_active(void) {
@@ -87,6 +84,7 @@ static void start_astra_parry_now(void) {
     astra_grab_ready_t = 0;
     player_freeze = 0;
     queued_super = 0;
+    ability_snd(SHIELD_SOUND);
     ds_log("astra purple shield cast");
 }
 
@@ -134,7 +132,7 @@ static void start_grab_now(void) {
     astra_caught = 0;
     astra_box_a = 0;
     astra_swing_now();
-    punch_snd();
+    ability_snd(STRIKE_SOUND);
     astra_seq = astra_seq + 1;
     astra_pub = 0;
     queued_super = 0;

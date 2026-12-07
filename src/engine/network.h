@@ -223,6 +223,11 @@ double net_load_izum(void);
 double net_load_izum_level(void);
 double net_load_izum_levels_unlocked(void);
 void net_save_izum(double owned, double level, double levels_unlocked);
+
+/* Hidden per-character Rank XP (2 XP per completed battle, 6 XP per Rank). */
+double net_load_class_rank_xp(double cls);
+void net_save_class_rank_xp(double cls, double xp);
+
 /* Clear local cloud-dirty flag. */
 void net_mark_progress_synced(void);
 void net_progress_flush(void);

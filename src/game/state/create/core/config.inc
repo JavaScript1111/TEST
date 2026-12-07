@@ -46,7 +46,7 @@ class_action_gap = 40;
 class_count = 7;
 class_gap = 14;
 /* Shop card layout dimensions. */
-class_card_h = 286;
+class_card_h = 316;
 class_card_min_w = 135;
 class_card_max_w = 234;
 class_pick_h = 42;
@@ -369,7 +369,8 @@ station_beam_core_rgb = 0x00C8FAD6;
 ebuc_station_cd = 6;
 turret_counter_damage = 1.0;
 azum_dash_cd = 7.5;
-azum_dash_delay = 0.22;
+/* Keep a readable anticipation frame without making Dash feel unresponsive. */
+azum_dash_delay = 0.10;
 azum_dash_time = 0.45;
 azum_dash_speed = 850;
 azum_dash_damage = 3.0;

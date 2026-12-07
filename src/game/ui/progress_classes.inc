@@ -1,6 +1,20 @@
 /* Per-class ownership, level progress, flash sale pricing, and shop scrolling. */
 static double class_level_of(double cls) { return arr_get(class_level_tbl, cls); }
 
+/* Rank is cosmetic progression, separate from the combat-affecting level.
+ * A completed battle grants 2 hidden XP; 6 XP (three battles) grants a Rank. */
+static double class_rank_of(double cls) {
+    return clamp(floor(net_load_class_rank_xp(cls) / 6), 0, 100);
+}
+
+static void award_class_rank_xp(double cls) {
+    double xp;
+    if (cls != CLASS_ORDINARY && cls != CLASS_AZUM && cls != CLASS_SANTA && cls != CLASS_EBUC &&
+        cls != CLASS_ASTRA && cls != CLASS_CODECRACKER && cls != CLASS_IZUM) return;
+    xp = net_load_class_rank_xp(cls) + 2;
+    net_save_class_rank_xp(cls, clamp(xp, 0, 600));
+}
+
 static double class_unlocked_of(double cls) { return arr_get(class_unlocked_tbl, cls); }
 
 static double class_id_valid(double cls) {
@@ -249,7 +263,7 @@ static const char *skin_name_for(double cls, double skin) {
         return language == 1 ? "Мемный" : "Meme";
     }
     if (cls == CLASS_ASTRA && skin == SKIN_ASTRA_ARCTIC) {
-        return language == 1 ? "Арктик Астра" : "Arctic Astra";
+        return language == 1 ? "Арктическая Астра" : "Arctic Astra";
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_GARLAND) {
         return language == 1 ? "Гирлянда" : "Garland";
@@ -260,7 +274,7 @@ static const char *skin_name_for(double cls, double skin) {
         return tr_skin_normal();
     }
     if (cls == CLASS_SANTA) {
-        return language == 1 ? "Арктический" : "Arctic";
+        return language == 1 ? "Арктический Дед Мороз" : "Arctic Santa";
     }
     if (cls == CLASS_ASTRA) {
         return tr_skin_astra();

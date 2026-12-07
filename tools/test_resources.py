@@ -225,8 +225,8 @@ def check_assets() -> None:
         render_source.index("draw_codecracker_fx_enemy();") < render_source.index("draw_enemy_body();"), \
         "Codecracker particles should be rendered behind both fighters"
     battle_pass = (game / "ui" / "battle_pass.inc").read_text(encoding="utf-8")
-    assert '"Арктик Астра" : "Arctic Astra"' in battle_pass, \
-        "Tier 8 should show only the Arctic Astra reward name"
+    assert '"Арктическая Астра" : "Arctic Astra"' in battle_pass, \
+        "Tier 8 should show the grammatically localized Arctic Astra reward name"
     assert '"Гирлянда" : "Garland"' in battle_pass and \
         "if (t == 5) return language == 1 ? \"Гирлянда\" : \"Garland\";" in battle_pass and \
         "if (t == 12) {\n        cups = cups + 300;" in battle_pass, \
@@ -300,6 +300,22 @@ def check_assets() -> None:
         "New Year snow must cover every UI screen, but stay out of gameplay"
     sound_source = (game / "fx" / "ability_sounds.inc").read_text(encoding="utf-8")
     assert "AZUM_MEME_DASH_SOUND" in sound_source, "The Meme dash must use the supplied shout sample"
+    distinct_sfx = {
+        "snowflake.wav", "snowball.wav", "ball.wav", "shield.wav",
+        "strike.wav", "back_dash.wav", "reroll.wav", "cancel.wav",
+    }
+    for sound_name in distinct_sfx:
+        sound_path = ROOT / "assets" / "audio" / "sfx" / sound_name
+        assert sound_path.is_file() and sound_path.stat().st_size > 1000, f"Missing distinct ability sound: {sound_name}"
+    second_super = (game / "combat" / "battle_second_super.inc").read_text(encoding="utf-8")
+    second_super_defs = (game / "include" / "prototypes" / "combat" / "battle_second_super.inc").read_text(encoding="utf-8")
+    assert "IZUM_BORROW_LIFE" not in second_super and "IZUM_BORROW_LIFE" not in second_super_defs, \
+        "Izum must never roll or cast Life"
+    astra_source = (game / "combat" / "battle_astra.inc").read_text(encoding="utf-8")
+    astra_ability_source = (game / "combat" / "battle_astra_abilities.inc").read_text(encoding="utf-8")
+    assert "IZUM_BORROW_COUNT 9" in second_super_defs and "start_grab_now();" in second_super and \
+        "STRIKE_SOUND" in astra_source and "astra_lunge_local" in astra_ability_source, \
+        "Izum must expose all nine non-Life borrowed abilities with the repaired Strike"
     helpy = ROOT / "assets" / "textures" / "npc_helpy.png"
     assert helpy.is_file(), "Missing the NPC Helpy texture"
     with helpy.open("rb") as sprite:

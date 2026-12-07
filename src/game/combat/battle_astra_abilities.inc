@@ -53,6 +53,14 @@ static double astra_ability_on(void) { return player_class == CLASS_ASTRA; }
 
 static double astra_ability_local(void) { return astra_ability_on(); }
 
+/* Izum's borrowed Strike uses the same physical forward lunge as Astra. */
+static double astra_lunge_local(void) {
+    return astra_ability_local() == 1 ||
+                   (player_class == CLASS_IZUM && izum_first_ability == IZUM_BORROW_STRIKE)
+               ? 1
+               : 0;
+}
+
 static double astra_strike_damage_for(double lv) {
     double d = ASTRA_STRIKE_DAMAGE;
     if (lv >= 3) {
@@ -80,7 +88,7 @@ static double astra_ability_lunge_active(void) {
     if (astra_ability_lunge_fx != astra_ability_lunge_tx || astra_ability_lunge_fy != astra_ability_lunge_ty) {
         return 1;
     }
-    if (astra_state == 1 && astra_ability_local() == 1 && astra_ability_lunge_t < astra_ability_lunge_time) {
+    if (astra_state == 1 && astra_lunge_local() == 1 && astra_ability_lunge_t < astra_ability_lunge_time) {
         return 1;
     }
     return 0;
@@ -121,7 +129,7 @@ static void astra_ability_lunge_start(void) {
     player_vx = 0;
     player_vy = 0;
     player_stop_from = 0;
-    if (astra_ability_local() == 0) {
+    if (astra_lunge_local() == 0) {
         return;
     }
     double jm = sqrt(joy.dx * joy.dx + joy.dy * joy.dy);

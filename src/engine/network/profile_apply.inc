@@ -209,6 +209,7 @@ static void apply_user_json(const char *resp) {
                        astra_levels_unlocked, bpx_keep, codecracker_level, codecracker_levels_unlocked, codecracker,
                        wheel_spins, wheel_wins, izum_level, izum_levels_unlocked, izum);
     }
+    class_ranks_merge_cloud(resp);
 
     int cloud_ach_flags = num_int(resp, "ach_flags", -1);
     int cloud_ach_revives = num_int(resp, "ach_revives", -1);
