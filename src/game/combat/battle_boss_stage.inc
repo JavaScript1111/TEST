@@ -81,7 +81,7 @@ static void update_boss_stage(void) {
                     }
                 }
                 heal_after_attack();
-                double pd = astra_ability_self_damage();
+                double pd = astra_ability_self_damage() * punch_damage_multiplier();
                 if (boss_shield_t > 0) {
                     pd = pd * 0.25;
                 }
@@ -91,11 +91,15 @@ static void update_boss_stage(void) {
                 if (hit_dead == 1) {
                     return;
                 }
+                punch_knockback_enemy(punch->dx, punch->dy, punch_charge_level);
             }
         }
     }
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
+        punch_charge_level = 0;
+        punch_lunge_left = 0;
+        punch_lunge_total = 0;
     }
     update_dust();
     update_gift();

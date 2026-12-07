@@ -88,6 +88,10 @@ static void finish_game(double result) {
     punch->active = 0;
     punch->hit = 0;
     punch_left = 0;
+    cancel_punch_charge();
+    punch_charge_level = 0;
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     astra_punch_t = 0;
     astra_parry_hit_t = 0;
     astra_parry_hit_fresh = 0;
@@ -362,7 +366,7 @@ static void draw_player_body_layer(void) {
     if (dash_active > 0 && dash_windup_t <= 0 && death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
     }
-    draw_fighter_body(px, py, pang, look, punching, alpha);
+    draw_fighter_body_stretched(px, py, pang, look, punching, alpha, punch_visual_stretch());
     double self_tint = codecracker_tint_local();
     draw_fighter_tint(px, py, pang, look, punching, player_scale, death_tint_alpha(self_tint, alpha));
     draw_guard(player->x, player->y, player->angle, player_block * alpha, player_scale);
@@ -424,6 +428,14 @@ static void draw_enemy_hitbox(void) {
 static void draw_enemy_body(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
+    double enemy_stretch = 0;
+    if (death_active() == 0 && enemy->state == 2 && enemy_punch_time > 0.001) {
+        enemy_stretch = punch_visual_stretch_for(0, 1 - enemy->state_time / enemy_punch_time);
+    }
+    double enemy_cross_scale = es * (1 - enemy_stretch * 0.28);
+    double enemy_forward_scale = es * (1 + enemy_stretch);
+    double enemy_half_x = 25 * enemy_cross_scale;
+    double enemy_half_y = 25 * enemy_forward_scale;
     double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()));
     double look = fighter_look_of(FLOOK_BOT);
     double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
@@ -447,7 +459,12 @@ static void draw_enemy_body(void) {
     } else {
         const char *art = look_tex(look, punching);
         if (alpha >= 1) {
-            tex(ex - ehw, ey - ehw, art, sprite_a(eang), es);
+            if (enemy_stretch > 0.0001) {
+                tex_stretch(ex - enemy_half_x, ey - enemy_half_y, art, sprite_a(eang),
+                            enemy_cross_scale, enemy_forward_scale);
+            } else {
+                tex(ex - ehw, ey - ehw, art, sprite_a(eang), es);
+            }
             draw_cube_sunlight(ex, ey, ehw, art, sprite_a(eang), es);
         } else {
             /* The shared death collapse fades the fallen fighter out. */
@@ -519,7 +536,15 @@ static void draw_controls(void) {
         ring(joy_x, joy.y, joy.r * visible, 4 * visible, ui_alpha_color(0x000000u, alpha));
         circle(joy_x + joy.ox * visible, joy.y + joy.oy * visible, 34 * visible, ui_alpha_color(0x000000u, alpha));
     }
-    draw_pad(atk_x, atk_y, battle_pad_r(), punch_cd > 0 ? 0xA83246 : 0xE94560, tr_punch(), 0.55);
+    const char *punch_label = tr_punch();
+    double punch_label_scale = 0.55;
+    if (punch_cd > 0) {
+        punch_label = ds_num_to_string(floor(punch_cd + 0.999));
+        punch_label_scale = 0.92;
+    }
+    /* Like ability pads, every ordinary action keeps its colour and replaces
+     * its label with a whole-second cooldown countdown. */
+    draw_pad(atk_x, atk_y, battle_pad_r(), 0xE94560, punch_label, punch_label_scale);
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         const char *dash_label = tr_quick_dash();
         /* Dash readiness and its short speed boost must not recolour the pad:

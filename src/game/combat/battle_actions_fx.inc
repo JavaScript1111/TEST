@@ -1,15 +1,116 @@
-static void start_punch_now(void) {
+#define PUNCH_CHARGE_SHOT_SCALE 0.49
+
+static double punch_charge_ratio_for_time(double t) {
+    if (punch_charge_time <= 0.001) {
+        return 0;
+    }
+    return clamp(t / punch_charge_time, 0, 1);
+}
+
+/* Charge rides in the fractional part of the existing punch sequence. Older
+ * clients still see a changed sequence; updated clients also recover power. */
+static double punch_charge_from_shot(double shot) {
+    double frac = shot - floor(shot);
+    return clamp(frac / PUNCH_CHARGE_SHOT_SCALE, 0, 1);
+}
+
+static double punch_damage_multiplier_for_charge(double level) {
+    return 1 + clamp(level, 0, 1) * punch_charge_damage_bonus;
+}
+
+static double punch_damage_multiplier(void) {
+    return punch_damage_multiplier_for_charge(punch_charge_level);
+}
+
+static void cancel_punch_charge(void) {
+    punch_charge_active = 0;
+    punch_charge_id = -1;
+    punch_charge_t = 0;
+}
+
+static void start_punch_with_charge(double level) {
+    level = clamp(level, 0, 1);
     punch->x = player->x;
     punch->y = player->y;
     punch->dx = cos(player->angle);
     punch->dy = sin(player->angle);
     punch->active = 1;
-    punch->shot = punch->shot + 1;
+    punch->shot = floor(punch->shot) + 1 + level * PUNCH_CHARGE_SHOT_SCALE;
     punch->hit = 0;
     punch_left = punch_time;
     punch_cd = player_class == CLASS_ORDINARY ? punch_cooldown * 0.80 : punch_cooldown;
+    punch_charge_level = level;
+    punch_lunge_total = punch_lunge_min + punch_lunge_bonus * level;
+    punch_lunge_left = punch_lunge_total;
+    cancel_punch_charge();
     queued_punch = 0;
     punch_snd();
+}
+
+static void start_punch_now(void) {
+    start_punch_with_charge(0);
+}
+
+static double punch_visual_stretch_for(double level, double progress) {
+    double wave = sin(pi * clamp(progress, 0, 1));
+    return punch_stretch_max * (0.55 + 0.45 * clamp(level, 0, 1)) * wave;
+}
+
+static double punch_visual_stretch(void) {
+    if (death_active() == 1) {
+        return 0;
+    }
+    if (punch_charge_active == 1) {
+        return punch_stretch_max * (0.22 + 0.33 * punch_charge_ratio_for_time(punch_charge_t));
+    }
+    if (punch->active == 1 && punch_left > 0 && punch_time > 0.001) {
+        return punch_visual_stretch_for(punch_charge_level, 1 - punch_left / punch_time);
+    }
+    return 0;
+}
+
+static void begin_punch_charge(double id) {
+    if (finished != 0 || t_dir == 1 || (game_state == ST_ONLINE && chat_open == 1) ||
+        dash_active > 0 || quick_dash_t > 0 || player_stun > 0 || player_block == 1 ||
+        astra_state != 0 || player_grabbed() == 1 || punch_left > 0 || punch_cd > 0 ||
+        ultimate_visual_busy() == 1 || punch_charge_active == 1) {
+        return;
+    }
+    punch_charge_active = 1;
+    punch_charge_id = id;
+    punch_charge_t = 0;
+    queued_punch = 0;
+}
+
+static void release_punch_charge(double id) {
+    if (punch_charge_active == 0 || id != punch_charge_id) {
+        return;
+    }
+    double level = punch_charge_ratio_for_time(punch_charge_t);
+    cancel_punch_charge();
+    if (finished != 0 || t_dir == 1 || (game_state == ST_ONLINE && chat_open == 1) ||
+        dash_active > 0 || quick_dash_t > 0 || player_stun > 0 || player_block == 1 ||
+        astra_state != 0 || player_grabbed() == 1 || punch_left > 0 || punch_cd > 0 ||
+        ultimate_visual_busy() == 1) {
+        return;
+    }
+    start_punch_with_charge(level);
+}
+
+static void tick_punch_charge(void) {
+    if (punch_charge_active == 0) {
+        return;
+    }
+    if (finished != 0 || death_active() == 1 || t_dir == 1 ||
+        (game_state == ST_ONLINE && chat_open == 1) || player_stun > 0 || player_grabbed() == 1 ||
+        dash_active > 0 || quick_dash_t > 0 || player_block == 1 || astra_state != 0) {
+        cancel_punch_charge();
+        return;
+    }
+    punch_charge_t = punch_charge_t + dt;
+    if (punch_charge_t > punch_charge_time) {
+        punch_charge_t = punch_charge_time;
+    }
 }
 
 static double station_boom_visual_busy(void) {
@@ -63,6 +164,9 @@ static void fire_punch(void) {
 }
 
 static void start_dash_now(void) {
+    cancel_punch_charge();
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     dash_active = 1;
     dash_windup_t = azum_dash_delay;
     dash_t = azum_dash_time;
@@ -99,6 +203,9 @@ static void fire_quick_dash(void) {
         quick_dash_dx = cos(player->angle);
         quick_dash_dy = sin(player->angle);
     }
+    cancel_punch_charge();
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     quick_dash_t = quick_dash_time;
     quick_dash_boost_t = 0;
     quick_dash_boost_suppressed = 0;

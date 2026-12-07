@@ -359,6 +359,28 @@ static int geo_tex(float x, float y, float ang, float sc, float tw, float th_, u
     return geo_quad(q);
 }
 
+static int geo_tex_stretch(float x, float y, float ang, float scx, float scy, float tw, float th_, uint32_t c) {
+    if (!isfinite(ang))
+        ang = 0.0f;
+    if (!isfinite(x + y + scx + scy) || scx <= 0 || scy <= 0 || tw <= 0 || th_ <= 0)
+        return 1;
+    float hw = tw * 0.5f * scx, hh = th_ * 0.5f * scy;
+    float ca = ang == 0.0f ? 1.0f : cosf(ang), sa = ang == 0.0f ? 0.0f : sinf(ang);
+    float cx = x + hw, cy = y + hh;
+    static const float xx[4] = {-1, 1, 1, -1}, yy[4] = {-1, -1, 1, 1};
+    static const float uu[4] = {0, 1, 1, 0}, vv[4] = {0, 0, 1, 1};
+    GeoVert q[4];
+    for (int i = 0; i < 4; i++) {
+        float lx = xx[i] * hw, ly = yy[i] * hh;
+        q[i].x = cx + ca * lx - sa * ly;
+        q[i].y = cy + sa * lx + ca * ly;
+        q[i].u = uu[i];
+        q[i].v = vv[i];
+        q[i].c = c;
+    }
+    return geo_quad(q);
+}
+
 /* Draw a sub-rectangle but rotate it around its full texture's centre. */
 static int geo_tex_region(float x, float y, float ang, float sc, float tw, float th_, float sx, float sy, float sw,
                           float sh, float ox, float oy, uint32_t c) {

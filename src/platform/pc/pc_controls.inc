@@ -24,7 +24,8 @@ static void pc_ctl_release_all(void) {
     }
     if (pc_ctl_atk_down) {
         game_pc_pads(&x, &y, NULL, NULL, NULL, NULL, NULL);
-        pc_touch(x, y, 1, PC_TOUCH_ATK);
+        /* Focus loss cancels a held charge instead of releasing an unseen hit. */
+        pc_touch(x, y, 3, PC_TOUCH_ATK);
         pc_ctl_atk_down = 0;
     }
     if (pc_ctl_dash_down) {

@@ -228,6 +228,15 @@ double punch_reach;
 double punch_width;
 double punch_forward_offset;
 double punch_damage;
+/* Hold-to-charge punch tuning: charge raises damage and a short forward lunge,
+ * while impact adds only a small positional knockback. */
+double punch_charge_time;
+double punch_charge_damage_bonus;
+double punch_lunge_min;
+double punch_lunge_bonus;
+double punch_knockback_min;
+double punch_knockback_bonus;
+double punch_stretch_max;
 double joy_speed;
 double player_scale;
 double enemy_scale;

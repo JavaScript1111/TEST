@@ -70,6 +70,8 @@ static void battle_intro_hold(void) {
     player_block = 0;
     quick_dash_t = 0;
     quick_dash_boost_t = 0;
+    cancel_punch_charge();
+    punch_lunge_left = 0;
     blk_id = -1;
     queued_punch = 0;
     queued_super = 0;

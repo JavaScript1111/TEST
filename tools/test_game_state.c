@@ -921,6 +921,8 @@ static int gift_tex_draws;
 static const char *last_gift_tex;
 static double last_tex_scale;
 static double last_tex_x, last_tex_y;
+static double last_stretch_x, last_stretch_y;
+static int stretch_draws;
 void tex(float x, float y, const char *name, float angle, float scale) {
     (void)angle;
     ground_tiles++;
@@ -939,6 +941,12 @@ void tex(float x, float y, const char *name, float angle, float scale) {
             snowflake_centres[snowflake_centre_n++] = x + 26.0 * scale;
         }
     }
+}
+void tex_stretch(float x, float y, const char *name, float angle, float scale_x, float scale_y) {
+    stretch_draws++;
+    last_stretch_x = scale_x;
+    last_stretch_y = scale_y;
+    tex(x, y, name, angle, scale_x);
 }
 void tex_region(float x, float y, const char *name, float angle, float scale, float sx, float sy, float sw, float sh,
                 float ox, float oy) {
@@ -4672,6 +4680,169 @@ static void assert_curtain_on_top(void) {
     assert(adm_color_n > 0 && adm_color_n < ADM_COLOR_MAX);
     assert(adm_colors[adm_color_n - 1] == 0xFF000000);
     t_fade = fade;
+}
+
+static void test_charged_punch(void) {
+    double saved_state = game_state, saved_dt = dt;
+    double saved_class = player_class, saved_level = player_level;
+    double saved_event = event_mode, saved_finished = finished;
+    int saved_w = screen_w, saved_h = screen_h;
+
+    screen_w = 1080;
+    screen_h = 1920;
+    reset_battle();
+    game_state = ST_SOLO;
+    battle_intro_t = 0;
+    event_mode = 0;
+    finished = 0;
+    dt = 0.10;
+    player_class = CLASS_ORDINARY;
+    player_level = 0;
+    player->x = 300;
+    player->y = 360;
+    player->angle = 0;
+    enemy_class = CLASS_ORDINARY;
+    enemy->x = 385;
+    enemy->y = 360;
+    enemy->max_hp = 20;
+    enemy->hp = 20;
+    enemy->stun = 5;
+    joy.dx = joy.dy = joy.ox = joy.oy = 0;
+
+    assert(fabs(punch_charge_time - 1.25) < 1e-9);
+    assert(punch_charge_damage_bonus > 0 && punch_lunge_min > 0 && punch_knockback_min > 0);
+
+    /* Press begins a charge, draws the tiny forward-axis stretch, and does not
+     * attack until this same finger is released. */
+    touch_game(ui_battle_control_x(atk_x), atk_y, 0, 710);
+    assert(punch_charge_active == 1 && punch_charge_id == 710 && punch->active == 0);
+    for (int i = 0; i < 8; i++) {
+        update_aim();
+    }
+    assert(punch_charge_t > 0.7 && punch_charge_t < punch_charge_time);
+    resolve_fighter_looks();
+    stretch_draws = 0;
+    draw_player_body_layer();
+    assert(stretch_draws > 0 && last_stretch_y > last_stretch_x);
+
+    double player_x0 = player->x;
+    double enemy_x0 = enemy->x;
+    touch_game(ui_battle_control_x(atk_x), atk_y, 1, 710);
+    assert(punch_charge_active == 0 && punch->active == 1);
+    assert(punch_charge_level > 0.5 && punch_damage_multiplier() > 1);
+    assert(fabs(punch_charge_from_shot(punch->shot) - punch_charge_level) < 1e-6);
+
+    /* All combat actions show rounded-up whole cooldown seconds. */
+    double saved_punch_cd = punch_cd;
+    player_class = CLASS_SANTA;
+    punch_cd = 0.1;
+    quick_dash_cd = 1.1;
+    super_cd = 2.1;
+    super2_cd = 3.1;
+    adm_reset_log();
+    draw_controls();
+    assert(adm_has_text("1") == 1 && adm_has_text("2") == 1 &&
+           adm_has_text("3") == 1 && adm_has_text("4") == 1 && adm_has_text(tr_punch()) == 0);
+    player_class = CLASS_ORDINARY;
+    punch_cd = saved_punch_cd;
+
+    update_game();
+    assert(player->x > player_x0);                    /* charged short lunge */
+    assert(player->x - player_x0 <= punch_lunge_min + punch_lunge_bonus + 0.5);
+    assert(enemy->x > enemy_x0);                      /* small impact knockback */
+    assert(enemy->hp < 20 - astra_ability_self_damage()); /* charge raised damage */
+
+    /* A quick tap remains the old 1x hit with only the minimum lunge. */
+    reset_battle();
+    game_state = ST_SOLO;
+    battle_intro_t = 0;
+    event_mode = 0;
+    finished = 0;
+    dt = 0.01;
+    player_class = CLASS_ORDINARY;
+    player_level = 0;
+    player->x = 300;
+    player->y = 360;
+    player->angle = 0;
+    enemy->x = 500;
+    enemy->y = 360;
+    touch_game(ui_battle_control_x(atk_x), atk_y, 0, 711);
+    touch_game(ui_battle_control_x(atk_x), atk_y, 1, 711);
+    assert(punch->active == 1 && punch_charge_level == 0);
+    assert(fabs(punch_damage_multiplier() - 1) < 1e-9);
+    assert(fabs(punch_lunge_total - punch_lunge_min) < 1e-9);
+
+    /* Dropped input and reset never leave a latent charged attack behind. */
+    reset_battle();
+    game_state = ST_SOLO;
+    battle_intro_t = 0;
+    touch_game(ui_battle_control_x(atk_x), atk_y, 0, 712);
+    assert(punch_charge_active == 1);
+    touch_game(ui_battle_control_x(atk_x), atk_y, 3, 712);
+    assert(punch_charge_active == 0 && punch->active == 0);
+    begin_punch_charge(713);
+    reset_battle();
+    assert(punch_charge_active == 0 && punch_charge_id == -1 && punch_lunge_left == 0);
+
+    reset_battle();
+    screen_w = saved_w;
+    screen_h = saved_h;
+    game_state = saved_state;
+    dt = saved_dt;
+    player_class = saved_class;
+    player_level = saved_level;
+    event_mode = saved_event;
+    finished = saved_finished;
+    puts("charged punch: hold damage, short lunge, knockback, stretch and cooldown labels OK");
+}
+
+static void test_remote_charged_punch(void) {
+    double saved_state = game_state, saved_dt = dt;
+    int saved_w = screen_w, saved_h = screen_h;
+
+    screen_w = 1280;
+    screen_h = 720;
+    dt = 1.0 / 60.0;
+    reset_battle();
+    game_state = ST_ONLINE;
+    battle_intro_t = 0;
+    finished = 0;
+    stub_net_slot = 0;
+    revive_prot = 0;
+    player_class = CLASS_ORDINARY;
+    player->x = 460;
+    player->y = 400;
+    player->hp = player->max_hp = 20;
+    arr_set(remotes, 1 * remote_fields, 1);
+    arr_set(remotes, 1 * remote_fields + 1, 400);
+    arr_set(remotes, 1 * remote_fields + 2, 400);
+    arr_set(remotes, 1 * remote_fields + 3, 0);
+    arr_set(remotes, 1 * remote_fields + 4, 20);
+    arr_set(remotes, 1 * remote_fields + 5, 1);
+    arr_set(remotes, 1 * remote_fields + 10, CLASS_ORDINARY);
+    stub_rx[1] = 400;
+    stub_ry[1] = 400;
+    stub_rpunch[1] = 9 + PUNCH_CHARGE_SHOT_SCALE;
+    start_remote_punch(1);
+    assert(fabs(arr_get(remote_punches, 1 * punch_fields + 6) - 1) < 1e-9);
+
+    double base = astra_ability_punch_damage_net(CLASS_ORDINARY, net_player_level(1), 0);
+    double x0 = player->x;
+    tick_remote_punches();
+    update_remote_punches();
+    assert(player->hp < 20 - base && player->x > x0);
+
+    clear_remote_punch(1);
+    arr_set(remotes, 1 * remote_fields, 0);
+    arr_set(remotes, 1 * remote_fields + 5, 0);
+    stub_rpunch[1] = 0;
+    stub_net_slot = -1;
+    reset_battle();
+    screen_w = saved_w;
+    screen_h = saved_h;
+    dt = saved_dt;
+    game_state = saved_state;
+    puts("online charged punch: compatible sequence, scaled damage and small knockback OK");
 }
 
 /* Run the shared death animation to its end with a fixed step so the
@@ -9774,6 +9945,8 @@ int main(void) {
     test_battle_events();
     test_hacker_event();
     test_solo_enemy_attack();
+    test_charged_punch();
+    test_remote_charged_punch();
     test_death_animation();
     test_enemy_class_abilities();
     test_battle_hud_exit();
@@ -10772,9 +10945,13 @@ int main(void) {
         arr_set(remote_punches, 1 * punch_fields + 3, 1);
         arr_set(remote_punches, 1 * punch_fields + 4, 0);
         arr_set(remote_punches, 1 * punch_fields + 5, 0);
+        arr_set(remote_punches, 1 * punch_fields + 6, 1);
+        double remote_base_damage = astra_ability_punch_damage_net(CLASS_ORDINARY, net_player_level(1), 0);
+        double remote_player_x0 = player->x;
         tick_remote_punches();
         update_remote_punches();
-        assert(player->hp < 20.0 && arr_get(remote_punches, 1 * punch_fields) == 2);
+        assert(player->hp < 20.0 - remote_base_damage && player->x > remote_player_x0 &&
+               arr_get(remote_punches, 1 * punch_fields) == 2);
         clear_remote_punch(1);
         arr_set(remotes, 1 * remote_fields, 0);
         arr_set(remotes, 1 * remote_fields + 5, 0);

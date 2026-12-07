@@ -416,7 +416,7 @@ static void update_game(void) {
         double enemy_turret_target = enemy_punch_turret_target(punch->x, punch->y, punch->dx, punch->dy);
         if (enemy_turret_target >= 1) {
             punch->hit = 1;
-            enemy_damage_turret(enemy_turret_target - 1, astra_ability_self_damage());
+            enemy_damage_turret(enemy_turret_target - 1, astra_ability_self_damage() * punch_damage_multiplier());
             if (revive_prot <= 0) {
                 if (take_damage(turret_counter_damage * enemy_damage_mult_for(enemy_class)) == 1) {
                     return;
@@ -447,17 +447,25 @@ static void update_game(void) {
                     }
                 }
                 heal_after_attack();
+                double parried = (class_is_astra(enemy_class) == 1 || enemy_class == CLASS_IZUM) && egrab_parry_t > 0;
                 death_punch_context = 1;
-                double hit_dead = enemy_apply_damage_at(astra_ability_self_damage(), player->x, player->y);
+                double hit_dead = enemy_apply_damage_at(astra_ability_self_damage() * punch_damage_multiplier(),
+                                                        player->x, player->y);
                 death_punch_context = 0;
                 if (hit_dead == 1) {
                     return;
+                }
+                if (parried == 0) {
+                    punch_knockback_enemy(punch->dx, punch->dy, punch_charge_level);
                 }
             }
         }
     }
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
+        punch_charge_level = 0;
+        punch_lunge_left = 0;
+        punch_lunge_total = 0;
     }
     update_dust();
     update_gift();

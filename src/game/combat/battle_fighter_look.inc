@@ -168,11 +168,19 @@ static void draw_cube_sunlight(double x, double y, double half_px, const char *n
 /* Combat uses the class's full legacy idle/punch PNG pair.  These sprites
  * belong to fighters only; arena and ground rendering deliberately stay out of
  * this selection path. */
-static void draw_fighter_body(double x, double y, double ang, double look, double punching, double alpha) {
+static void draw_fighter_body_stretched(double x, double y, double ang, double look, double punching, double alpha,
+                                         double stretch) {
     double blend = blend_t[0];
     double prev = prev_look[0];
-    double half_px = fighter_sprite_half(player_scale);
     double sprite_scale = fighter_sprite_scale(player_scale);
+    stretch = clamp(stretch, 0, 0.08);
+    /* Fighter art faces upward before sprite_a() rotates it, so local Y is the
+     * attack axis. Compress local X by a fraction to keep the effect subtle. */
+    double cross_scale = sprite_scale * (1 - stretch * 0.28);
+    double forward_scale = sprite_scale * (1 + stretch);
+    double half_px = fighter_sprite_half(player_scale);
+    double stretch_half_x = 25 * cross_scale;
+    double stretch_half_y = 25 * forward_scale;
     const char *art;
     if (alpha <= 0) {
         return;
@@ -192,12 +200,20 @@ static void draw_fighter_body(double x, double y, double ang, double look, doubl
     }
     art = look_tex(look, punching);
     if (alpha >= 1) {
-        tex(x - half_px, y - half_px, art, sprite_a(ang), sprite_scale);
+        if (stretch > 0.0001) {
+            tex_stretch(x - stretch_half_x, y - stretch_half_y, art, sprite_a(ang), cross_scale, forward_scale);
+        } else {
+            tex(x - half_px, y - half_px, art, sprite_a(ang), sprite_scale);
+        }
         draw_cube_sunlight(x, y, half_px, art, sprite_a(ang), sprite_scale);
     } else {
         /* The shared death collapse fades the fallen fighter out. */
         tex_alpha(x - half_px, y - half_px, art, sprite_a(ang), sprite_scale, alpha);
     }
+}
+
+static void draw_fighter_body(double x, double y, double ang, double look, double punching, double alpha) {
+    draw_fighter_body_stretched(x, y, ang, look, punching, alpha, 0);
 }
 
 /* Draw fighter sprite with optional flat color tint. */

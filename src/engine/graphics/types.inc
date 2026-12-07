@@ -66,6 +66,7 @@ typedef enum {
     DS_CMD_RING,
     DS_CMD_LINE,
     DS_CMD_TEX,
+    DS_CMD_TEX_STRETCH,
     DS_CMD_TEX_REGION,
     DS_CMD_TEX_REGION_ROUND,
     DS_CMD_TEXT,
@@ -109,6 +110,10 @@ typedef struct {
             float x, y, a, sc;
             Texture *tx;
         } tx;
+        struct {
+            float x, y, a, scx, scy;
+            Texture *tx;
+        } txs;
         struct {
             float x, y, a, sc, sx, sy, sw, sh, ox, oy, r;
             Texture *tx;

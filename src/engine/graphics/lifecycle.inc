@@ -329,6 +329,22 @@ void tex(float x, float y, const char *name, float a, float s) {
     p->v.tx.sc = s;
     p->v.tx.tx = t;
 }
+void tex_stretch(float x, float y, const char *name, float a, float sx, float sy) {
+    if (!frame_open)
+        return;
+    Texture *t = load_png(name);
+    if (!t)
+        return;
+    DSCmd *p = push(DS_CMD_TEX_STRETCH);
+    if (!p)
+        return;
+    p->v.txs.x = x + gfx_world_dx;
+    p->v.txs.y = y + gfx_world_dy;
+    p->v.txs.a = a;
+    p->v.txs.scx = sx;
+    p->v.txs.scy = sy;
+    p->v.txs.tx = t;
+}
 /* Draw a source rectangle in a texture while retaining the full texture's
  * rotation centre. This supports small articulated sprite pieces without a
  * second PNG for every attack pose. */

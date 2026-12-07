@@ -282,7 +282,13 @@ static void draw_online(void) {
             double balpha = death_fade_of(FLOOK_REMOTE + i) * death_killer_fade_of(FLOOK_REMOTE + i);
             death_collapse_pose(FLOOK_REMOTE + i, &bxa, &bya, &ra);
             double bpose = fighter_pose_of(FLOOK_REMOTE + i, death_strike_pose(FLOOK_REMOTE + i, punching));
-            draw_fighter_body(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, balpha);
+            double remote_stretch = 0;
+            if (death_active() == 0 && arr_get(remote_punches, rb) > 0 && punch_time > 0.001) {
+                remote_stretch = punch_visual_stretch_for(arr_get(remote_punches, rb + 6),
+                                                           arr_get(remote_punches, rb + 5) / punch_time);
+            }
+            draw_fighter_body_stretched(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, balpha,
+                                        remote_stretch);
             double remote_tint = codecracker_tint_slot(i);
             draw_fighter_tint(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, player_scale,
                               death_tint_alpha(remote_tint, balpha));
@@ -419,8 +425,17 @@ static void touch_game(double x, double y, double action, double id) {
     if (hack_touch(x, y, action, id) == 1) {
         return;
     }
+    /* A charged punch belongs to its original finger and releases even if the
+     * finger slid away from the attack pad before lifting. */
+    if (action == 1 && punch_charge_active == 1 && id == punch_charge_id) {
+        release_punch_charge(id);
+        return;
+    }
     if (action == 3) {
         (void)ui_act_take(id);
+        if (punch_charge_active == 1 && id == punch_charge_id) {
+            cancel_punch_charge();
+        }
         blk_id = -1;
         player_block = 0;
         drop_joy();
@@ -464,9 +479,9 @@ static void touch_game(double x, double y, double action, double id) {
         christmas_pad_throw(x, y);
         return;
     }
-    /* Dispatch combat pad touches: punch, two class supers and the instant
-     * quick dash all fire on press.  ebuC now has two direct pads rather than
-     * a mode toggle. */
+    /* Dispatch combat pad touches: punch begins charging on press; the two
+     * class supers and instant quick dash still fire immediately. ebuC has two
+     * direct pads rather than a mode toggle. */
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         double pr = battle_pad_r() * ui_battle_controls_scale();
         double sr = battle_super_pad_r() * ui_battle_controls_scale();
@@ -505,7 +520,7 @@ static void touch_game(double x, double y, double action, double id) {
         }
         if (action == 0 && dp <= pr) {
             if (game_state == ST_SOLO || game_state == ST_BOSS || online_ready == 1) {
-                fire_punch();
+                begin_punch_charge(id);
             }
             return;
         }
