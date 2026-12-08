@@ -223,8 +223,8 @@ def check_assets() -> None:
         "The enemy should turn visibly before its attack instead of snapping instantly"
     render_source = (game / "combat" / "battle_render.inc").read_text(encoding="utf-8")
     ui_fx_source = (game / "cpp" / "ui_fx.cpp").read_text(encoding="utf-8")
-    assert "kTopShade = 1.08f" in ui_fx_source and "kBottomShade = 0.92f" in ui_fx_source, \
-        "Button gradients should stay subtle instead of splitting into bright and dark halves"
+    assert "kTopShade = 1.16f" in ui_fx_source and "kBottomShade = 0.84f" in ui_fx_source, \
+        "Button gradients should remain visible while staying softer than the old glossy split"
     ui_source = (game / "core" / "ui.inc").read_text(encoding="utf-8")
     assert "ui_purple = RGB(82,110,186);" in ui_source and "ui_purple = RGB(75,42,150);" in ui_source, \
         "New Year buttons should lean violet and ordinary buttons should avoid the old pink cast"

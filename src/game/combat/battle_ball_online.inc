@@ -310,17 +310,24 @@ static void remote_bricks_tick(void) {
 static void draw_remote_bricks(void) {
     int s = 0, k;
     while (s < REMOTE_BRICKS) {
+        double snow_style = ebuc_elf_slot((double)s);
+        uint32_t trail_rgb = snow_style == 1 ? 0x00EAF7FFu : 0x003A8BFFu;
         /* Online opponents' predicted bounce paths stay hidden for the same
          * reason as the bot's: the cheat shows the player's own ball only. */
         for (k = 0; k < BALL_TRAIL; k++) {
             if (rb_trail_a[s][k] > 0) {
                 double a = rb_trail_a[s][k];
                 circle(rb_trail_x[s][k], rb_trail_y[s][k], BALL_RADIUS * (0.12 + 0.45 * a),
-                       ((unsigned)(int)(a * 170) << 24) | 0x003A8BFF);
+                       ((unsigned)(int)(a * 170) << 24) | trail_rgb);
             }
         }
         if (rb_on[s] == 1) {
-            circle(rb_x[s], rb_y[s], BALL_RADIUS, RGB(58,139,255));
+            if (snow_style == 1) {
+                circle(rb_x[s], rb_y[s], BALL_RADIUS + 4, 0x24FFFFFFu);
+                circle(rb_x[s], rb_y[s], BALL_RADIUS, RGB(251,251,251));
+            } else {
+                circle(rb_x[s], rb_y[s], BALL_RADIUS, RGB(58,139,255));
+            }
         }
         if (rb_boom_t[s] > 0) {
             draw_boom_at_r(rb_boom_x[s], rb_boom_y[s], rb_boom_t[s], BALL_BOOM_RADIUS);

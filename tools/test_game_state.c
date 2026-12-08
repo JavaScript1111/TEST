@@ -11157,7 +11157,8 @@ int main(void) {
         event_mode = 0;
         plates_phase = 0;
 
-        /* 3. Elf ebuC custom dispenser sprite + pure monochrome white beam (local and remote). */
+        /* 3. Elf ebuC custom dispenser, white beam, and snow-white Ball
+         * (local, solo bot, and remote online player). */
         assert(strcmp(EBUC_ELF_DESPENSER_TEX, "ebuc_elf_dispenser.png") == 0);
         finished = 0;
         player_class = CLASS_EBUC;
@@ -11176,12 +11177,40 @@ int main(void) {
         assert(last_ground && strcmp(last_ground, EBUC_ELF_DESPENSER_TEX) == 0);
         assert(adm_color_n >= 2);
         assert((adm_colors[0] & 0xFFFFFFu) == 0xFFFFFFu && (adm_colors[1] & 0xFFFFFFu) == 0xFFFFFFu);
-        /* Normal ebuC still uses regular dispenser + green beam. */
+        /* Elf Ball uses the same soft white/snowy palette as a snowball. */
+        ball_reset();
+        ball.active = 1;
+        ball.x = 420;
+        ball.y = 260;
+        ball.trail_x[0] = 390;
+        ball.trail_y[0] = 260;
+        ball.trail_a[0] = 1;
+        adm_reset_log();
+        draw_ball();
+        assert(adm_has_rgb(RGB(251,251,251)) == 1 && adm_has_rgb(0xEAF7FFu) == 1);
+        /* A solo Elf bot gets the same custom white Ball. */
+        game_state = ST_SOLO;
+        enemy_class = CLASS_EBUC;
+        enemy_skin = SKIN_SPECIAL;
+        enemy_ball.active = 1;
+        enemy_ball.x = 450;
+        enemy_ball.y = 280;
+        enemy_ball.trail_x[0] = 470;
+        enemy_ball.trail_y[0] = 280;
+        enemy_ball.trail_a[0] = 1;
+        adm_reset_log();
+        draw_enemy_ball();
+        assert(adm_has_rgb(RGB(251,251,251)) == 1 && adm_has_rgb(0xEAF7FFu) == 1);
+        game_state = ST_ONLINE;
+        /* Normal ebuC still uses the regular dispenser, green beam, and blue Ball. */
         ebuc_skin = SKIN_NORMAL;
         adm_reset_log();
         draw_station();
         assert(last_ground && strcmp(last_ground, DESPENSER_TEX) == 0);
         assert(adm_color_n >= 2 && (adm_colors[0] & 0xFFFFFFu) != 0xFFFFFFu);
+        adm_reset_log();
+        draw_ball();
+        assert(adm_has_rgb(RGB(58,139,255)) == 1 && adm_has_rgb(0x3A8BFFu) == 1);
         arr_set(turret_hp, 0, 0);
         /* Remote Online Elf ebuC also renders custom dispenser + monochrome white beam. */
         stub_net_slot = 0;
@@ -11205,6 +11234,24 @@ int main(void) {
         assert(last_ground && strcmp(last_ground, EBUC_ELF_DESPENSER_TEX) == 0);
         assert(adm_color_n >= 2);
         assert((adm_colors[0] & 0xFFFFFFu) == 0xFFFFFFu && (adm_colors[1] & 0xFFFFFFu) == 0xFFFFFFu);
+        rb_on[1] = 1;
+        rb_x[1] = 410;
+        rb_y[1] = 300;
+        rb_trail_x[1][0] = 390;
+        rb_trail_y[1][0] = 300;
+        rb_trail_a[1][0] = 1;
+        adm_reset_log();
+        draw_remote_bricks();
+        assert(adm_has_rgb(RGB(251,251,251)) == 1 && adm_has_rgb(0xEAF7FFu) == 1);
+        /* The same remote class with its normal skin remains blue. */
+        arr_set(remotes, 1 * remote_fields + 11, SKIN_NORMAL);
+        adm_reset_log();
+        draw_remote_bricks();
+        assert(adm_has_rgb(RGB(58,139,255)) == 1 && adm_has_rgb(0x3A8BFFu) == 1);
+        remote_bricks_reset();
+        ball_reset();
+        enemy_class = CLASS_ORDINARY;
+        enemy_skin = SKIN_NORMAL;
         arr_set(remote_station, 1 * station_fields + 1, 0);
         arr_set(remotes, 1 * remote_fields, 0);
         arr_set(remotes, 1 * remote_fields + 5, 0);
