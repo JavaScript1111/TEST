@@ -212,9 +212,12 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
-            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
-                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
-                punching = 2;
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
+                if (remote_grab_punching(i) == 1) {
+                    punching = 2;
+                } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
+                    punching = 2;
+                }
             }
             double rsh = death_active() == 1 ? 0 : astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
             double sxa = rx + cos(ra) * rsh;
@@ -282,9 +285,14 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
-            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
-                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
-                punching = 2;
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
+                if (remote_grab_punching(i) == 1) {
+                    punching = 2;
+                } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
+                    /* A normal punch wins visually over Astra's active shield,
+                     * matching the immediate local block-pose interruption. */
+                    punching = 2;
+                }
             }
             if (death_killer == DEATH_KILLER_REMOTE && i == death_killer_index) {
                 /* The remote killer walks the last step toward the victim. */

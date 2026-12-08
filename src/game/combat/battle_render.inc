@@ -299,6 +299,12 @@ static double player_punching_now(void) {
 }
 
 static double player_visual_punching(void) {
+    /* A held/released ordinary punch interrupts Astra's block pose
+     * immediately. The shield can keep its gameplay window, but it must not
+     * draw the block sprite over the punch. Counter-Strike keeps its own pose. */
+    if (punch_charge_active == 1 || punch_left > 0 || dash_active > 0) {
+        return 1;
+    }
     if (astra_parry_hit_t > 0 || (class_is_astra(player_class) == 1 && astra_parry_active() == 1)) {
         return 2;
     }
@@ -391,6 +397,9 @@ static double enemy_punching_now(void) {
 }
 
 static double enemy_visual_punching(void) {
+    if (enemy->state == 2 || enemy_dash_active > 0 || enemy_quick_dash_t > 0) {
+        return 1;
+    }
     if (class_is_astra(enemy_class) == 1 && (egrab_parry_t > 0 || enemy_grab_punching() == 1)) {
         return 2;
     }
@@ -499,13 +508,15 @@ static void draw_pad(double cx, double cy, double r, uint32_t col, const char *l
     double visible = ui_battle_controls_scale();
     double alpha = ui_battle_controls_alpha();
     double draw_x = ui_battle_control_x(cx);
-    double p;
     if (visible <= 0.001 || alpha <= 0.001) {
         return;
     }
     r = r * visible;
-    p = button_press_k_round(draw_x - r, cy - r, r * 2, r * 2, r);
-    circle(draw_x, cy, r, ui_alpha_color((uint32_t)shade(col, 1 - PRESS_SHADE * p), alpha));
+    /* Consume the shared press pulse, but keep the action colour stable. All
+     * combat pads now communicate cooldown with the same numeric label rather
+     * than making the held punch uniquely look dark/disabled. */
+    (void)button_press_k_round(draw_x - r, cy - r, r * 2, r * 2, r);
+    circle(draw_x, cy, r, ui_alpha_color(col, alpha));
     ring(draw_x, cy, r, 2, ui_alpha_color(0x000000u, alpha));
     text_in_box(label, draw_x - r, cy - r, r * 2, r * 2, ui_alpha_color(0xFFFFFFu, alpha), scale * visible);
 }

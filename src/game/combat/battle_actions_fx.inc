@@ -61,7 +61,12 @@ static double punch_visual_stretch(void) {
         return 0;
     }
     if (punch_charge_active == 1) {
-        return punch_stretch_max * (0.22 + 0.33 * punch_charge_ratio_for_time(punch_charge_t));
+        /* Charging needs a clear squash-and-stretch tell before release. Keep
+         * its range separate from the shorter impact wobble so stronger hold
+         * feedback does not make the released punch look rubbery. */
+        return punch_charge_stretch_min +
+               (punch_charge_stretch_max - punch_charge_stretch_min) *
+                   punch_charge_ratio_for_time(punch_charge_t);
     }
     if (punch->active == 1 && punch_left > 0 && punch_time > 0.001) {
         return punch_visual_stretch_for(punch_charge_level, 1 - punch_left / punch_time);

@@ -237,13 +237,16 @@ punch_width = 86;
 punch_forward_offset = 19;
 punch_damage = 1.5; /* three 0.5-damage snowballs */
 /* A tap remains the old punch. Holding for 1.25 s reaches +75% damage,
- * a still-small 30 px lunge and a 23 px impact push. */
+ * a 30 px lunge and a clearly visible 48 px impact push. Held deformation is
+ * deliberately stronger than the brief post-release impact wobble. */
 punch_charge_time = 1.25;
 punch_charge_damage_bonus = 0.75;
 punch_lunge_min = 5;
 punch_lunge_bonus = 25;
-punch_knockback_min = 7;
-punch_knockback_bonus = 16;
+punch_knockback_min = 18;
+punch_knockback_bonus = 30;
+punch_charge_stretch_min = 0.08;
+punch_charge_stretch_max = 0.18;
 punch_stretch_max = 0.045;
 joy_speed = 220.8;
 player_scale = 1.8;

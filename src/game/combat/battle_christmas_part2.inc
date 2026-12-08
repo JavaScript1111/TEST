@@ -290,10 +290,11 @@ static void draw_christmas_pad(void) {
     }
     if (xmas_cd > 0) {
         label = ds_num_to_string((double)(floor(xmas_cd + 0.999)));
-        col = 0x6E8CA8u;
         scale = 0.95;
     } else {
         label = tr_snowball();
     }
+    /* Match punch, dash and ability cooldowns: retain the action colour and
+     * replace the label with the rounded-up numeric timer. */
     draw_pad(christmas_pad_x(), christmas_pad_y(), christmas_pad_r(), col, label, scale);
 }

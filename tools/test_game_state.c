@@ -4733,9 +4733,13 @@ static void test_charged_punch(void) {
     joy.dx = joy.dy = joy.ox = joy.oy = 0;
 
     assert(fabs(punch_charge_time - 1.25) < 1e-9);
-    assert(punch_charge_damage_bonus > 0 && punch_lunge_min > 0 && punch_knockback_min > 0);
+    assert(punch_charge_damage_bonus > 0 && punch_lunge_min > 0);
+    assert(fabs(punch_knockback_distance(0) - 18.0) < 1e-9 &&
+           fabs(punch_knockback_distance(1) - 48.0) < 1e-9);
+    assert(fabs(punch_charge_stretch_min - 0.08) < 1e-9 &&
+           fabs(punch_charge_stretch_max - 0.18) < 1e-9);
 
-    /* Press begins a charge, draws the tiny forward-axis stretch, and does not
+    /* Press begins a charge, draws a clear forward-axis stretch, and does not
      * attack until this same finger is released. */
     touch_game(ui_battle_control_x(atk_x), atk_y, 0, 710);
     assert(punch_charge_active == 1 && punch_charge_id == 710 && punch->active == 0);
@@ -4746,7 +4750,11 @@ static void test_charged_punch(void) {
     resolve_fighter_looks();
     stretch_draws = 0;
     draw_player_body_layer();
-    assert(stretch_draws > 0 && last_stretch_y > last_stretch_x);
+    assert(punch_visual_stretch() > 0.13);
+    assert(stretch_draws > 0 && last_stretch_y > last_stretch_x * 1.15);
+    adm_reset_log();
+    draw_controls();
+    assert(adm_has_rgb(0xE94560u) == 1); /* held punch keeps its action colour */
 
     double player_x0 = player->x;
     double enemy_x0 = enemy->x;
@@ -4766,13 +4774,14 @@ static void test_charged_punch(void) {
     draw_controls();
     assert(adm_has_text("1") == 1 && adm_has_text("2") == 1 &&
            adm_has_text("3") == 1 && adm_has_text("4") == 1 && adm_has_text(tr_punch()) == 0);
+    assert(adm_has_rgb(0xE94560u) == 1 && adm_has_rgb(0x1671A8u) == 1);
     player_class = CLASS_ORDINARY;
     punch_cd = saved_punch_cd;
 
     update_game();
     assert(player->x > player_x0);                    /* charged short lunge */
     assert(player->x - player_x0 <= punch_lunge_min + punch_lunge_bonus + 0.5);
-    assert(enemy->x > enemy_x0);                      /* small impact knockback */
+    assert(enemy->x - enemy_x0 > 25);                 /* clearly visible impact knockback */
     assert(enemy->hp < 20 - astra_ability_self_damage()); /* charge raised damage */
 
     /* A quick tap remains the old 1x hit with only the minimum lunge. */
@@ -4853,7 +4862,7 @@ static void test_remote_charged_punch(void) {
     double x0 = player->x;
     tick_remote_punches();
     update_remote_punches();
-    assert(player->hp < 20 - base && player->x > x0);
+    assert(player->hp < 20 - base && player->x - x0 > 40);
 
     clear_remote_punch(1);
     arr_set(remotes, 1 * remote_fields, 0);
@@ -4865,7 +4874,7 @@ static void test_remote_charged_punch(void) {
     screen_h = saved_h;
     dt = saved_dt;
     game_state = saved_state;
-    puts("online charged punch: compatible sequence, scaled damage and small knockback OK");
+    puts("online charged punch: compatible sequence, scaled damage and stronger knockback OK");
 }
 
 /* Run the shared death animation to its end with a fixed step so the
@@ -5823,9 +5832,9 @@ static void test_battle_pass_grey_gifts(void) {
     puts("battle pass: grey next tier, no placeholder shapes on locked tiers");
 }
 
-/* Every control in the game shows its pressed face while the finger rests on
- * it. A button that opens a screen fades out with it, so the pressed face has
- * to be there from the very first frame. */
+/* Menu controls show their pressed face while the finger rests on them. A
+ * button that opens a screen fades out with it, so the pressed face has to be
+ * there from the first frame; combat pads instead keep stable action colours. */
 static void test_button_press_feedback(void) {
     double saved_state = game_state;
     double saved_ground = ground_won;
@@ -5876,18 +5885,20 @@ static void test_button_press_feedback(void) {
     warn_open = saved_warn;
     warn_a = saved_warn_a;
 
-    /* The battle pads answer the finger too: the dash pad turns dark. */
+    /* Combat pads are the deliberate exception: they keep their identifying
+     * action colour while held and use numeric labels for cooldown state. */
     game_state = ST_SOLO;
     player_class = CLASS_ORDINARY;
     punch_cd = 0;
     press_hold_at(draw_controls, blk_x, blk_y, 608);
-    assert(press_has((uint32_t)shade(0x1671A8, 1 - PRESS_SHADE)));
+    assert(press_has(0x1671A8u));
+    assert(press_has((uint32_t)shade(0x1671A8, 1 - PRESS_SHADE)) == 0);
 
     press_points_clear();
     press_pulses_clear();
     ground_won = saved_ground;
     game_state = saved_state;
-    puts("pressed face: every control darkens under the finger");
+    puts("pressed face: menus darken; combat pads keep stable cooldown colours");
 }
 
 /* The Account overlay and its Gifts page own real controls, so they have to
@@ -6826,6 +6837,9 @@ static void test_christmas_snowballs(void) {
     assert(xmas_balls[0].active == 1);
     assert(xmas_cd > 0.99 && xmas_cd < 1.01);
     assert(strcmp(stub_last_snd, "snowball.wav") == 0);
+    adm_reset_log();
+    draw_christmas_pad();
+    assert(adm_has_text("1") == 1 && adm_has_rgb(0x6FA6C7u) == 1);
     snowflake_draws = snowflake_tinted = 0;
     snowflake_tint_scale = 0;
     adm_reset_log();
@@ -10280,8 +10294,14 @@ int main(void) {
         punch->active = 0;
         punch_left = 0;
         punch_cd = 0;
+        assert(player_visual_punching() == 2);
+        begin_punch_charge(79);
+        assert(punch_charge_active == 1 && astra_parry_active() == 1);
+        assert(player_visual_punching() == 1); /* punch immediately interrupts block pose */
+        cancel_punch_charge();
+        assert(player_visual_punching() == 2);
         fire_punch();
-        assert(punch->active == 1);
+        assert(punch->active == 1 && player_visual_punching() == 1);
         /* Pressing punch again immediately during cooldown does NOT queue instant follow-up. */
         fire_punch();
         assert(queued_punch == 0);
@@ -10305,6 +10325,11 @@ int main(void) {
         enemy_class = CLASS_ASTRA;
         enemy_start_astra_parry();
         assert(egrab_parry_t > 0 && enemy_tick_class_abilities() == 0);
+        enemy->state = 0;
+        assert(enemy_visual_punching() == 2);
+        enemy->state = 2;
+        assert(enemy_visual_punching() == 1); /* bot punch interrupts block pose too */
+        enemy->state = 0;
         egrab_parry_t = 0;
 
         for (int f = 0; f < 44; f++)
