@@ -571,7 +571,8 @@ static void pc_render_frame(void) {
                 tex = t->pixels;
                 tw = t->w;
                 th = t->h;
-                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h);
+                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h,
+                                 c->v.tx.strength);
             }
             break;
         }

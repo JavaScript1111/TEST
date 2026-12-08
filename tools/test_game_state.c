@@ -163,6 +163,7 @@ static int snowflake_tinted;
 static int winter_rain_draws;
 static int winter_hail_draws;
 static int sunlight_draws;
+static double sunlight_strengths[16];
 static uint32_t snowflake_tint_color;
 static double snowflake_tint_scale;
 static double snowflake_centres[64];
@@ -637,13 +638,19 @@ void tex_tint(float x, float y, const char *name, float angle, float scale, uint
         }
     }
 }
-void tex_sunlight(float x, float y, const char *name, float angle, float scale) {
+void tex_sunlight_strength(float x, float y, const char *name, float angle, float scale, float strength) {
     (void)x;
     (void)y;
     (void)name;
     (void)angle;
     (void)scale;
+    if (sunlight_draws < (int)(sizeof(sunlight_strengths) / sizeof(sunlight_strengths[0]))) {
+        sunlight_strengths[sunlight_draws] = strength;
+    }
     sunlight_draws++;
+}
+void tex_sunlight(float x, float y, const char *name, float angle, float scale) {
+    tex_sunlight_strength(x, y, name, angle, scale, 1.0f);
 }
 void net_mark_progress_synced(void) {}
 void net_progress_flush(void) {}
@@ -7765,9 +7772,29 @@ int main(void) {
     assert(strcmp(look_tex(fighter_look_of(FLOOK_REMOTE), 1), AZUM_MEME_PUNCH_TEX) == 0);
     stub_login_nick[0] = 0;
     stub_nicks[0][0] = 0;
-    sunlight_draws = 0;
-    draw_fighter_body(120, 90, 0, LOOK_ORDINARY, 0, 1);
-    assert(sunlight_draws == 1);
+    /* Local and solo-enemy fighters share one light path. Plain Ordinary art
+     * gets the same reduced strength on both sides; other looks remain full. */
+    {
+        double saved_state = game_state;
+        game_state = ST_SOLO;
+        player_class = CLASS_ORDINARY;
+        ordinary_gold_skin = SKIN_NORMAL;
+        enemy_class = CLASS_ORDINARY;
+        enemy_skin = SKIN_NORMAL;
+        finished = 0;
+        death_reset();
+        resolve_fighter_look(FLOOK_ME, player_class, current_skin());
+        resolve_fighter_look(FLOOK_BOT, enemy_class, enemy_skin);
+        sunlight_draws = 0;
+        draw_player_body_layer();
+        draw_enemy_body();
+        assert(sunlight_draws == 2);
+        assert(fabs(sunlight_strengths[0] - 0.55) < 1e-6 &&
+               fabs(sunlight_strengths[1] - 0.55) < 1e-6);
+        draw_fighter_body(180, 90, 0, LOOK_AZUM, 0, 1);
+        assert(sunlight_draws == 3 && fabs(sunlight_strengths[2] - 1.0) < 1e-6);
+        game_state = saved_state;
+    }
     assert(remote_fields == 12);
 
     assert(rects_overlap(0, 0, 1, 0, 10, 10, 15, 0, 1, 0, 10, 10) == 1);

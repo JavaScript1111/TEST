@@ -155,7 +155,8 @@ static int ds_vk_build_geometry(void) {
                  * brighten a cube, never the transparent rectangle around it. */
                 pipeline = 2;
                 desc = (const void *)(uintptr_t)t->gpu.desc;
-                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h);
+                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h,
+                                 c->v.tx.strength);
             }
             break;
         }

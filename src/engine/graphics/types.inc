@@ -107,7 +107,7 @@ typedef struct {
             uint32_t c;
         } sec;
         struct {
-            float x, y, a, sc;
+            float x, y, a, sc, strength;
             Texture *tx;
         } tx;
         struct {

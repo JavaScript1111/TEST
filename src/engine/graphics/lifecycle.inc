@@ -412,9 +412,11 @@ void tex_tint(float x, float y, const char *name, float a, float s, uint32_t c) 
     p->v.tx2.tx = t;
     p->v.tx2.c = pack_c(c);
 }
-void tex_sunlight(float x, float y, const char *name, float a, float s) {
-    if (!frame_open)
+void tex_sunlight_strength(float x, float y, const char *name, float a, float s, float strength) {
+    if (!frame_open || !isfinite(strength) || strength <= 0)
         return;
+    if (strength > 1)
+        strength = 1;
     Texture *t = load_png(name);
     if (!t)
         return;
@@ -425,7 +427,12 @@ void tex_sunlight(float x, float y, const char *name, float a, float s) {
     p->v.tx.y = y + gfx_world_dy;
     p->v.tx.a = a;
     p->v.tx.sc = s;
+    p->v.tx.strength = strength;
     p->v.tx.tx = t;
+}
+
+void tex_sunlight(float x, float y, const char *name, float a, float s) {
+    tex_sunlight_strength(x, y, name, a, s, 1.0f);
 }
 
 static uint32_t text_force_white(uint32_t c) {

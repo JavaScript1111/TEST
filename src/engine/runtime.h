@@ -131,6 +131,7 @@ void tex_region_round(float x, float y, const char *name, float angle, float sca
                       float sh, float ox, float oy, float radius);
 void tex_tint(float x, float y, const char *name, float angle, float scale, uint32_t color);
 void tex_sunlight(float x, float y, const char *name, float angle, float scale);
+void tex_sunlight_strength(float x, float y, const char *name, float angle, float scale, float strength);
 void tex_alpha(float x, float y, const char *name, float angle, float scale, double alpha);
 void tex_round(float x, float y, const char *name, float scale, float radius);
 

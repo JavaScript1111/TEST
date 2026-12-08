@@ -165,6 +165,17 @@ static void draw_cube_sunlight(double x, double y, double half_px, const char *n
     tex_sunlight(x - half_px, y - half_px, name, ang, scale);
 }
 
+/* Every fighter receives the same directional light.  The plain, unskinned
+ * Ordinary look keeps a softer highlight so its pale face is not washed out. */
+static double fighter_sunlight_strength(double look) {
+    return look == LOOK_ORDINARY ? 0.55 : 1.0;
+}
+
+static void draw_fighter_sunlight(double x, double y, double half_px, const char *name, double ang, double scale,
+                                   double look) {
+    tex_sunlight_strength(x - half_px, y - half_px, name, ang, scale, fighter_sunlight_strength(look));
+}
+
 /* Combat uses the class's full legacy idle/punch PNG pair.  These sprites
  * belong to fighters only; arena and ground rendering deliberately stay out of
  * this selection path. */
@@ -205,7 +216,7 @@ static void draw_fighter_body_stretched(double x, double y, double ang, double l
         } else {
             tex(x - half_px, y - half_px, art, sprite_a(ang), sprite_scale);
         }
-        draw_cube_sunlight(x, y, half_px, art, sprite_a(ang), sprite_scale);
+        draw_fighter_sunlight(x, y, half_px, art, sprite_a(ang), sprite_scale, look);
     } else {
         /* The shared death collapse fades the fallen fighter out. */
         tex_alpha(x - half_px, y - half_px, art, sprite_a(ang), sprite_scale, alpha);
