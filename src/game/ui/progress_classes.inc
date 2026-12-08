@@ -263,7 +263,8 @@ static const char *skin_name_for(double cls, double skin) {
         return language == 1 ? "Мемный" : "Meme";
     }
     if (cls == CLASS_ASTRA && skin == SKIN_ASTRA_ARCTIC) {
-        return language == 1 ? "Арктическая Астра" : "Arctic Astra";
+        /* The class card already says Astra, so the skin label stays one word. */
+        return language == 1 ? "Арктическая" : "Arctic";
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_GARLAND) {
         return language == 1 ? "Гирлянда" : "Garland";
@@ -274,7 +275,7 @@ static const char *skin_name_for(double cls, double skin) {
         return tr_skin_normal();
     }
     if (cls == CLASS_SANTA) {
-        return language == 1 ? "Арктический Дед Мороз" : "Arctic Santa";
+        return language == 1 ? "Арктический" : "Arctic";
     }
     if (cls == CLASS_ASTRA) {
         return tr_skin_astra();

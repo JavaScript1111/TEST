@@ -11378,8 +11378,12 @@ int main(void) {
     assert(skin_unlocked_for(CLASS_AZUM, SKIN_ASTRA_ARCTIC) == 0);
     assert(class_look(CLASS_AZUM, SKIN_ASTRA_ARCTIC) == LOOK_AZUM);
     assert(class_look(CLASS_ASTRA, SKIN_ASTRA_ARCTIC) == LOOK_ASTRA_ARCTIC);
-    assert(strcmp(skin_name_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC), "Арктическая Астра") == 0);
-    assert(strcmp(skin_name_for(CLASS_SANTA, SKIN_SPECIAL), "Арктический Дед Мороз") == 0);
+    assert(strcmp(skin_name_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC), "Арктическая") == 0);
+    assert(strcmp(skin_name_for(CLASS_SANTA, SKIN_SPECIAL), "Арктический") == 0);
+    language = 0;
+    assert(strcmp(skin_name_for(CLASS_ASTRA, SKIN_ASTRA_ARCTIC), "Arctic") == 0);
+    assert(strcmp(skin_name_for(CLASS_SANTA, SKIN_SPECIAL), "Arctic") == 0);
+    language = 1;
     astra_skin = SKIN_NORMAL;
     ebuc_elf_owned = 0;
     astra_arctic_owned = 0;
