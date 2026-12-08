@@ -42,6 +42,7 @@ def check_firebase_rules() -> None:
     slot = declared(rules["rooms"]["$room"]["players"]["$slot"])
     user = declared(rules["users"]["$nick"])
     banner = declared(rules["banner"])
+    event = declared(rules["event"])
     message = declared(rules["rooms"]["$room"]["chat"]["$msg"])
 
     room = body_keys("room_sync.inc") | body_keys("room_chat.inc") | body_keys("room_threads.inc")
@@ -70,8 +71,8 @@ def check_firebase_rules() -> None:
 
     missing = body_keys("player_api.inc") - message
     assert not missing, f"Chat rules lack fields: {sorted(missing)}"
-    missing = body_keys("room_control.inc") - banner
-    assert not missing, f"Banner rules lack fields: {sorted(missing)}"
+    missing = body_keys("room_control.inc") - banner - event
+    assert not missing, f"Global event/banner rules lack fields: {sorted(missing)}"
 
     ban_write = rules["bans"]["$nick"][".write"]
     assert "newData.exists()" in ban_write
@@ -221,6 +222,12 @@ def check_assets() -> None:
         "enemy->angle = ta;" not in ai_source, \
         "The enemy should turn visibly before its attack instead of snapping instantly"
     render_source = (game / "combat" / "battle_render.inc").read_text(encoding="utf-8")
+    ui_fx_source = (game / "cpp" / "ui_fx.cpp").read_text(encoding="utf-8")
+    assert "kTopShade = 1.08f" in ui_fx_source and "kBottomShade = 0.92f" in ui_fx_source, \
+        "Button gradients should stay subtle instead of splitting into bright and dark halves"
+    ui_source = (game / "core" / "ui.inc").read_text(encoding="utf-8")
+    assert "ui_purple = RGB(82,110,186);" in ui_source and "ui_purple = RGB(75,42,150);" in ui_source, \
+        "New Year buttons should lean violet and ordinary buttons should avoid the old pink cast"
     assert render_source.index("draw_codecracker_fx_local();") < render_source.index("draw_player_body_layer();") and \
         render_source.index("draw_codecracker_fx_enemy();") < render_source.index("draw_enemy_body();"), \
         "Codecracker particles should be rendered behind both fighters"

@@ -32,12 +32,17 @@ static void update_event(void) {
     if (plates_round_on() == 1 && candies_on() == 0) {
         event_mode = 0;
     }
-    event_t = event_t + dt;
-    if (event_t > 100000) {
-        event_t = 0;
+    /* Online clients use the event's shared UTC activation time. This keeps
+     * timed labels, disco animation, and event phase visuals aligned even when
+     * individual Firebase polls arrive on different frames. */
+    if (net_event_ts() > 0 && net_wall_time_ms() >= net_event_ts()) {
+        event_t = clamp((net_wall_time_ms() - net_event_ts()) / 1000.0, 0, 100000);
+    } else {
+        event_t = event_t + dt;
+        if (event_t > 100000) event_t = 0;
     }
     if (event_mode == 1) {
-        disco_t = disco_t + dt;
+        disco_t = event_t;
     } else {
         disco_t = 0;
     }
@@ -90,29 +95,39 @@ static double banner_color_now(const char *name) {
 }
 
 static void update_banner(void) {
+    double ts, at, until, now;
     /* A lobby banner is a live server message; hide it while offline. */
     if (game_state != ST_ONLINE || net_flags_reachable() != 1) {
         banner_t = 0;
         return;
     }
-    double ts = net_banner_ts();
+    ts = net_banner_ts();
     if (ts <= 0) {
         /* Hide banner immediately when cleared on server. */
         banner_t = 0;
         return;
     }
+    at = net_banner_at();
+    until = net_banner_until();
+    now = net_wall_time_ms();
     if (ts != banner_seen_ts) {
         banner_seen_ts = ts;
         banner_t = banner_show_time;
     }
-    if (banner_t > 0) {
-        double before = banner_t;
-        banner_t = tick_down(banner_t);
-        if (before > 0 && banner_t <= 0) {
-            /* Clear server banner node once fade-out completes. */
-            net_banner_clear();
+    if (at > 0 && until > at) {
+        /* New banners have one absolute display window. Poll delay can no
+         * longer give every player a different six-second countdown. */
+        if (now < at || now >= until) {
+            banner_t = 0;
+        } else {
+            banner_t = clamp((until - now) / 1000.0, 0, banner_show_time);
         }
+        return;
     }
+    /* Compatibility with an old server record written before shared UTC
+     * windows existed. It expires locally but is never allowed to clear a
+     * newer banner for the other players. */
+    if (banner_t > 0) banner_t = tick_down(banner_t);
 }
 
 static void draw_banner(void) {

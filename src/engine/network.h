@@ -122,6 +122,8 @@ void net_live_flags_refresh(void);
 /* 1 while Firebase answers the flag poller (offline => ordinary game). */
 double net_flags_reachable(void);
 double net_event(void);
+double net_event_ts(void);
+double net_wall_time_ms(void);
 void net_event_set(double mode);
 double net_player_online(double slot);
 double net_player_x(double slot);
@@ -350,9 +352,12 @@ const char *net_chat_unban_target(const char *msg);
 double net_chat_is_text_cmd(const char *msg);
 const char *net_chat_text_cmd_text(const char *msg);
 const char *net_chat_text_cmd_color(const char *msg);
+#define NET_BANNER_SHOW_MS 6000
 void net_banner_send(const char *text, const char *color);
 void net_banner_clear(void);
 double net_banner_ts(void);
+double net_banner_at(void);
+double net_banner_until(void);
 const char *net_banner_text(void);
 const char *net_banner_color(void);
 

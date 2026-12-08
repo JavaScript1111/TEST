@@ -7,8 +7,10 @@ extern "C" void rect(float x, float y, float w, float h, uint32_t color);
 
 namespace {
 
-constexpr float kTopShade = 1.24f;
-constexpr float kBottomShade = 0.72f;
+// Keep enough depth to read the rounded face without the strong glossy band
+// that made every button look split into a bright top and a dark bottom.
+constexpr float kTopShade = 1.08f;
+constexpr float kBottomShade = 0.92f;
 
 constexpr uint32_t kAlphaMask = 0xFF000000u;
 

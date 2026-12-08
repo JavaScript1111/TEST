@@ -121,9 +121,14 @@ static struct {
     ChatMsg chats[CHAT_MAX];
     int chat_count;
     int event;
+    int event_pending;
+    long long event_at;
+    long long event_pending_at;
     char banner_text[CHAT_TEXT_MAX];
     char banner_color[BANNER_COLOR_MAX];
     long long banner_ts;
+    long long banner_at;
+    long long banner_until;
 } net = {.lock = DS_MUTEX_INIT};
 
 typedef struct {
@@ -163,6 +168,7 @@ static char s_banner_color_ret[BANNER_COLOR_MAX];
 static char s_text_cmd_text_ret[CHAT_TEXT_MAX];
 static char s_text_cmd_color_ret[BANNER_COLOR_MAX];
 static long long now_ms(void);
+static long long wall_ms(void);
 static void lock(void);
 static void unlock(void);
 

@@ -389,6 +389,24 @@ static int run_rooms_parse(const char *dir) {
     snprintf(net.uid, sizeof(net.uid), "self-uid");
     unlock();
     sc.gen = 101;
+    event_local_until_ms = 0;
+    {
+        long long future = wall_ms() + 5000;
+        long long past = wall_ms() - 1000;
+        char event_json[128], banner_json[256];
+        snprintf(event_json, sizeof(event_json), "{\"mode\":5,\"at\":%lld}", future);
+        parse_and_store_event(event_json, 101);
+        assert(net.event == 0 && net.event_pending == 5 && net.event_pending_at == future);
+        snprintf(event_json, sizeof(event_json), "{\"mode\":0,\"at\":%lld}", past);
+        parse_and_store_event(event_json, 101);
+        assert(net.event == 0 && net.event_pending == 5 && net.event_pending_at == future);
+        snprintf(banner_json, sizeof(banner_json),
+                 "{\"ts\":%lld,\"at\":%lld,\"until\":%lld,\"text\":\"sync\",\"color\":\"purple\"}",
+                 past, future, future + NET_BANNER_SHOW_MS);
+        parse_and_store_banner(banner_json, 101);
+        assert(net.banner_ts == past && net.banner_at == future &&
+               net.banner_until == future + NET_BANNER_SHOW_MS);
+    }
     assert(stream_players_chunk(&sc, "", 0) == 1);
     assert(stream_is_live() == 0);
     {

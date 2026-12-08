@@ -42,13 +42,22 @@ def main() -> int:
 
     event = rules["event"]
     event_write = event.get(".write", "")
-    if "<= 7" not in event.get(".validate", "") or event_write.count(OWNER) != 1:
-        return fail("the owner must retain access to all events 0..7")
+    event_mode_rule = event.get("mode", {}).get(".validate", "")
+    event_at_rule = event.get("at", {}).get(".validate", "")
+    if "<= 7" not in event_mode_rule or "1500000000000" not in event_at_rule or \
+       "newData.child('at').val() > data.child('at').val()" not in event.get(".validate", "") or \
+       event_write.count(OWNER) != 1:
+        return fail("the owner must retain ordered, scheduled access to all events 0..7")
     if QWERTY not in event_write:
         return fail("qwerty must be able to launch every validated event 0..7")
     for node in ("banner", "reports"):
         if OWNER not in json.dumps(rules[node]):
             return fail(f"{node} lost its owner maintenance access")
+    banner = rules["banner"]
+    if "['ts','at','until','text','color']" not in banner.get(".validate", "") or \
+       "newData.child('ts').val() > data.child('ts').val()" not in banner.get(".validate", "") or \
+       "until" not in banner or "at" not in banner:
+        return fail("online banners need one shared scheduled display window")
     if OWNER not in rules["bans"]["$nick"][".write"]:
         return fail("the owner must retain ban cleanup access")
 

@@ -1014,11 +1014,19 @@ static double stub_bp_tier = 3;
 double net_battle_pass_tier(void) { return stub_link == 1 ? stub_bp_tier : 0; }
 void net_live_flags_refresh(void) { stub_live_refreshes++; }
 double net_flags_reachable(void) { return stub_link; }
+static long stub_wall_clock;
 static double stub_banner_ts;
+static double stub_banner_at;
+static double stub_banner_until;
 double net_banner_ts(void) { return stub_banner_ts; }
+double net_banner_at(void) { return stub_banner_at; }
+double net_banner_until(void) { return stub_banner_until; }
 void net_banner_clear(void) { stub_banner_ts = 0; }
 static double stub_event_mode;
+static double stub_event_ts;
 double net_event(void) { return stub_event_mode; }
+double net_event_ts(void) { return stub_event_ts; }
+double net_wall_time_ms(void) { return (double)stub_wall_clock * 1000.0; }
 void net_event_set(double mode) { stub_event_mode = mode; }
 double net_load_cups(void) { return 0; }
 double net_load_candies(void) { return 0; }
@@ -1136,7 +1144,6 @@ int net_fs_write_fd(int fd, const void *data, int len) { (void)fd; (void)data; (
 void net_fs_close_fd(int fd) { if (fd >= 0) stub_fs_closed++; }
 /* Wall clock: the New Year countdown needs a real date, so the harness pins
  * one and the test can move it. */
-static long stub_wall_clock;
 long ds_wall_clock(void) { return stub_wall_clock; }
 void ds_assets_pack_dir(const char *dir) { (void)dir; }
 int ds_assets_reload_textures(void) { return 0; }
@@ -3350,7 +3357,7 @@ static void test_punch_and_packs_regressions(void) {
     stub_christmas = 1;
     apply_theme();
     assert(winter_theme_on() == 1 && (uint32_t)card_bg == RGB(30,65,92) &&
-           (uint32_t)ui_purple == RGB(62,127,181));
+           (uint32_t)ui_purple == RGB(82,110,186));
     adm_reset_log();
     ground_fills = 0;
     draw_packs();
@@ -3361,7 +3368,7 @@ static void test_punch_and_packs_regressions(void) {
         }
     }
     for (int i = 0; i < stub_gradient_n && i < STUB_GRADIENT_MAX; i++) {
-        if ((stub_gradient_colors[i] & 0xFFFFFFu) == RGB(62,127,181)) {
+        if ((stub_gradient_colors[i] & 0xFFFFFFu) == RGB(82,110,186)) {
             icy_selection = 1;
         }
     }
@@ -7050,7 +7057,7 @@ static void test_admin_theme_clears_christmas(void) {
     assert(christmas_music_active() == 1 && christmas_snowballs_on() == 1);
     assert(candies_on() == 1);
     apply_theme();
-    assert((uint32_t)ui_purple == 0x3E7FB5u);
+    assert((uint32_t)ui_purple == RGB(82,110,186));
     adm_reset_log();
     draw_lobby();
     assert(adm_has_text(tr_christmas_banner()) == 1);
@@ -7071,7 +7078,7 @@ static void test_admin_theme_clears_christmas(void) {
     assert(christmas_snow_under_notice_active() == 0);
     assert(strcmp(arena_ground_tex(), GRASS) == 0);
     assert(strcmp(tr_theme_label(), "Тема: Обычная") == 0);
-    assert((uint32_t)ui_purple == 0x5F10A0u);
+    assert((uint32_t)ui_purple == RGB(75,42,150));
     game_state = ST_LOBBY;
     adm_reset_log();
     draw_lobby();
@@ -7095,7 +7102,7 @@ static void test_admin_theme_clears_christmas(void) {
     apply_theme();
     assert(active_theme_mode() == 1 && winter_theme_on() == 1);
     assert(christmas_active() == 1 && christmas_snowballs_on() == 1);
-    assert(candies_on() == 1 && (uint32_t)ui_purple == 0x3E7FB5u);
+    assert(candies_on() == 1 && (uint32_t)ui_purple == RGB(82,110,186));
 
     /* A guest selects New Year while it is locked: the button is grey and
      * selected, but the game still draws the ordinary theme. */
@@ -7108,7 +7115,7 @@ static void test_admin_theme_clears_christmas(void) {
     assert(active_theme_mode() == 1 && winter_theme_on() == 0);
     assert(christmas_active() == 0 && strcmp(arena_ground_tex(), GRASS) == 0);
     assert(strcmp(tr_theme_label(), "Тема: Новогодняя (недоступна)") == 0);
-    assert((uint32_t)ui_purple == 0x5F10A0u);
+    assert((uint32_t)ui_purple == RGB(75,42,150));
     game_state = ST_MODES;
     adm_reset_log();
     draw_modes();
@@ -7129,7 +7136,7 @@ static void test_admin_theme_clears_christmas(void) {
     stub_christmas = 1;
     assert(winter_theme_on() == 1 && christmas_active() == 1);
     apply_theme();
-    assert((uint32_t)ui_purple == 0x3E7FB5u);
+    assert((uint32_t)ui_purple == RGB(82,110,186));
 
     stub_link = saved_link;
     stub_login_status = saved_login;
@@ -7561,6 +7568,53 @@ static void test_two_super_kits(void) {
     puts("two supers: smaller circular text pads and direct class actions OK");
 }
 
+static void test_shared_global_timing(void) {
+    double saved_state = game_state, saved_link = stub_link, saved_event = stub_event_mode;
+    double saved_event_ts = stub_event_ts, saved_banner_ts = stub_banner_ts;
+    double saved_banner_at = stub_banner_at, saved_banner_until = stub_banner_until;
+    long saved_wall = stub_wall_clock;
+
+    game_state = ST_ONLINE;
+    stub_link = 1;
+    stub_banner_ts = 42;
+    stub_banner_at = 100000;
+    stub_banner_until = 106000;
+    banner_seen_ts = 0;
+    banner_t = 0;
+    stub_wall_clock = 99;
+    update_banner();
+    assert(banner_t == 0); /* scheduled, but not visible early */
+    stub_wall_clock = 100;
+    update_banner();
+    assert(fabs(banner_t - 6) < 1e-9);
+    stub_wall_clock = 103;
+    update_banner();
+    assert(fabs(banner_t - 3) < 1e-9);
+    stub_wall_clock = 106;
+    update_banner();
+    assert(banner_t == 0 && stub_banner_ts == 42); /* no client clears it for everyone */
+
+    stub_event_mode = 1;
+    stub_event_ts = 100000;
+    stub_wall_clock = 103;
+    event_t = 0;
+    disco_t = 0;
+    update_event();
+    assert(fabs(event_t - 3) < 1e-9 && fabs(disco_t - 3) < 1e-9);
+
+    game_state = saved_state;
+    stub_link = saved_link;
+    stub_event_mode = saved_event;
+    stub_event_ts = saved_event_ts;
+    stub_banner_ts = saved_banner_ts;
+    stub_banner_at = saved_banner_at;
+    stub_banner_until = saved_banner_until;
+    stub_wall_clock = saved_wall;
+    banner_t = 0;
+    banner_seen_ts = 0;
+    puts("global timing: banners and events share one online UTC window");
+}
+
 /* Result panels use the same rounded gradient face as buttons. */
 static void assert_result_card_gradient(double result, uint32_t face) {
     finished = result;
@@ -7584,6 +7638,7 @@ int main(void) {
     assert(player->hp == class_base_hp_for(CLASS_ORDINARY) &&
            enemy->hp == class_base_hp_for(CLASS_ORDINARY));
     assert(class_level_tbl && remote_punches && plates_candies && flake_cache);
+    test_shared_global_timing();
 
     /* English is the fresh-install language; Settings can cycle to Russian. */
     assert(language == 0);
@@ -8628,24 +8683,24 @@ int main(void) {
         stub_link = 0;
         stub_christmas = 0;
         apply_theme();
-        assert((uint32_t)result_face_color() == 0xD4508Au);
-        assert_result_card_gradient(1, 0xD4508Au);
-        assert_result_card_gradient(2, 0xD4508Au);
+        assert((uint32_t)result_face_color() == RGB(174,82,132));
+        assert_result_card_gradient(1, RGB(174,82,132));
+        assert_result_card_gradient(2, RGB(174,82,132));
 
         new_theme = 1;
         apply_theme();
-        assert((uint32_t)result_face_color() == 0x5F10A0u);
-        assert_result_card_gradient(1, 0x5F10A0u);
-        assert_result_card_gradient(2, 0x5F10A0u);
+        assert((uint32_t)result_face_color() == RGB(75,42,150));
+        assert_result_card_gradient(1, RGB(75,42,150));
+        assert_result_card_gradient(2, RGB(75,42,150));
 
         theme_mode = 1;
         theme_chosen = 1;
         stub_link = 1;
         stub_christmas = 1;
         apply_theme();
-        assert((uint32_t)result_face_color() == RGB(62,127,181));
-        assert_result_card_gradient(1, RGB(62,127,181));
-        assert_result_card_gradient(2, RGB(62,127,181));
+        assert((uint32_t)result_face_color() == RGB(82,110,186));
+        assert_result_card_gradient(1, RGB(82,110,186));
+        assert_result_card_gradient(2, RGB(82,110,186));
 
         stub_link = saved_link;
         stub_christmas = saved_christmas;
@@ -9778,14 +9833,14 @@ int main(void) {
         assert(stub_theme_chosen_saved == 1);   /* the choice is persisted */
         assert(winter_theme_on() == 0);         /* locked while seasonal flag is off */
         assert(strcmp(tr_theme_label(), "Theme: New Year (locked)") == 0);
-        assert((uint32_t)ui_purple == 0x5F10A0u);
+        assert((uint32_t)ui_purple == RGB(75,42,150));
         press_points_clear();
         logic_touch(tx, ty, 0, 21);
         assert(theme_mode == 1);
         logic_touch(tx, ty, 1, 21);
         assert(theme_mode == 0);   /* only ordinary and New Year remain */
         assert(strcmp(tr_theme_label(), "Theme: Ordinary") == 0);
-        assert((uint32_t)ui_purple == 0x5F10A0u);
+        assert((uint32_t)ui_purple == RGB(75,42,150));
         press_points_clear();
         press_points_clear();
         /* Enabling the holiday flag unlocks the New Year theme. */
@@ -9794,7 +9849,7 @@ int main(void) {
         apply_theme();
         assert(winter_theme_on() == 1 && christmas_active() == 1);
         assert(strcmp(tr_theme_label(), "Theme: New Year") == 0);
-        assert((uint32_t)ui_purple == 0x3E7FB5u);
+        assert((uint32_t)ui_purple == RGB(82,110,186));
         stub_christmas = 0;
         apply_theme();
         t_dir = 0;

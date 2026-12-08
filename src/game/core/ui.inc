@@ -330,20 +330,21 @@ static void outline_arc(double cx, double cy, double rr, double t, uint32_t c, d
 /* Apply active UI color palette (new purple theme vs classic rose theme). */
 static void apply_theme(void) {
     if (active_theme_mode() == 1 && winter_theme_on() == 1) {
-        /* New Year: frosty blue. */
-        ui_purple = RGB(62,127,181);
+        /* New Year: frosty blue-violet rather than plain cyan-blue. */
+        ui_purple = RGB(82,110,186);
         bg_screen = 0x102A40;
         bg_gradient_bottom = 0x2C5A78;
         card_bg = RGB(30,65,92);
-        card_ring = RGB(143,200,232);
+        card_ring = RGB(153,184,231);
     } else if (new_theme == 1) {
-        ui_purple = RGB(95,16,160);
+        /* Ordinary controls use a muted violet with less magenta/pink. */
+        ui_purple = RGB(75,42,150);
         bg_screen = 0x1A1A2E;
         bg_gradient_bottom = 0x4A2E82;
         card_bg = RGB(42,42,64);
         card_ring = RGB(90,90,120);
     } else {
-        ui_purple = RGB(212,80,138);
+        ui_purple = RGB(174,82,132);
         bg_screen = RGB(58,21,48);
         bg_gradient_bottom = 0x4A2E82;
         card_bg = RGB(68,32,58);
