@@ -5,7 +5,10 @@
 #include <limits.h>
 
 #define SND_RATE 44100
-#define SND_MAX_SOUNDS 16
+/* Core music, ambient beds and the expanded set of distinct ability effects
+ * can coexist in one session. Sixteen slots made lazy-loaded duel music fail
+ * after startup had already filled the mixer with combat sounds. */
+#define SND_MAX_SOUNDS 32
 #define SND_VOICES 8
 #define SND_MAX_BYTES (64u << 20)
 

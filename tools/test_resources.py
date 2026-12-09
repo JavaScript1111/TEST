@@ -370,6 +370,14 @@ def check_assets() -> None:
     for asset in required:
         assert asset.is_file(), f"Missing asset: {asset.relative_to(ROOT)}"
 
+    # The complete runtime set is 17 distinct ability sounds, one UI click,
+    # two lobby themes, two ambient beds, disco, and Eclipse Of Two. Keep room
+    # for all 24 so lazy-loaded duel music cannot disappear after SFX preload.
+    mixer = (ROOT / "src" / "engine" / "audio" / "decode_mixer.inc").read_text(encoding="utf-8")
+    sound_slots = re.search(r"#define\s+SND_MAX_SOUNDS\s+(\d+)", mixer)
+    assert sound_slots and int(sound_slots.group(1)) >= 24, \
+        "The audio mixer has too few slots for all effects and Eclipse Of Two"
+
     manifest = (ROOT / "platform" / "android" / "AndroidManifest.xml").read_text(encoding="utf-8")
     activity = (ROOT / "platform" / "android" / "java" / "com" / "cb4" / "GameActivity.java").read_text(encoding="utf-8")
     workflow = (ROOT / ".github" / "workflows" / "main.yml").read_text(encoding="utf-8")

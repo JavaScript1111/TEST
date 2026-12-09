@@ -2846,6 +2846,10 @@ static void test_battle_intro(void) {
         update_eclipse_music();
     }
     assert(eclipse_loop_calls == 1 && fabs(eclipse_music_level - 1) < 1e-9);
+    assert(eclipse_music_blocks() == 1);
+    game_state = ST_BOSS;
+    assert(eclipse_should_play() == 1 && ambient_allowed() == 0);
+    game_state = ST_SOLO;
     event_mode = 1;
     assert(eclipse_should_play() == 0);
     for (int i = 0; i < 5; i++) {
@@ -8276,7 +8280,11 @@ int main(void) {
      * 2 XP once, three battles make Rank 1, and characters progress alone. */
     {
         int fight;
+        double saved_language = language;
         memset(stub_class_rank_xp, 0, sizeof(stub_class_rank_xp));
+        ach_toast_bit = 0;
+        ach_toast_t = 0;
+        rank_toast_t = 0;
         game_state = ST_SOLO;
         player_class = CLASS_ASTRA;
         cheat_stain = 0;
@@ -8289,13 +8297,33 @@ int main(void) {
         }
         assert(stub_class_rank_xp[(int)CLASS_ASTRA] == 6);
         assert(class_rank_of(CLASS_ASTRA) == 1);
+        assert(rank_toast_class == CLASS_ASTRA && rank_toast_value == 1 && rank_toast_t == ACH_TOAST_DURATION);
         assert(stub_class_rank_xp[(int)CLASS_ORDINARY] == 0);
+
+        /* Achievement and Rank use one queued banner that slides from the top.
+         * Achievement has priority; Rank appears as soon as it has finished. */
+        language = 1;
+        show_achievement_toast(ACH_FIRST_WIN);
+        ach_toast_t = ACH_TOAST_DURATION - ACH_TOAST_FADE_IN;
+        adm_reset_log();
+        draw_achievement_toast();
+        assert(adm_has_text("Достижение выполнено") == 1 && adm_has_text("Ранг повышен") == 0);
+        ach_toast_t = 0;
+        rank_toast_t = ACH_TOAST_DURATION - ACH_TOAST_FADE_IN;
+        adm_reset_log();
+        draw_achievement_toast();
+        assert(adm_has_text("Ранг повышен") == 1 && adm_has_text("Астра — Ранг 1") == 1);
+
         stub_class_rank_xp[(int)CLASS_ASTRA] = 599;
         finished = 0;
         cups_awarded = 0;
         finish_game(2);
         assert(stub_class_rank_xp[(int)CLASS_ASTRA] == 600);
         assert(class_rank_of(CLASS_ASTRA) == 100);
+        assert(rank_toast_value == 100);
+        language = saved_language;
+        ach_toast_t = 0;
+        rank_toast_t = 0;
     }
 
     /* Flawless victory requires full health and no incoming hit. */
@@ -10248,9 +10276,9 @@ int main(void) {
         enemy_apply_damage_at(4.0, 400, 400);
         assert(fabs(enemy->hp - 16.0) < 1e-9);
 
-        /* 2a) Astra super activates immediately on press as a 0.4 s purple shield
-         *     with zero slowdown (normal walk speed and normal punch allowed);
-         *     expiring unhit starts cooldown without unlocking Strike. */
+        /* 2a) Astra super activates immediately on press as a 0.7 s purple shield
+         *     with zero slowdown. Starting a normal punch cancels both the
+         *     shield state and its block pose, then starts the miss cooldown. */
         screen_w = 1080;
         screen_h = 1920;
         atk_x = screen_w - 132;
@@ -10296,10 +10324,17 @@ int main(void) {
         punch_cd = 0;
         assert(player_visual_punching() == 2);
         begin_punch_charge(79);
-        assert(punch_charge_active == 1 && astra_parry_active() == 1);
-        assert(player_visual_punching() == 1); /* punch immediately interrupts block pose */
+        assert(punch_charge_active == 1 && astra_parry_active() == 0 && astra_parry_t == 0);
+        assert(fabs(astra_cd - astra_grab_miss_cd) < 1e-9);
+        assert(player_visual_punching() == 1); /* punch immediately cancels the block pose */
+        resolve_fighter_looks();
+        {
+            double look = fighter_look_of(FLOOK_ME);
+            double pose = fighter_pose_of(FLOOK_ME, player_visual_punching());
+            assert(pose == 1 && strcmp(look_tex(look, pose), look_punch_tex(look)) == 0);
+        }
         cancel_punch_charge();
-        assert(player_visual_punching() == 2);
+        assert(player_visual_punching() == 0); /* canceled block does not return */
         fire_punch();
         assert(punch->active == 1 && player_visual_punching() == 1);
         /* Pressing punch again immediately during cooldown does NOT queue instant follow-up. */
@@ -10311,8 +10346,7 @@ int main(void) {
         assert(astra_grab_ready_t == 0);
         stub_circle_color = 0;
         draw_purple_guard(player->x, player->y, astra_parry_active(), player_scale);
-        assert(stub_circle_color == 0x38B35CFF);
-        assert(fabs(adm_last_circle_r - 25 * cube_scale * player_scale * 1.75 * 0.90) < 1e-4);
+        assert(stub_circle_color == 0);
         /* Dash activates attack sprite for both player and bot Azum. */
         dash_active = 1;
         assert(player_punching_now() == 1);
@@ -10321,21 +10355,28 @@ int main(void) {
         assert(enemy_punching_now() == 1);
         enemy_dash_active = 0;
 
-        /* Bot Astra also keeps acting while its purple block slows walk by 10%. */
+        /* Bot Astra follows the same rule: committing to a normal punch ends
+         * its purple block instead of attacking with the block sprite. */
         enemy_class = CLASS_ASTRA;
+        enemy->x = 500;
+        enemy->y = 400;
+        player->x = 400;
+        player->y = 400;
         enemy_start_astra_parry();
         assert(egrab_parry_t > 0 && enemy_tick_class_abilities() == 0);
         enemy->state = 0;
         assert(enemy_visual_punching() == 2);
+        assert(start_enemy_attack() == 1 && egrab_parry_t == 0 && enemy->state == 5);
         enemy->state = 2;
-        assert(enemy_visual_punching() == 1); /* bot punch interrupts block pose too */
+        assert(enemy_visual_punching() == 1);
         enemy->state = 0;
-        egrab_parry_t = 0;
 
-        for (int f = 0; f < 44; f++)
+        {
+            double canceled_cd = astra_cd;
             tick_astra();
-        assert(astra_parry_t == 0 && astra_grab_ready_t == 0 && astra_state == 0);
-        assert(fabs(astra_cd - astra_grab_miss_cd) < 0.05);
+            assert(astra_parry_t == 0 && astra_grab_ready_t == 0 && astra_state == 0);
+            assert(astra_cd < canceled_cd && astra_cd > 0);
+        }
         touch_game(atk2_x, atk2_y, 1, 7);
 
         /* 2b) Blocking >=1 hit absorbs 100% of damage + stun, waits 0.42 s before

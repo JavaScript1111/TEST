@@ -7,12 +7,25 @@ static double class_rank_of(double cls) {
     return clamp(floor(net_load_class_rank_xp(cls) / 6), 0, 100);
 }
 
+static void show_rank_toast(double cls, double rank) {
+    rank_toast_class = cls;
+    rank_toast_value = rank;
+    rank_toast_t = ACH_TOAST_DURATION;
+}
+
 static void award_class_rank_xp(double cls) {
+    double old_rank;
     double xp;
+    double new_rank;
     if (cls != CLASS_ORDINARY && cls != CLASS_AZUM && cls != CLASS_SANTA && cls != CLASS_EBUC &&
         cls != CLASS_ASTRA && cls != CLASS_CODECRACKER && cls != CLASS_IZUM) return;
-    xp = net_load_class_rank_xp(cls) + 2;
-    net_save_class_rank_xp(cls, clamp(xp, 0, 600));
+    old_rank = class_rank_of(cls);
+    xp = clamp(net_load_class_rank_xp(cls) + 2, 0, 600);
+    net_save_class_rank_xp(cls, xp);
+    new_rank = clamp(floor(xp / 6), 0, 100);
+    if (new_rank > old_rank) {
+        show_rank_toast(cls, new_rank);
+    }
 }
 
 static double class_unlocked_of(double cls) { return arr_get(class_unlocked_tbl, cls); }

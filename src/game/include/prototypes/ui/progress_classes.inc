@@ -1,4 +1,7 @@
 static double class_level_of(double cls);
+static double class_rank_of(double cls);
+static void show_rank_toast(double cls, double rank);
+static void award_class_rank_xp(double cls);
 static double class_unlocked_of(double cls);
 static double class_owned_of(double cls);
 static void set_class_owned(double cls, double owned);

@@ -30,6 +30,7 @@ static void cancel_punch_charge(void) {
 
 static void start_punch_with_charge(double level) {
     level = clamp(level, 0, 1);
+    astra_cancel_parry_for_punch();
     punch->x = player->x;
     punch->y = player->y;
     punch->dx = cos(player->angle);
@@ -81,6 +82,7 @@ static void begin_punch_charge(double id) {
         ultimate_visual_busy() == 1 || punch_charge_active == 1) {
         return;
     }
+    astra_cancel_parry_for_punch();
     punch_charge_active = 1;
     punch_charge_id = id;
     punch_charge_t = 0;

@@ -27,6 +27,12 @@ static double start_enemy_attack(void) {
     if (enemy_can_hit_player() == 0) {
         return 0;
     }
+    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
+        egrab_parry_t = 0;
+        if (egrab_unlock_t <= 0 && egrab_ready_t <= 0 && egrab_state == 0) {
+            enemy_super_cd = fmax(enemy_super_cd, astra_grab_miss_cd);
+        }
+    }
     double turn = fabs(enemy_angle_delta(ta, enemy->angle));
     double speed = enemy_attack_turn_speed > 0 ? enemy_attack_turn_speed : 1;
     enemy->state = 5; /* visible turning windup before the punch */

@@ -1,4 +1,4 @@
-/* Startup notices, achievement toast, and battle FPS counter. */
+/* Startup notices, achievement/Rank banners, and battle FPS counter. */
 
 static void update_warning(void) {
     if (warn_open != 1) {
@@ -51,8 +51,16 @@ static void update_studio(void) {
     }
 }
 
+static char rank_toast_text_buf[128];
+
+/* Achievement notices have priority. If a fight also raises Rank, the Rank
+ * banner waits and then uses the same top slide instead of covering it. */
 static void tick_achievement_toast(void) {
-    ach_toast_t = tick_down(ach_toast_t);
+    if (ach_toast_t > 0) {
+        ach_toast_t = tick_down(ach_toast_t);
+        return;
+    }
+    rank_toast_t = tick_down(rank_toast_t);
 }
 
 static const char *achievement_toast_text(void) {
@@ -75,15 +83,18 @@ static const char *achievement_toast_text(void) {
     return tr_achievement_legends();
 }
 
-static void draw_achievement_toast(void) {
-    if (ach_toast_bit <= 0 || ach_toast_t <= 0) {
-        return;
-    }
-    double elapsed = ACH_TOAST_DURATION - ach_toast_t;
+static const char *rank_toast_text(void) {
+    snprintf(rank_toast_text_buf, sizeof(rank_toast_text_buf), "%s — %s %d",
+             class_name_of(rank_toast_class), language == 1 ? "Ранг" : "Rank", (int)rank_toast_value);
+    return rank_toast_text_buf;
+}
+
+static void draw_top_progress_toast(const char *head, const char *body, double timer, uint32_t color) {
+    double elapsed = ACH_TOAST_DURATION - timer;
     double w = fit_w(460);
-    double h = 70;
+    double h = 72;
     double x = center_x(w);
-    double home_y = 64;
+    double home_y = 20;
     double off = home_y + h + 8;
     double y = home_y;
     if (elapsed < ACH_TOAST_FADE_IN) {
@@ -97,11 +108,9 @@ static void draw_achievement_toast(void) {
     if (y + h <= 0) {
         return;
     }
-    roundrect(x, y, w, h, btn_radius, ui_purple);
-    const char *head = tr_achievement_toast_title();
-    const char *body = achievement_toast_text();
-    double hs = 0.42;
-    double bs = 0.62;
+    roundrect(x, y, w, h, btn_radius, color);
+    double hs = fit_text_scale(head, w - 28, 0.42);
+    double bs = fit_text_scale(body, w - 28, 0.62);
     double gap = 6;
     double hh = text_ink_height(head) * hs;
     double ht = text_ink_top(head) * hs;
@@ -110,6 +119,17 @@ static void draw_achievement_toast(void) {
     double top = y + (h - hh - gap - bh) / 2;
     ctext_scaled(head, top - ht, text_color, hs);
     ctext_scaled(body, top + hh + gap - bt, text_color, bs);
+}
+
+static void draw_achievement_toast(void) {
+    if (ach_toast_bit > 0 && ach_toast_t > 0) {
+        draw_top_progress_toast(tr_achievement_toast_title(), achievement_toast_text(), ach_toast_t, ui_purple);
+        return;
+    }
+    if (rank_toast_t > 0) {
+        draw_top_progress_toast(language == 1 ? "Ранг повышен" : "Rank up", rank_toast_text(), rank_toast_t,
+                                0xB47A2Au);
+    }
 }
 
 
