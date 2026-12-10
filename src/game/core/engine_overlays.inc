@@ -84,7 +84,9 @@ static const char *achievement_toast_text(void) {
 }
 
 static const char *rank_toast_text(void) {
-    snprintf(rank_toast_text_buf, sizeof(rank_toast_text_buf), "%s — %s %d",
+    /* Keep this separator ASCII-only: the active game font used to render the
+     * em dash as a question mark ("Астра ? Ранг 1"). */
+    snprintf(rank_toast_text_buf, sizeof(rank_toast_text_buf), "%s %s %d",
              class_name_of(rank_toast_class), language == 1 ? "Ранг" : "Rank", (int)rank_toast_value);
     return rank_toast_text_buf;
 }
@@ -127,8 +129,10 @@ static void draw_achievement_toast(void) {
         return;
     }
     if (rank_toast_t > 0) {
+        /* Rank uses the same regular progress-banner colour as achievements
+         * and levels instead of the old orange special case. */
         draw_top_progress_toast(language == 1 ? "Ранг повышен" : "Rank up", rank_toast_text(), rank_toast_t,
-                                0xB47A2Au);
+                                ui_purple);
     }
 }
 

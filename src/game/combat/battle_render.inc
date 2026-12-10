@@ -305,7 +305,13 @@ static double player_visual_punching(void) {
     if (punch_charge_active == 1 || punch_left > 0 || dash_active > 0) {
         return 1;
     }
-    if (astra_parry_hit_t > 0 || (class_is_astra(player_class) == 1 && astra_parry_active() == 1)) {
+    /* The active parry uses Astra's block sprite. Once the player launches
+     * the unlocked counterattack, switch to the real punch sprite instead of
+     * continuing to attack with the block animation. */
+    if (astra_parry_hit_t > 0) {
+        return 1;
+    }
+    if (class_is_astra(player_class) == 1 && astra_parry_active() == 1) {
         return 2;
     }
     return player_punching_now();
@@ -400,8 +406,12 @@ static double enemy_visual_punching(void) {
     if (enemy->state == 2 || enemy_dash_active > 0 || enemy_quick_dash_t > 0) {
         return 1;
     }
-    if (class_is_astra(enemy_class) == 1 && (egrab_parry_t > 0 || enemy_grab_punching() == 1)) {
+    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
         return 2;
+    }
+    /* Bot counterattacks use the punch sprite, matching the local Astra. */
+    if (class_is_astra(enemy_class) == 1 && enemy_grab_punching() == 1) {
+        return 1;
     }
     return enemy_punching_now();
 }

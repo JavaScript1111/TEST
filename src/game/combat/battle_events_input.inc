@@ -214,7 +214,7 @@ static void draw_online(void) {
             }
             if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
                 if (remote_grab_punching(i) == 1) {
-                    punching = 2;
+                    punching = 1;
                 } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
                     punching = 2;
                 }
@@ -287,10 +287,10 @@ static void draw_online(void) {
             }
             if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
                 if (remote_grab_punching(i) == 1) {
-                    punching = 2;
+                    /* The counterattack is a hit, not a continuation of the
+                     * block pose published before it. */
+                    punching = 1;
                 } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
-                    /* A normal punch wins visually over Astra's active shield,
-                     * matching the immediate local block-pose interruption. */
                     punching = 2;
                 }
             }

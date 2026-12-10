@@ -3028,9 +3028,9 @@ static void test_azum_buff(void) {
     assert(fabs(player_santa_super_damage() - santa_super_damage * PLAYER_SANTA_SUPER_DAMAGE_MULT) < 1e-9);
     assert(fabs(enemy_class_punch_damage_for(CLASS_SANTA, 0) - santa_damage) < 1e-9);
     assert(strcmp(tr_class_azum(), "@z&m") == 0);
-    assert(strcmp(tr_class_azum_desc(), "Суббота-17") == 0);
+    assert(strcmp(tr_class_azum_desc(), ">_<") == 0);
     language = 0;
-    assert(strcmp(tr_class_azum_desc(), "Saturday-17") == 0);
+    assert(strcmp(tr_class_azum_desc(), ">_<") == 0);
     /* Second Life is a deliberate second-super action.  Defeat no longer
      * resurrects Azum automatically, even while the live buff is enabled. */
     player->hp = player->max_hp * 0.25;
@@ -3055,7 +3055,7 @@ static void test_azum_buff(void) {
     assert(fabs(player->max_hp - azum_hp * round_hp_mult()) < 1e-9);
     assert(fabs(enemy->max_hp - azum_hp * round_hp_mult()) < 1e-9);
     assert(strcmp(tr_class_azum(), "Azum") == 0);
-    assert(strcmp(tr_class_azum_desc(), "Lived once, buried twice...") == 0);
+    assert(strcmp(tr_class_azum_desc(), ">_<") == 0);
     assert(class_punch_damage_for(CLASS_AZUM, 0) == punch_damage * PLAYER_DAMAGE_BONUS);
     assert(azum_dash_damage_for() == azum_dash_damage * PLAYER_DAMAGE_BONUS);
 
@@ -5063,6 +5063,7 @@ static void test_death_animation(void) {
     double cang = player->angle;
     death_collapse_pose(FLOOK_ME, &cx, &cy, &cang);
     assert(cang != player->angle);
+    assert(dist(cx, cy, player->x, player->y) <= DEATH_COLLAPSE_SLIDE + 1e-9);
     double fade_min = 1;
     double fade_last = 1;
     int guard = 0;
@@ -7343,7 +7344,8 @@ static void test_admin_auto_block_astra(void) {
         flush_queued_action();
     }
     assert(astra_state == 1);            /* the strike (ability) was fired */
-    assert(astra_parry_hit_t > 0 && player_visual_punching() == 2); /* strike pose starts on input */
+    assert(astra_parry_hit_t > 0 && player_visual_punching() == 1); /* counterattack uses punch art */
+    assert(strcmp(look_tex(LOOK_ASTRA, player_visual_punching()), ASTRA_PUNCH_TEX) == 0);
     assert(punch->active == 0);          /* not an ordinary punch */
     assert(player_block == 0);
     autoblock_tick();
@@ -7474,7 +7476,7 @@ static void test_two_super_kits(void) {
     assert(class_has_super(CLASS_IZUM) == 1 && strcmp(super_label_for(CLASS_IZUM, 2), "Reroll") == 0);
     assert(IZUM_BORROW_COUNT == 9 && fabs(izum_ability_cd_time - super_cd_time) < 1e-9 &&
            fabs(izum_reroll_cd_time - 5) < 1e-9);
-    assert(strstr(tr_class_izum_desc(), "Life") != NULL); /* description explicitly says Life is excluded */
+    assert(strcmp(tr_class_izum_desc(), "IDK") == 0);
 
     izum_first_ability = IZUM_BORROW_DASH;
     fire_super();
@@ -8337,7 +8339,9 @@ int main(void) {
         rank_toast_t = ACH_TOAST_DURATION - ACH_TOAST_FADE_IN;
         adm_reset_log();
         draw_achievement_toast();
-        assert(adm_has_text("Ранг повышен") == 1 && adm_has_text("Астра — Ранг 1") == 1);
+        assert(adm_has_text("Ранг повышен") == 1 && adm_has_text("Астра Ранг 1") == 1);
+        assert(adm_has_text("?") == 0);
+        assert(adm_rr_color_n > 0 && (adm_rr_colors[0] & 0xFFFFFFu) == ((uint32_t)ui_purple & 0xFFFFFFu));
 
         stub_class_rank_xp[(int)CLASS_ASTRA] = 599;
         finished = 0;
@@ -12304,15 +12308,24 @@ int main(void) {
             assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
                           ASTRA_ARCTIC_BLOCK_PUNCH_TEX) == 0);
 
+            /* The unlocked strike after that block must switch to punch art. */
             astra_parry_t = 0;
+            astra_parry_hit_t = 0.5;
+            assert(player_visual_punching() == 1);
+            assert(strcmp(look_tex(fighter_look_of(FLOOK_ME), fighter_pose_of(FLOOK_ME, player_visual_punching())),
+                          ASTRA_ARCTIC_PUNCH_TEX) == 0);
+            astra_parry_hit_t = 0;
             assert(player_visual_punching() == 0);
 
-            /* Bot Astra also shows her shield sprite while shielding. */
+            /* Bot Astra follows the same block-then-punch pose split. */
             enemy_class = CLASS_ASTRA;
             egrab_parry_t = ASTRA_PARRY_TIME;
             assert(enemy_visual_punching() == 2);
             assert(fighter_pose_of(FLOOK_BOT, enemy_visual_punching()) == 2);
             egrab_parry_t = 0;
+            egrab_punch_t = 0.5;
+            assert(enemy_visual_punching() == 1);
+            egrab_punch_t = 0;
             assert(enemy_visual_punching() == 0);
             astra_skin = s_astra_skin;
 
@@ -12333,7 +12346,9 @@ int main(void) {
             enemy->hp = 1;
             enemy->max_hp = 20;
             double fixed_stop = death_strike_distance();
-            assert(fixed_stop >= fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale) + 20.0);
+            assert(DEATH_MAX_STEP == 84 && DEATH_STRIKE_GAP == 10 && DEATH_COLLAPSE_SLIDE == 10);
+            assert(fabs(fixed_stop - fighter_sprite_half(player_scale) - fighter_sprite_half(enemy_scale) -
+                        DEATH_STRIKE_GAP) < 1e-9);
             double point_start_x = player->x;
             double point_start_y = player->y;
             death_punch_context = 1;

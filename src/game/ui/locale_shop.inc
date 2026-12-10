@@ -34,10 +34,7 @@ static const char *tr_class_ordinary_desc(void) {
 }
 
 static const char *tr_class_azum_desc(void) {
-    if (azum_buff_active == 1) {
-        return language == 1 ? "Суббота-17" : "Saturday-17";
-    }
-    return "Lived once, buried twice...";
+    return ">_<";
 }
 
 static const char *tr_class_santa(void) {
@@ -71,8 +68,7 @@ static const char *tr_class_izum(void) {
 }
 
 static const char *tr_class_izum_desc(void) {
-    return language == 1 ? "9 суперспособностей без Life · КД 3 сек"
-                         : "9 super abilities, no Life · 3 sec cooldown";
+    return "IDK";
 }
 
 static const char *tr_class_ebuc(void) {

@@ -19,15 +19,18 @@
 #define DEATH_APPROACH_TIME 0.78
 #define DEATH_APPROACH_TURN_TIME 0.22
 #define DEATH_APPROACH_FACE_TIME 0.16
-#define DEATH_APPROACH_SIDE_STEP 10
+#define DEATH_APPROACH_SIDE_STEP 6
 #define DEATH_STRIKE_TIME 0.24
 #define DEATH_RECOVER_TIME 0.15
 #define DEATH_ZOMBIE_FADE_TIME 0.18
 #define DEATH_VICTIM_FADE_TIME 0.09
 #define DEATH_COLLAPSE_TIME 0.52
 
-/* The approach is the last step only: the killer never crosses the arena. */
-#define DEATH_MAX_STEP 120
+/* The approach is the last step only: keep every finisher compact. */
+#define DEATH_MAX_STEP 84
+#define DEATH_STRIKE_GAP 10
+#define DEATH_COLLAPSE_SLIDE 10
+#define DEATH_ZOMBIE_BACK_GAP 10
 
 /* Set only while resolving an ordinary melee punch hit; abilities, projectiles,
  * dashes, poisons and hazards skip the death animation and finish immediately. */
@@ -131,7 +134,7 @@ static double death_victim_sprite_half(void) {
 /* Fixed standoff distance outside both full cube sprites so the killer never
  * stands inside the victim during the finisher. */
 static double death_strike_distance(void) {
-    return death_killer_sprite_half() + death_victim_sprite_half() + 22;
+    return death_killer_sprite_half() + death_victim_sprite_half() + DEATH_STRIKE_GAP;
 }
 
 static double death_point_in_arena(double x, double y, double margin) {
@@ -515,8 +518,8 @@ static void death_collapse_pose(double slot, double *x, double *y, double *ang) 
     }
     double dx, dy;
     death_push_dir(&dx, &dy);
-    *x = *x + dx * 16 * c;
-    *y = *y + dy * 16 * c;
+    *x = *x + dx * DEATH_COLLAPSE_SLIDE * c;
+    *y = *y + dy * DEATH_COLLAPSE_SLIDE * c;
     *ang = *ang + (pi / 2) * 0.92 * c;
 }
 
@@ -654,7 +657,7 @@ static void death_apply_killer_step(void) {
 /* Advance the shared death sequence. The victim fades quickly during the
  * longer collapse beat; only after that beat does finish_game() run. */
 static void death_zombie_teleport_behind(void) {
-    double back = death_strike_distance() + 20;
+    double back = death_strike_distance() + DEATH_ZOMBIE_BACK_GAP;
     death_pick_standoff_point(death_vx, death_vy, cos(death_vangle), sin(death_vangle), back, 0, &death_kx, &death_ky);
     death_kangle = atan2(death_vy - death_ky, death_vx - death_kx);
 }
