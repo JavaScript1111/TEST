@@ -386,7 +386,7 @@ static void touch_lobby(double x, double y, double action, double id) {
     }
 }
 
-/* The Modes screen owns six rows and the promo corner. Every one of them
+/* The Play/Modes screen owns five rows and the promo corner. Every control
  * waits for the release before it runs its command. */
 #define MODES_CTRL_NONE 0
 #define MODES_CTRL_PROMO 1
@@ -397,10 +397,8 @@ static double modes_control_at(double x, double y) {
         return MODES_CTRL_PROMO;
     }
     double i = 0;
-    while (i <= 5) {
-        if (i != 3 && hit_modes_row(x, y, i) == 1) {
-            return MODES_CTRL_ROW0 + i;
-        }
+    while (i < modes_rows) {
+        if (hit_modes_row(x, y, i) == 1) return MODES_CTRL_ROW0 + i;
         i = i + 1;
     }
     return MODES_CTRL_NONE;
@@ -412,7 +410,7 @@ static void modes_activate(double kind) {
         return;
     }
     double row = kind - MODES_CTRL_ROW0;
-    if (row == 5) {
+    if (row == 4) {
         /* One press = next theme. Start from the effective one. */
         theme_mode = active_theme_mode() + 1;
         if (theme_mode > 1) {
@@ -436,7 +434,7 @@ static void modes_activate(double kind) {
         open_online();
         return;
     }
-    if (row == 4) {
+    if (row == 3) {
         open_leaderboard();
         return;
     }
@@ -469,25 +467,20 @@ static void touch_modes(double x, double y, double action, double id) {
  * finger lifts on them. */
 #define SETTINGS_CTRL_NONE 0
 #define SETTINGS_CTRL_ROW0 1
-#define SETTINGS_CTRL_VOLUME_DOWN 6
-#define SETTINGS_CTRL_VOLUME_UP 7
+#define SETTINGS_CTRL_VOLUME_DOWN 20
+#define SETTINGS_CTRL_VOLUME_UP 21
 
 static double settings_control_at(double x, double y) {
     double i = 0;
-    while (i < SETTINGS_ROWS + 1) {
-        if (i == 5) {
+    while (i < SETTINGS_ROWS) {
+        if (i == 4) {
             double y0 = settings_row_y(i);
             if (hit_button(x, y, menu_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_DOWN;
             if (hit_button(x, y, settings_volume_plus_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_UP;
-        } else if (i == 6) {
-            /* UST (Unofficial Sound Track) button at the bottom-left of the settings column. */
-            double y0 = settings_row_y(i);
-            double w = menu_btn_w();
-            double h = settings_btn_h();
-            double x0 = menu_x();
-            if (hit_button(x, y, x0, y0, w, h) == 1)
+        } else if (i == 5) {
+            if (hit_settings_row(x, y, i) == 1)
                 return SETTINGS_CTRL_ROW0 + i;
         } else if (hit_settings_row(x, y, i) == 1) {
             return SETTINGS_CTRL_ROW0 + i;
@@ -529,21 +522,8 @@ static void settings_activate(double kind) {
         docs_transition(0, 0);
         return;
     }
-    if (row == 4) {
-        /* Keep the most useful mobile mode first, then cycle the two
-         * alternatives with the same one-button control. */
-        if (graphics_mode == 1)
-            graphics_mode = 2;
-        else if (graphics_mode == 2)
-            graphics_mode = 0;
-        else
-            graphics_mode = 1;
-        ds_graphics_set_quality_mode((int)graphics_mode);
-        save_settings();
-        return;
-    }
     if (row == 5) {
-        /* UST (Unofficial Sound Track) placeholder: currently no action. */
+        recording_open_picker();
         return;
     }
 }

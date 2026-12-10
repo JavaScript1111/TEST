@@ -149,7 +149,7 @@ def test_menu_and_battle(assets: Path) -> None:
             "--frames", "1050",
             *local_account_taps(),
             "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-            "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo (countdown runs ~485..665)
+            "--touch", "460:270:407:0", "--touch", "463:270:407:1",   # Solo (countdown runs ~485..665)
             "--report", "236",
             "--report", "396",
             "--report", "430",
@@ -214,7 +214,7 @@ def test_controls(assets: Path) -> None:
     start = [
         *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-        "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo
+        "--touch", "460:270:407:0", "--touch", "463:270:407:1",   # Solo
         "--stick", "590:0:-1", "--stick", "595:0:0",              # face enemy so shield covers front
     ]
 
@@ -259,7 +259,7 @@ def test_walk_feel(assets: Path) -> None:
     start = [
         *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",
-        "--touch", "460:270:370:0", "--touch", "463:270:370:1",
+        "--touch", "460:270:407:0", "--touch", "463:270:407:1",
     ]
     events = ["--frames", "860", *start, "--stick", "700:1:0"]
     events += [item for frame in range(700, 741) for item in ("--report", str(frame))]
@@ -714,7 +714,7 @@ def test_hacker_raid_cinematic(assets: Path) -> None:
                 "--touch", "900:466:598:0", "--touch", "903:466:598:1",
                 "--touch", "950:10:10:0", "--touch", "953:10:10:1",
                 "--touch", "1000:270:336:0", "--touch", "1003:270:336:1",
-                "--touch", "1060:270:370:0", "--touch", "1063:270:370:1",
+                "--touch", "1060:270:407:0", "--touch", "1063:270:407:1",
                 # The live event is intentionally scheduled 2.5 seconds ahead;
                 # pace the deterministic harness so that shared UTC deadline can pass.
                 "--report", "3700",
@@ -838,9 +838,9 @@ def test_online_rooms_loading(assets: Path) -> None:
                     "--frames", "2000",
                     "--touch", "220:360:686:0", "--touch", "223:360:686:1",
                     "--login", "450:Dimasi4ek229:admin",
-                    # Lobby -> Play (270,336) -> Online (270,443) -> ST_ROOMS (state=15)
+                    # Lobby -> Play (270,336) -> Online (270,480) -> ST_ROOMS (state=15)
                     "--touch", "640:270:336:0", "--touch", "643:270:336:1",
-                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--touch", "700:270:480:0", "--touch", "703:270:480:1",
                     "--report", "780",
                     # Tap Create (152,839), type room name, and submit (270,427)
                     "--touch", "800:152:839:0", "--touch", "803:152:839:1",
@@ -858,7 +858,7 @@ def test_online_rooms_loading(assets: Path) -> None:
                     "--touch", "220:360:686:0", "--touch", "223:360:686:1",
                     "--login", f"450:{guest_nick}:pass1234",
                     "--touch", "640:270:336:0", "--touch", "643:270:336:1",
-                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--touch", "700:270:480:0", "--touch", "703:270:480:1",
                     "--report", "780",
                     # Refresh room list (388,839), filter by room_name (270,160), tap row 0 (270,218)
                     "--touch", "940:388:839:0", "--touch", "943:388:839:1",

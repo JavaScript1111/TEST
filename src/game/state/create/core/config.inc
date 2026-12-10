@@ -39,9 +39,8 @@ btn_radius = 20;
 back_y = 24;
 title_gap = 12;
 lobby_rows = 5;
-/* Six-row geometry is retained so the remaining controls do not jump when the
- * removed Levels slot is left empty. */
-modes_rows = 6;
+/* Back, Solo, Online, Top, and theme. Grounds is not part of Play. */
+modes_rows = 5;
 screen_margin = 40;
 class_action_gap = 40;
 class_count = 7;

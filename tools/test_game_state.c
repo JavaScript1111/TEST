@@ -1125,6 +1125,16 @@ double net_load_graphics_mode(void) { return stub_graphics_mode_load; }
 void net_save_graphics_mode(double mode) { stub_graphics_mode_saved = mode; }
 void ds_graphics_set_quality_mode(int mode) { stub_graphics_quality = mode; }
 int ds_graphics_quality_mode(void) { return stub_graphics_quality; }
+static int stub_recording_supported = 1;
+static int stub_recording_state;
+static int stub_recording_preset = -1;
+static int stub_recording_begin_calls;
+static int stub_recording_stop_calls;
+int ds_recording_supported(void) { return stub_recording_supported; }
+int ds_recording_prepare(int preset) { stub_recording_preset = preset; stub_recording_state = 0; return 1; }
+int ds_recording_begin(void) { stub_recording_begin_calls++; return 1; }
+void ds_recording_stop(void) { stub_recording_stop_calls++; stub_recording_state = 0; }
+int ds_recording_state(void) { return stub_recording_state; }
 int net_fs_list(const char *dir, char *out, int cap) { (void)dir; if (cap) out[0] = 0; return 0; }
 int net_fs_read(const char *path, void *buf, int cap) { (void)path; (void)buf; (void)cap; return 0; }
 int net_fs_home(char *dst, size_t cap) { if (cap) dst[0] = 0; return 0; }
@@ -6236,7 +6246,7 @@ static void test_deferred_activation(void) {
     stub_snd_play_count = 0;
     {
         double x = menu_x() + menu_btn_w() / 2;
-        double y = modes_row(4) + btn_h / 2;
+        double y = modes_row(3) + btn_h / 2;
         logic_touch(x, y, 0, 703);
         assert(t_dir == 0 && t_target == 0 && stub_snd_play_count == 0);
         logic_touch(x, y, 1, 703);
@@ -9878,12 +9888,12 @@ int main(void) {
         screen_h = saved_h;
     }
 
-    /* The Play screen row 5 cycles ordinary and New Year themes. The
+    /* The Play screen row 4 cycles ordinary and New Year themes. The
      * New Year one is grey/unavailable until the holiday flag is on, but stays
      * in the cycle and keeps the ordinary look. */
     {
         double tx = menu_x() + menu_btn_w() / 2;
-        double ty = modes_row(5) + btn_h / 2;
+        double ty = modes_row(4) + btn_h / 2;
         double saved_lang_theme = language;
         double saved_login_theme = stub_login_status;
         double saved_mode_theme = theme_mode;
@@ -9981,26 +9991,16 @@ int main(void) {
         logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(1) + settings_btn_h() / 2, 1, 24);
         assert(language == 0);
 
-        /* One graphics button starts at MSAA and cycles through each supported
-         * non-upscale mode in a predictable order. */
-        graphics_mode = 1;
-        stub_graphics_mode_saved = -1;
+        /* The graphics selector is gone: saved alternatives are ignored and
+         * every startup applies MSAA. */
+        stub_graphics_mode_load = 2;
         stub_graphics_quality = -1;
+        settings_from_storage();
+        assert(graphics_mode == 1 && stub_graphics_quality == 1);
         adm_reset_log();
         draw_settings();
-        assert(adm_has_text("MSAA") == 1 && adm_has_text("Pixelation") == 0 && adm_has_text("SMAA") == 0);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 0, 25);
-        assert(graphics_mode == 1 && stub_graphics_quality == -1);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 1, 25);
-        assert(graphics_mode == 2 && stub_graphics_quality == 2 && stub_graphics_mode_saved == 2);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 0, 25);
-        assert(graphics_mode == 2);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 1, 25);
-        assert(graphics_mode == 0 && stub_graphics_quality == 0 && stub_graphics_mode_saved == 0);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 0, 25);
-        assert(graphics_mode == 0);
-        logic_touch(menu_x() + menu_btn_w() / 2, settings_row_y(4) + settings_btn_h() / 2, 1, 25);
-        assert(graphics_mode == 1 && stub_graphics_quality == 1 && stub_graphics_mode_saved == 1);
+        assert(adm_has_text("MSAA") == 0 && adm_has_text("Pixelation") == 0 &&
+               adm_has_text("SMAA") == 0);
 
         /* Music +/- responds immediately on touch-down and saves one 10% step;
          * lifting the finger must not apply a duplicate step. */
@@ -10010,16 +10010,16 @@ int main(void) {
         draw_settings();
         assert(adm_has_text("Music volume: 50%") == 1);
         logic_touch(menu_x() + settings_volume_side_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 0, 26);
+                    settings_row_y(4) + settings_btn_h() / 2, 0, 26);
         assert(music_volume == 40 && stub_music_volume_saved == 40); /* down is immediate */
         logic_touch(menu_x() + settings_volume_side_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 1, 26);
+                    settings_row_y(4) + settings_btn_h() / 2, 1, 26);
         assert(music_volume == 40); /* release never repeats the adjustment */
         logic_touch(settings_volume_plus_x() + settings_volume_side_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 0, 27);
+                    settings_row_y(4) + settings_btn_h() / 2, 0, 27);
         assert(music_volume == 50 && stub_music_volume_saved == 50);
         logic_touch(settings_volume_plus_x() + settings_volume_side_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 1, 27);
+                    settings_row_y(4) + settings_btn_h() / 2, 1, 27);
         assert(music_volume == 50);
         music_volume = 100;
         settings_activate(SETTINGS_CTRL_VOLUME_UP);
@@ -10028,6 +10028,56 @@ int main(void) {
         settings_activate(SETTINGS_CTRL_VOLUME_DOWN);
         assert(music_volume == 0);
         music_volume = 50;
+
+        /* UST is replaced by a format picker. Permission is followed by a
+         * visible 3-2-1, and active capture hides every battle control while
+         * retaining their touch regions. */
+        recording_phase = RECORDING_IDLE;
+        stub_recording_supported = 1;
+        stub_recording_state = 0;
+        stub_recording_preset = -1;
+        stub_recording_begin_calls = 0;
+        stub_recording_stop_calls = 0;
+        adm_reset_log();
+        draw_settings();
+        assert(adm_has_text("Record video") == 1 && adm_has_text("UST") == 0);
+        logic_touch(menu_x() + menu_btn_w() / 2,
+                    settings_row_y(5) + settings_btn_h() / 2, 0, 28);
+        logic_touch(menu_x() + menu_btn_w() / 2,
+                    settings_row_y(5) + settings_btn_h() / 2, 1, 28);
+        assert(recording_phase == RECORDING_PICKER);
+        adm_reset_log();
+        draw_recording_overlay();
+        assert(adm_has_text("Standard  1280 x 720") == 1);
+        assert(adm_has_text("TikTok  1080 x 1920") == 1);
+        assert(adm_has_text("YouTube  1920 x 1080") == 1);
+        recording_touch(recording_panel_x() + recording_panel_w() / 2,
+                        recording_option_y(1) + recording_option_h() / 2, 0, 29);
+        recording_touch(recording_panel_x() + recording_panel_w() / 2,
+                        recording_option_y(1) + recording_option_h() / 2, 1, 29);
+        assert(recording_phase == RECORDING_PERMISSION && stub_recording_preset == 1);
+        assert(t_dir == 1 && t_target == ST_LOBBY);
+        finish_transition();
+        assert(game_state == ST_LOBBY);
+        stub_recording_state = 1;
+        update_recording();
+        assert(recording_phase == RECORDING_COUNTDOWN && recording_countdown == 3.0);
+        assert(recording_clean_view() == 1); /* no stale controls in first encoded frame */
+        double saved_record_dt = dt;
+        dt = 0.1;
+        for (int ri = 0; ri < 31; ri++) update_recording();
+        assert(recording_phase == RECORDING_STARTING && stub_recording_begin_calls == 1);
+        stub_recording_state = 2;
+        update_recording();
+        assert(recording_phase == RECORDING_ACTIVE && recording_clean_view() == 1);
+        adm_reset_log();
+        draw_controls();
+        assert(adm_circle_n == 0); /* no joystick, dash, punch or ability pads */
+        assert(recording_back() == 1 && stub_recording_stop_calls == 1);
+        update_recording();
+        assert(recording_phase == RECORDING_IDLE && recording_notice_kind == 2);
+        dt = saved_record_dt;
+
         screen_w = saved_mw;
         screen_h = saved_mh;
 
@@ -10074,24 +10124,24 @@ int main(void) {
             assert(strcmp(tr_theme_label(), "Theme: Ordinary") == 0);
             t_dir = 0;
             press_points_clear();
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 0, 24);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 0, 24);
             assert(theme_mode == 0 && theme_chosen == 1 && t_dir == 0);
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 1, 24);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 1, 24);
             assert(theme_mode == 1 && theme_chosen == 1 && t_dir == 0);
             assert(strcmp(tr_theme_label(), "Theme: New Year") == 0);
             assert(winter_theme_on() == 1 && christmas_active() == 1);
             assert(christmas_snowballs_on() == 1 && candies_on() == 1);
             press_points_clear();
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 0, 25);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 0, 25);
             assert(theme_mode == 1);
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 1, 25);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 1, 25);
             assert(theme_mode == 0 && strcmp(tr_theme_label(), "Theme: Ordinary") == 0);
             assert(winter_theme_on() == 0 && christmas_active() == 0);
             assert(christmas_snowballs_on() == 1 && candies_on() == 1);
             press_points_clear();
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 0, 26);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 0, 26);
             assert(theme_mode == 0);
-            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(5) + btn_h / 2, 1, 26);
+            logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 1, 26);
             assert(theme_mode == 1);
             assert(winter_theme_on() == 1 && christmas_active() == 1);
             assert(christmas_snowballs_on() == 1 && candies_on() == 1);
@@ -11648,22 +11698,32 @@ int main(void) {
         ground_won = 0;
         stub_ground_won_saved = -1;
 
-        /* Play no longer exposes Grounds: its old row 3 is empty, while Top
-         * keeps row 4 and the other controls do not jump. */
+        /* Play has exactly five compact rows and no Levels/Grounds entry.
+         * Top follows Online directly; the Shop character-level action remains
+         * a separate control on the class screen. */
         game_state = ST_MODES;
         t_dir = 0;
         t_target = 0;
         adm_reset_log();
         draw_modes();
-        assert(modes_rows == 6 && adm_has_text(tr_levels()) == 0);
-        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 0, 80);
-        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 1, 80);
-        assert(t_dir == 0 && t_target == 0);
-        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 0, 801);
-        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 1, 801);
+        assert(modes_rows == 5 && adm_has_text(tr_levels()) == 0);
+        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 0, 801);
+        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 1, 801);
         assert(t_dir == 1 && t_target == ST_LEADERBOARD);
         finish_transition();
         assert(game_state == ST_LEADERBOARD);
+
+        game_state = ST_CLASSES;
+        t_dir = 0;
+        t_target = 0;
+        adm_reset_log();
+        draw_classes();
+        assert(adm_has_text(tr_levels()) == 1);
+        logic_touch(levels_btn_x() + class_action_w() / 2,
+                    class_actions_y() + btn_h / 2, 0, 802);
+        logic_touch(levels_btn_x() + class_action_w() / 2,
+                    class_actions_y() + btn_h / 2, 1, 802);
+        assert(t_dir == 1 && t_target == ST_LEVELS);
 
         /* Grounds internals remain valid for old saves, but the screen is no
          * longer reachable from Play. Its own Back still returns to Modes. */

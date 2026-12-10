@@ -26,6 +26,7 @@
 #include "ui/progress_rewards.inc"
 #include "ui/promo.inc"
 #include "ui/layout.inc"
+#include "ui/recording.inc"
 #include "ui/packs.inc"
 #include "ui/fs_picker.inc"
 #include "ui/account_msg.inc"

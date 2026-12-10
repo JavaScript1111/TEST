@@ -177,9 +177,18 @@ void ds_graphics_report_frame_interval(double seconds);
 /* Unclamped duration of the last presented frame in seconds (0 if unavailable). */
 double ds_frame_seconds(void);
 int ds_graphics_pixel_scale(void);
-/* 0 pixelation, 1 MSAA, 2 SMAA. */
+/* Compatibility setter; rendering is forced to mode 1 (MSAA). */
 void ds_graphics_set_quality_mode(int mode);
 int ds_graphics_quality_mode(void);
+
+/* Android screen recording bridge. Presets: 0 standard 1280x720,
+ * 1 TikTok 1080x1920, 2 YouTube 1920x1080. State: -1 error/cancelled,
+ * 0 idle/waiting, 1 permission ready, 2 recording. */
+int ds_recording_supported(void);
+int ds_recording_prepare(int preset);
+int ds_recording_begin(void);
+void ds_recording_stop(void);
+int ds_recording_state(void);
 
 int ds_graphics_init(AAssetManager *assets, ANativeWindow *window);
 int ds_graphics_begin_frame(Buffer *buffer);

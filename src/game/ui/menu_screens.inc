@@ -82,17 +82,15 @@ static void draw_modes(void) {
     button(tr_back(), menu_x(), modes_row(0), menu_btn_w(), btn_h);
     button(tr_solo(), menu_x(), modes_row(1), menu_btn_w(), btn_h);
     button(tr_online(), menu_x(), modes_row(2), menu_btn_w(), btn_h);
-    /* Row 3 used to be Levels/Grounds. Leave its slot empty so the other
-     * controls retain their familiar positions. */
-    button(tr_top(), menu_x(), modes_row(4), menu_btn_w(), btn_h);
+    button(tr_top(), menu_x(), modes_row(3), menu_btn_w(), btn_h);
     /* The theme switch lives here, behind the Play button, where the old winter
      * toggle used to be. A locked New Year theme stays in the cycle but is
      * drawn grey: it is selected, yet the game keeps the ordinary look. */
     if (active_theme_mode() == 1 && winter_theme_on() == 0) {
-        button_disabled_scaled(tr_theme_label(), menu_x(), modes_row(5), menu_btn_w(), btn_h,
+        button_disabled_scaled(tr_theme_label(), menu_x(), modes_row(4), menu_btn_w(), btn_h,
                                fit_text_scale(tr_theme_label(), menu_btn_w() - 24, 0.8));
     } else {
-        button_scaled(tr_theme_label(), menu_x(), modes_row(5), menu_btn_w(), btn_h,
+        button_scaled(tr_theme_label(), menu_x(), modes_row(4), menu_btn_w(), btn_h,
                       fit_text_scale(tr_theme_label(), menu_btn_w() - 24, 0.8));
     }
     /* The promo code lives in the bottom-right corner, out of the column. */
@@ -110,17 +108,8 @@ static void draw_settings(void) {
     button_scaled(tr_legal(), menu_x(), settings_row_y(3), menu_btn_w(), settings_btn_h(),
                   fit_text_scale(tr_legal(), menu_btn_w() - 24, 0.8));
 
-    /* One clear graphics button instead of four stacked options. It starts
-     * at MSAA on a fresh install and cycles MSAA -> SMAA -> Pixelation. */
-    const char *choice = tr_graphics_mode_name(graphics_mode);
-    /* Keep the graphics selector on the same palette and gradient as every
-     * other active settings control. */
-    button_scaled(choice, menu_x(), settings_row_y(4), menu_btn_w(), settings_btn_h(),
-                  fit_text_scale(choice, menu_btn_w() - 24, 0.76));
-
-    /* Separate decrease/increase buttons make the music level adjustable in
-     * predictable 10% steps without relying on an external device control. */
-    double vy = settings_row_y(5);
+    /* MSAA is permanent, so Settings only needs the useful volume controls. */
+    double vy = settings_row_y(4);
     double vh = settings_btn_h();
     double side = settings_volume_side_w();
     const char *volume = tr_music_volume();
@@ -129,10 +118,10 @@ static void draw_settings(void) {
                   fit_text_scale(volume, settings_volume_label_w() - 12, 0.68));
     button_scaled("+", settings_volume_plus_x(), vy, side, vh, fit_text_scale("+", side - 8, 0.8));
 
-    /* UST (Unofficial Sound Track) button at the bottom-left. */
-    double vy_ust = settings_row_y(6);
-    button_scaled("UST", menu_x(), vy_ust, menu_btn_w(), settings_btn_h(),
-                  fit_text_scale("UST", menu_btn_w() - 24, 0.76));
+    /* UST is replaced by the built-in Android video recorder. */
+    const char *record = recording_settings_label();
+    button_scaled(record, menu_x(), settings_row_y(5), menu_btn_w(), settings_btn_h(),
+                  fit_text_scale(record, menu_btn_w() - 24, 0.76));
 }
 
 static void draw_card_look(double look, double x, double y, double scale) {

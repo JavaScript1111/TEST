@@ -551,6 +551,9 @@ static void draw_super_pad(double cx, double cy, uint32_t col, const char *label
 }
 
 static void draw_controls(void) {
+    /* Touch regions stay live while recording, but no joystick or action
+     * button is burned into the captured video. */
+    if (recording_clean_view() == 1) return;
     double visible = ui_battle_controls_scale();
     double alpha = ui_battle_controls_alpha();
     double joy_x = ui_battle_control_x(joy.x);

@@ -1,14 +1,25 @@
 package com.cb4;
 
 import android.app.NativeActivity;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.MediaRecorder;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -23,7 +34,12 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+import java.io.File;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.SocketAddress;
@@ -54,6 +70,19 @@ public final class GameActivity extends NativeActivity {
 
     private static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
     private static final int REQUEST_NOTIFICATIONS = 4201;
+    private static final int REQUEST_SCREEN_CAPTURE = 4205;
+    private static GameActivity activeInstance;
+
+    private int recordingPreset;
+    private int recordingPermissionResult;
+    private Intent recordingPermissionData;
+    private MediaProjection recordingProjection;
+    private MediaRecorder recordingRecorder;
+    private VirtualDisplay recordingDisplay;
+    private ParcelFileDescriptor recordingDescriptor;
+    private Uri recordingUri;
+    private File recordingLegacyFile;
+    private boolean recordingStopping;
 
     private EditText chatEditor;
     private boolean syncingFromNative;
@@ -70,6 +99,7 @@ public final class GameActivity extends NativeActivity {
     private native void nativeReplaceText(String text);
     private native void nativeSubmitText();
     private native void nativeKeyboardHidden();
+    private native void nativeRecordingState(int state);
 
     private void replaceTextNative(String text) {
         if (nativeReady) try { nativeReplaceText(text); } catch (UnsatisfiedLinkError ignored) { }
@@ -79,6 +109,9 @@ public final class GameActivity extends NativeActivity {
     }
     private void keyboardHiddenNative() {
         if (nativeReady) try { nativeKeyboardHidden(); } catch (UnsatisfiedLinkError ignored) { }
+    }
+    private void recordingStateNative(int state) {
+        if (nativeReady) try { nativeRecordingState(state); } catch (UnsatisfiedLinkError ignored) { }
     }
 
     private static final int REQUEST_PICK_ZIP = 4203;
@@ -145,6 +178,18 @@ public final class GameActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SCREEN_CAPTURE) {
+            if (resultCode == RESULT_OK && data != null) {
+                recordingPermissionResult = resultCode;
+                recordingPermissionData = data;
+                recordingStateNative(1); /* permission ready: game starts 3-2-1 */
+            } else {
+                recordingPermissionData = null;
+                recordingStateNative(-1);
+            }
+            enterImmersiveMode();
+            return;
+        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null)
             return;
         if (requestCode != REQUEST_PICK_ZIP && requestCode != REQUEST_SAVE_ZIP)
@@ -159,6 +204,205 @@ public final class GameActivity extends NativeActivity {
         } catch (Exception ignored) {
             // The document could not be opened; the game shows its own message.
         }
+    }
+
+    /** Ask Android for one MediaProjection session. The game waits for the
+     * result and owns the visible 3-2-1 countdown before startGameRecording. */
+    public void prepareGameRecording(final int preset) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                stopRecordingInternal(false);
+                recordingPreset = Math.max(0, Math.min(2, preset));
+                MediaProjectionManager manager = (MediaProjectionManager)
+                        getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                if (manager == null) {
+                    recordingStateNative(-1);
+                    return;
+                }
+                try {
+                    startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE);
+                } catch (RuntimeException error) {
+                    recordingStateNative(-1);
+                }
+            }
+        });
+    }
+
+    /** Called by native code after its countdown reaches zero. */
+    public void startGameRecording() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (recordingPermissionData == null) {
+                    recordingStateNative(-1);
+                    return;
+                }
+                try {
+                    RecordingService.begin(GameActivity.this);
+                } catch (RuntimeException error) {
+                    recordingStateNative(-1);
+                }
+            }
+        });
+    }
+
+    /** The foreground service calls this only after Android has accepted its
+     * mediaProjection service type. */
+    static void recordingServiceReady() {
+        final GameActivity activity = activeInstance;
+        if (activity == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { activity.startRecorderAfterForeground(); }
+        });
+    }
+
+    static void stopRecordingFromService() {
+        final GameActivity activity = activeInstance;
+        if (activity == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { activity.stopRecordingInternal(true); }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void startRecorderAfterForeground() {
+        if (recordingPermissionData == null) {
+            RecordingService.finish(this);
+            recordingStateNative(-1);
+            return;
+        }
+        if (recordingRecorder != null) return;
+        int width = 1280;
+        int height = 720;
+        int bitrate = 8000000;
+        if (recordingPreset == 1) {
+            width = 1080;
+            height = 1920;
+            bitrate = 10000000;
+        } else if (recordingPreset == 2) {
+            width = 1920;
+            height = 1080;
+            bitrate = 12000000;
+        }
+        try {
+            MediaProjectionManager manager = (MediaProjectionManager)
+                    getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            if (manager == null) throw new IOException("MediaProjection unavailable");
+            recordingProjection = manager.getMediaProjection(
+                    recordingPermissionResult, recordingPermissionData);
+            recordingPermissionData = null; /* Android 14 permits one session per consent. */
+            if (recordingProjection == null) throw new IOException("MediaProjection denied");
+
+            recordingRecorder = Build.VERSION.SDK_INT >= 31
+                    ? new MediaRecorder(this) : new MediaRecorder();
+            recordingRecorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+            recordingRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recordingRecorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+            recordingRecorder.setVideoSize(width, height);
+            recordingRecorder.setVideoFrameRate(30);
+            recordingRecorder.setVideoEncodingBitRate(bitrate);
+            prepareRecordingOutput(recordingRecorder);
+            recordingRecorder.prepare();
+
+            recordingProjection.registerCallback(new MediaProjection.Callback() {
+                @Override public void onStop() {
+                    if (!recordingStopping) stopRecordingInternal(true);
+                }
+            }, new Handler(Looper.getMainLooper()));
+            recordingDisplay = recordingProjection.createVirtualDisplay(
+                    "Cubic Battle 4 recording", width, height,
+                    getResources().getDisplayMetrics().densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    recordingRecorder.getSurface(), null, null);
+            recordingRecorder.start();
+            recordingStateNative(2);
+        } catch (Exception error) {
+            stopRecordingInternal(false);
+            recordingStateNative(-1);
+        }
+    }
+
+    private void prepareRecordingOutput(MediaRecorder recorder) throws IOException {
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        String name = "CubicBattle4_" + stamp + ".mp4";
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Video.Media.DISPLAY_NAME, name);
+            values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            values.put(MediaStore.Video.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_MOVIES + "/CubicBattle4");
+            values.put(MediaStore.Video.Media.IS_PENDING, 1);
+            recordingUri = getContentResolver().insert(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+            if (recordingUri == null) throw new IOException("Cannot create video");
+            recordingDescriptor = getContentResolver().openFileDescriptor(recordingUri, "w");
+            if (recordingDescriptor == null) throw new IOException("Cannot open video");
+            recorder.setOutputFile(recordingDescriptor.getFileDescriptor());
+            return;
+        }
+        File root = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        if (root == null) root = getFilesDir();
+        File folder = new File(root, "CubicBattle4");
+        if (!folder.exists() && !folder.mkdirs()) throw new IOException("Cannot create video folder");
+        recordingLegacyFile = new File(folder, name);
+        recorder.setOutputFile(recordingLegacyFile.getAbsolutePath());
+    }
+
+    /** Native Back and the notification both use this stop path. */
+    public void stopGameRecording() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { stopRecordingInternal(true); }
+        });
+    }
+
+    private void stopRecordingInternal(boolean save) {
+        if (recordingStopping) return;
+        if (recordingRecorder == null && recordingProjection == null
+                && recordingDescriptor == null && recordingUri == null) {
+            if (!save) recordingPermissionData = null;
+            return;
+        }
+        recordingStopping = true;
+        boolean kept = save;
+        if (recordingRecorder != null) {
+            try {
+                if (save) recordingRecorder.stop();
+            } catch (RuntimeException error) {
+                kept = false;
+            }
+            try { recordingRecorder.reset(); } catch (RuntimeException ignored) { }
+            recordingRecorder.release();
+            recordingRecorder = null;
+        }
+        if (recordingDisplay != null) {
+            recordingDisplay.release();
+            recordingDisplay = null;
+        }
+        MediaProjection projection = recordingProjection;
+        recordingProjection = null;
+        if (projection != null) {
+            try { projection.stop(); } catch (RuntimeException ignored) { }
+        }
+        if (recordingDescriptor != null) {
+            try { recordingDescriptor.close(); } catch (IOException ignored) { }
+            recordingDescriptor = null;
+        }
+        if (recordingUri != null) {
+            if (Build.VERSION.SDK_INT >= 29 && kept) {
+                ContentValues ready = new ContentValues();
+                ready.put(MediaStore.Video.Media.IS_PENDING, 0);
+                getContentResolver().update(recordingUri, ready, null, null);
+            } else if (!kept) {
+                getContentResolver().delete(recordingUri, null, null);
+            }
+            recordingUri = null;
+        }
+        if (recordingLegacyFile != null && !kept) recordingLegacyFile.delete();
+        recordingLegacyFile = null;
+        recordingPermissionData = null;
+        recordingStopping = false;
+        recordingStateNative(kept ? 0 : -1);
+        RecordingService.finish(this);
+        if (kept) Toast.makeText(this, "Video saved to Movies/CubicBattle4", Toast.LENGTH_LONG).show();
     }
 
     /** Android 13+ asks for notification permission at runtime; older versions grant it. */
@@ -194,6 +438,7 @@ public final class GameActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        activeInstance = this;
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         allowDisplayCutout();
         enterImmersiveMode();
@@ -469,5 +714,12 @@ public final class GameActivity extends NativeActivity {
     protected void onPause() {
         hideGameKeyboard();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopRecordingInternal(true);
+        if (activeInstance == this) activeInstance = null;
+        super.onDestroy();
     }
 }

@@ -359,10 +359,8 @@ static void settings_from_storage(void) {
     if (theme_mode < 0 || theme_mode > 1)
         theme_mode = 0;
     theme_chosen = net_load_theme_chosen();
-    graphics_mode = net_load_graphics_mode();
-    /* Mode 3 belonged to the removed AI experiment; migrate it to MSAA. */
-    if (graphics_mode < 0 || graphics_mode > 2)
-        graphics_mode = 1;
+    /* Rendering quality is fixed to MSAA; old saved selectors are ignored. */
+    graphics_mode = 1;
     ground_won = net_load_ground_won();
     if (ground_won < 0 || ground_won > 6)
         ground_won = 0;

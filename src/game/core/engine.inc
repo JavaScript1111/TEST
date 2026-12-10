@@ -194,6 +194,7 @@ static void update_music(void) {
 }
 
 static void logic_update(void) {
+    update_recording();
     if (net_login_status() == NET_LOGIN_OK) net_playtime_tick(dt);
     update_warning();
     docs_tick();
@@ -327,8 +328,9 @@ static void logic_draw(void) {
      * away; drawing them before the curtain made achievement notices vanish. */
     draw_achievement_toast();
 
-    /* Draw admin orb and panel above all screens and transition curtains. */
-    admin_draw();
+    /* Recording keeps the captured battle free of floating controls. */
+    if (recording_clean_view() == 0) admin_draw();
+    draw_recording_overlay();
     /* Clear unclaimed touch-press points at end of frame. */
     press_points_clear();
 }
@@ -357,6 +359,7 @@ static void bye_notice_roll(void) {
 }
 
 static double logic_back(void) {
+    if (recording_back() == 1) return 1;
     /* Route back key to admin panel first when open. */
     if (admin_panel_open == 1) {
         admin_panel_close();
@@ -451,6 +454,7 @@ static double logic_back(void) {
 }
 
 static void logic_touch(double x, double y, double action, double id) {
+    if (recording_touch(x, y, action, id) == 1) return;
     /* Queue touch-down coordinates for button press animations; ignore drag-over. */
     if (action == 0) {
         press_points_add(x, y, id);

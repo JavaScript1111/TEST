@@ -137,6 +137,71 @@ int net_fs_pick_export(const char *suggested) {
     return fs_call_void("saveModZip", "(Ljava/lang/String;)V", suggested ? suggested : "mod.zip");
 }
 
+/* Android MediaProjection bridge. Java reports permission/recording changes
+ * through nativeRecordingState, while the game owns the visible countdown. */
+static volatile int screen_record_state;
+
+JNIEXPORT void JNICALL Java_com_cb4_GameActivity_nativeRecordingState(JNIEnv *env, jobject thiz, jint state) {
+    (void)env;
+    (void)thiz;
+    screen_record_state = (int)state;
+}
+
+static int recording_call(const char *name, const char *sig, int with_arg, int arg) {
+    JNIEnv *env = fs_java_env();
+    jobject self;
+    jclass cls;
+    jmethodID id;
+    int ok = 0;
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return 0;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return 0;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    id = cls ? (*env)->GetMethodID(env, cls, name, sig) : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        id = NULL;
+    }
+    if (id) {
+        if (with_arg)
+            (*env)->CallVoidMethod(env, self, id, (jint)arg);
+        else
+            (*env)->CallVoidMethod(env, self, id);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        } else {
+            ok = 1;
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
+    return ok;
+}
+
+int ds_recording_supported(void) { return 1; }
+
+int ds_recording_prepare(int preset) {
+    screen_record_state = 0;
+    return recording_call("prepareGameRecording", "(I)V", 1, preset);
+}
+
+int ds_recording_begin(void) {
+    return recording_call("startGameRecording", "()V", 0, 0);
+}
+
+void ds_recording_stop(void) {
+    (void)recording_call("stopGameRecording", "()V", 0, 0);
+}
+
+int ds_recording_state(void) { return screen_record_state; }
+
 static int game_started_once = 0;
 static AAssetManager *game_assets = NULL;
 static uint64_t restart_after_ns = 0;
