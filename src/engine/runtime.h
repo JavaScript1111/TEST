@@ -120,7 +120,7 @@ int png_reset(const char *name);
 int tex_ready(const char *name);
 void tex(float x, float y, const char *name, float angle, float scale);
 /* Draw around the same centre with separate local-axis scales. Used for the
- * very small squash/stretch on charged punches. */
+ * very small squash/stretch during punch impact. */
 void tex_stretch(float x, float y, const char *name, float angle, float scale_x, float scale_y);
 /* Draw one source rectangle while preserving the parent texture's rotation
  * pivot. ox/oy offset that rectangle in texture-pixel coordinates. */

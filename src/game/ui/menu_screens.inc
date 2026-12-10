@@ -82,8 +82,8 @@ static void draw_modes(void) {
     button(tr_back(), menu_x(), modes_row(0), menu_btn_w(), btn_h);
     button(tr_solo(), menu_x(), modes_row(1), menu_btn_w(), btn_h);
     button(tr_online(), menu_x(), modes_row(2), menu_btn_w(), btn_h);
-    /* Keep the six standard navigation and play-mode entries in one column. */
-    button(tr_levels(), menu_x(), modes_row(3), menu_btn_w(), btn_h);
+    /* Row 3 used to be Levels/Grounds. Leave its slot empty so the other
+     * controls retain their familiar positions. */
     button(tr_top(), menu_x(), modes_row(4), menu_btn_w(), btn_h);
     /* The theme switch lives here, behind the Play button, where the old winter
      * toggle used to be. A locked New Year theme stays in the cycle but is
@@ -524,10 +524,21 @@ static void draw_leaderboard_profile(void) {
 
     double close_size = 36;
     roundrect(x + w - close_size - 12, y + 17, close_size, close_size, 12, pill_bg);
-    centered_text("×", x + w - close_size - 12, close_size, y + 18, text_color, 0.68);
+    /* Draw the close mark as geometry so no platform font can replace it with
+     * a question-mark glyph. */
+    double close_cx = x + w - 12 - close_size / 2;
+    double close_cy = y + 17 + close_size / 2;
+    line(close_cx - 7, close_cy - 7, close_cx + 7, close_cy + 7, 3, text_color);
+    line(close_cx + 7, close_cy - 7, close_cx - 7, close_cy + 7, 3, text_color);
 
     double name_y = py + portrait + 19;
-    centered_text(nick, x + 18, w - 36, name_y, RGB(255,255,255), fit_text_scale(nick, w - 54, 0.86));
+    double name_scale = fit_text_scale(nick, w - 54, 0.86);
+    double name_w = nick_render_width(nick, name_scale);
+    if (name_w > w - 54 && name_w > 0) {
+        name_scale = name_scale * (w - 54) / name_w;
+        name_w = nick_render_width(nick, name_scale);
+    }
+    draw_styled_nick(nick, x + (w - name_w) / 2, name_y, RGB(255,255,255), name_scale);
     double info_y = name_y + 45;
     double gap = 10;
     double info_w = (w - 48 - gap) / 2;

@@ -203,16 +203,12 @@ static void tick_punch_lunge(void) {
     }
 }
 
-static double punch_knockback_distance(double level) {
-    return punch_knockback_min + punch_knockback_bonus * clamp(level, 0, 1);
-}
-
-static void punch_knockback_enemy(double dx, double dy, double level) {
+static void punch_knockback_enemy(double dx, double dy) {
     double len = sqrt(dx * dx + dy * dy);
     if (len < 0.001 || death_active() == 1 || finished != 0) {
         return;
     }
-    double push = punch_knockback_distance(level);
+    double push = punch_knockback_distance;
     dx = dx / len;
     dy = dy / len;
     ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(), enemy->x + dx * push, enemy->y + dy * push);
@@ -222,12 +218,12 @@ static void punch_knockback_enemy(double dx, double dy, double level) {
     enemy->svy = 0;
 }
 
-static void punch_knockback_player(double dx, double dy, double level) {
+static void punch_knockback_player(double dx, double dy) {
     double len = sqrt(dx * dx + dy * dy);
     if (len < 0.001 || death_active() == 1 || finished != 0) {
         return;
     }
-    double push = punch_knockback_distance(level);
+    double push = punch_knockback_distance;
     dx = dx / len;
     dy = dy / len;
     ice_move_body(&player->x, &player->y, player_half(), player->x + dx * push, player->y + dy * push);
@@ -409,7 +405,6 @@ static double enemy_in_punch(void) {
 }
 
 static void update_aim(void) {
-    tick_punch_charge();
     if (punch->active == 1 && punch_left > 0 && punch_left <= punch_time + 1e-9 &&
         finished == 0) {
         aim_a = fade_up_a(aim_a, aim_fade_in);

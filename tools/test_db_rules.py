@@ -44,12 +44,13 @@ def main() -> int:
     event_write = event.get(".write", "")
     event_mode_rule = event.get("mode", {}).get(".validate", "")
     event_at_rule = event.get("at", {}).get(".validate", "")
-    if "<= 7" not in event_mode_rule or "1500000000000" not in event_at_rule or \
+    if "<= 7" not in event_mode_rule or "!= 5" not in event_mode_rule or \
+       "1500000000000" not in event_at_rule or \
        "newData.child('at').val() > data.child('at').val()" not in event.get(".validate", "") or \
        event_write.count(OWNER) != 1:
-        return fail("the owner must retain ordered, scheduled access to all events 0..7")
+        return fail("the owner must retain ordered access to available events, with retired event 5 rejected")
     if QWERTY not in event_write:
-        return fail("qwerty must be able to launch every validated event 0..7")
+        return fail("qwerty must be able to launch every validated event")
     for node in ("banner", "reports"):
         if OWNER not in json.dumps(rules[node]):
             return fail(f"{node} lost its owner maintenance access")

@@ -18,6 +18,11 @@ static double enemy_can_hit_player(void) {
 }
 
 static double start_enemy_attack(void) {
+    /* Bot Astra follows the same kit as the player: shield and unlocked
+     * counterattack only, never the generic punch state. */
+    if (class_is_astra(enemy_class) == 1) {
+        return 0;
+    }
     double ta = atan2(player->y - enemy->y, player->x - enemy->x);
     double err = (rand() % 100 - 50) / 100.0 * enemy_human_wobble * pi / 180;
     if (rand() % 100 < enemy_human_miss * 100) {
@@ -26,12 +31,6 @@ static double start_enemy_attack(void) {
     enemy->aim_err = err;
     if (enemy_can_hit_player() == 0) {
         return 0;
-    }
-    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
-        egrab_parry_t = 0;
-        if (egrab_unlock_t <= 0 && egrab_ready_t <= 0 && egrab_state == 0) {
-            enemy_super_cd = fmax(enemy_super_cd, astra_grab_miss_cd);
-        }
     }
     double turn = fabs(enemy_angle_delta(ta, enemy->angle));
     double speed = enemy_attack_turn_speed > 0 ? enemy_attack_turn_speed : 1;
@@ -192,7 +191,7 @@ static void update_enemy(void) {
                                                      enemy->x, enemy->y);
                     death_punch_context = 0;
                     if (hit_dead == 0 && parried == 0) {
-                        punch_knockback_player(enemy_punch_dx, enemy_punch_dy, 0);
+                        punch_knockback_player(enemy_punch_dx, enemy_punch_dy);
                     }
                     if (astra_parry_active() == 0 && enemy_class == CLASS_SANTA) {
                         if (player_poison <= 0) {

@@ -91,13 +91,12 @@ static void update_boss_stage(void) {
                 if (hit_dead == 1) {
                     return;
                 }
-                punch_knockback_enemy(punch->dx, punch->dy, punch_charge_level);
+                punch_knockback_enemy(punch->dx, punch->dy);
             }
         }
     }
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
-        punch_charge_level = 0;
         punch_lunge_left = 0;
         punch_lunge_total = 0;
     }

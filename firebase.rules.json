@@ -31,7 +31,7 @@
       ".read": "auth != null && auth.token.email.matches(/@cb4[.]game$/) && auth.token.firebase.sign_in_provider == 'password'",
       ".write": "auth != null && (auth.token.email.toLowerCase() == 'dimasi4ek229@cb4.game' || auth.token.email.toLowerCase() == 'qwertyuiopaj1234@cb4.game')",
       ".validate": "newData.hasChildren(['mode','at']) && (!data.child('at').exists() || newData.child('at').val() > data.child('at').val())",
-      "mode": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+      "mode": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7 && newData.val() != 5" },
       "at": { ".validate": "newData.isNumber() && newData.val() >= 1500000000000 && newData.val() <= 9000000000000" },
       "$other": { ".validate": false }
     },

@@ -2402,6 +2402,8 @@ static void test_admin_commands(void) {
     assert(adm_has_text(admin_cmd_write_title()) == 1);
     assert(adm_has_text(admin_cmd_write_button()) == 1);
     assert(adm_has_text("0") == 1 && adm_has_text("1") == 1);
+    assert(adm_has_text("5") == 0);
+    assert(ADMIN_CMD_EVENT_COUNT == 7 && admin_cmd_event_at(5) == 6 && admin_cmd_event_at(6) == 7);
     assert(ADMIN_CMD_EVENT_H == 56 && ADMIN_CMD_EVENT_W == 68);
     assert(admin_cmd_number_y() + ADMIN_CMD_EVENT_H <= admin_panel_y() + admin_panel_h() - admin_pad() + 8.01);
     {
@@ -2428,9 +2430,12 @@ static void test_admin_commands(void) {
     admin_cmd_event_press(0);
     assert(stub_event_mode == 0 && admin_cmd_selected == 0 && admin_cmd_status == 3);
 
-    /* Event zero is idempotent and never toggles Disco on. */
+    /* Removed event 5 cannot be selected; event zero is idempotent and never
+     * toggles Disco on. */
+    admin_cmd_event_press(6);
+    assert(stub_event_mode == 6);
     admin_cmd_event_press(5);
-    assert(stub_event_mode == 5);
+    assert(stub_event_mode == 6 && admin_cmd_selected == 6);
     {
         double bx0, by0;
         admin_cmd_event_rect(0, &bx0, &by0);
@@ -3858,7 +3863,7 @@ static void test_battle_events(void) {
     assert(admin_handle("event 2") == 1 && stub_event_mode == 2);
     assert(admin_handle("event 3") == 1 && stub_event_mode == 3);
     assert(admin_handle("event 4") == 1 && stub_event_mode == 4);
-    assert(admin_handle("event 5") == 1 && stub_event_mode == 5);
+    assert(admin_handle("event 5") == 0 && stub_event_mode == 4);
     assert(admin_handle("event 6") == 1 && stub_event_mode == 6);
     snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", "tester");
     snprintf(stub_login_pass, sizeof(stub_login_pass), "%s", "x");
@@ -3910,32 +3915,13 @@ static void test_battle_events(void) {
     update_dice_event();
     assert(dice_active == 0);
 
-        /* Event 5: finite Santa-style round; every cane travels horizontally right. */
-    event_mode = 5;
-    game_state = ST_LOBBY;
-    dt = 0.1;
-    /* The Columns figure towers over a fighter, and the banner sits below the HUD. */
-    assert(columns_size == 260);
-    assert(banner_y == 154);
-    columns_phase = 0;
-    columns_shot_active = 0;
-    player->x = screen_w * 0.8;
-    player->y = screen_h * 0.9;
-    for (int i = 0; i < 8; i++) update_columns_event();
-    assert(columns_phase == 1 && columns_shot_active == 1);
-    assert(fabs(columns_shot_y - battle_world_center_y()) < 1e-9);
-    double columns_x_before = columns_shot_x;
-    update_columns_event();
-    assert(columns_shot_x > columns_x_before);
-    assert(fabs(columns_shot_y - battle_world_center_y()) < 1e-9);
-    draw_columns_event();
-    draw_columns_hud();
-    /* Canes cross the expanded camera world before the finite figure exits. */
-    for (int i = 0; i < 500; i++) update_columns_event();
-    assert(columns_thrown == columns_shot_total && columns_phase == 3);
-    event_mode = 0;
-    update_columns_event();
-    assert(columns_phase == 0 && columns_shot_active == 0);
+    /* Event 5 is retired. A stale network value is sanitized to off and has
+     * no projectile, figure, HUD, or gameplay update path. */
+    stub_event_mode = 5;
+    game_state = ST_SOLO;
+    update_event();
+    assert(event_mode == 0);
+    stub_event_mode = 0;
 
         /* Event 2: both plates taken -> charge -> Santa and candies. */
     event_mode = 2;
@@ -3981,7 +3967,7 @@ static void test_battle_events(void) {
     game_state = ST_LOBBY;
     screen_w = saved_w;
     screen_h = saved_h;
-    puts("events: plates 2, Santa 3, cube 4, Columns 5, weak-hit plates 6, Azum HP -2%");
+    puts("events: plates 2, Santa 3, cube 4, retired 5, weak-hit plates 6, Azum HP -2%");
 }
 
 static void test_hacker_event(void) {
@@ -4031,8 +4017,8 @@ static void test_hacker_event(void) {
 #else
     assert(hack_platform == HACK_PLAT_PHONE && hack_detect_platform() == HACK_PLAT_PHONE);
 #endif
-    assert(hack_payload_ok == 1 && hack_payload_bytes == 39);
-    assert(hack_cmd_n == 8 && hack_btn_total == 14 && hack_cane_total == 10 && hack_cane_candy == 3);
+    assert(hack_payload_ok == 1 && hack_payload_bytes == 36);
+    assert(hack_cmd_n == 7 && hack_btn_total == 14 && hack_cane_total == 10 && hack_cane_candy == 3);
     /* Once the intro window has elapsed, rendering must not draw another
      * random glitch frame even if a stale timer is left behind. */
     {
@@ -4085,11 +4071,12 @@ static void test_hacker_event(void) {
     assert(hack_cmd_idx == 1 && hack_stub_on[0] == 1 && hack_stub_on[1] == 0);
     assert(hack_cloud_on == 0 && hack_tornado_on == 0 && hack_second_open() == 0);
     for (i = 0; i < 420; i++) update_hacker_event(); /* t ~= 34 */
-    assert(hack_cmd_idx == 6);
-    for (i = 0; i < HACK_STUB_MAX; i++) assert(hack_stub_on[i] == 1);
+    assert(hack_cmd_idx == 5);
+    assert(hack_stub_on[0] == 1 && hack_stub_on[1] == 1 && hack_stub_on[2] == 1 &&
+           hack_stub_on[3] == 1 && hack_stub_on[4] == 0 && hack_stub_on[5] == 1);
     assert(hack_cloud_on == 0 && hack_tornado_on == 0);
     for (i = 0; i < 180; i++) update_hacker_event(); /* t ~= 43 */
-    assert(hack_cmd_idx == 8 && hack_cloud_on == 1 && hack_tornado_on == 1);
+    assert(hack_cmd_idx == 7 && hack_cloud_on == 1 && hack_tornado_on == 1);
     assert(hack_second_open() == 0); /* cloud is visible first */
     for (i = 0; i < 80; i++) update_hacker_event(); /* t ~= 47 */
     /* The console is merged: Azum's answer joins the hacker's own window, so
@@ -4622,9 +4609,10 @@ const char *net_chat_key(double idx) {
 }
 double net_status(void) { return net_st_playing; }
 static double stub_lb_count;
+static char stub_lb_nick[64];
 double net_leaderboard_status(void) { return 0; }
 double net_leaderboard_count(void) { return stub_lb_count; }
-const char *net_leaderboard_nick(double idx) { (void)idx; return ""; }
+const char *net_leaderboard_nick(double idx) { (void)idx; return stub_lb_nick; }
 double net_leaderboard_cups(double idx) { (void)idx; return 0; }
 double net_leaderboard_class(double idx) { (void)idx; return 0; }
 double net_leaderboard_skin(double idx) { (void)idx; return 0; }
@@ -4718,7 +4706,7 @@ static void assert_curtain_on_top(void) {
     t_fade = fade;
 }
 
-static void test_charged_punch(void) {
+static void test_instant_punch(void) {
     double saved_state = game_state, saved_dt = dt;
     double saved_class = player_class, saved_level = player_level;
     double saved_event = event_mode, saved_finished = finished;
@@ -4745,36 +4733,35 @@ static void test_charged_punch(void) {
     enemy->stun = 5;
     joy.dx = joy.dy = joy.ox = joy.oy = 0;
 
-    assert(fabs(punch_charge_time - 1.25) < 1e-9);
-    assert(punch_charge_damage_bonus > 0 && punch_lunge_min > 0);
-    assert(fabs(punch_knockback_distance(0) - 18.0) < 1e-9 &&
-           fabs(punch_knockback_distance(1) - 48.0) < 1e-9);
-    assert(fabs(punch_charge_stretch_min - 0.08) < 1e-9 &&
-           fabs(punch_charge_stretch_max - 0.18) < 1e-9);
+    assert(fabs(punch_lunge_distance - 5.0) < 1e-9);
+    assert(fabs(punch_knockback_distance - 18.0) < 1e-9);
+    assert(fabs(punch_damage_multiplier() - 1.0) < 1e-9);
 
-    /* Press begins a charge, draws a clear forward-axis stretch, and does not
-     * attack until this same finger is released. */
+    /* The press itself starts the hit. Release and holding time cannot charge
+     * it, alter its sequence, or create a second punch. */
     touch_game(ui_battle_control_x(atk_x), atk_y, 0, 710);
-    assert(punch_charge_active == 1 && punch_charge_id == 710 && punch->active == 0);
-    for (int i = 0; i < 8; i++) {
-        update_aim();
-    }
-    assert(punch_charge_t > 0.7 && punch_charge_t < punch_charge_time);
-    resolve_fighter_looks();
-    stretch_draws = 0;
-    draw_player_body_layer();
-    assert(punch_visual_stretch() > 0.13);
-    assert(stretch_draws > 0 && last_stretch_y > last_stretch_x * 1.15);
-    adm_reset_log();
-    draw_controls();
-    assert(adm_has_rgb(0xE94560u) == 1); /* held punch keeps its action colour */
+    assert(punch->active == 1 && punch_left > 0);
+    assert(fabs(punch_lunge_total - punch_lunge_distance) < 1e-9);
+    assert(fabs(punch->shot - floor(punch->shot)) < 1e-9);
+    double shot = punch->shot;
+    touch_game(ui_battle_control_x(atk_x), atk_y, 1, 710);
+    assert(punch->active == 1 && punch->shot == shot);
 
     double player_x0 = player->x;
     double enemy_x0 = enemy->x;
-    touch_game(ui_battle_control_x(atk_x), atk_y, 1, 710);
-    assert(punch_charge_active == 0 && punch->active == 1);
-    assert(punch_charge_level > 0.5 && punch_damage_multiplier() > 1);
-    assert(fabs(punch_charge_from_shot(punch->shot) - punch_charge_level) < 1e-6);
+    double damage = astra_ability_self_damage();
+    update_game();
+    assert(player->x > player_x0);
+    assert(player->x - player_x0 <= punch_lunge_distance + 0.5);
+    assert(enemy->x - enemy_x0 >= punch_knockback_distance - 0.5);
+    assert(fabs(enemy->hp - (20 - damage)) < 1e-9);
+    /* Isolate the helper from post-hit fighter separation: its push itself is
+     * exactly the fixed configured distance. */
+    enemy->x = 700;
+    enemy->y = 700;
+    enemy_x0 = enemy->x;
+    punch_knockback_enemy(1, 0);
+    assert(fabs((enemy->x - enemy_x0) - punch_knockback_distance) < 1e-9);
 
     /* All combat actions show rounded-up whole cooldown seconds. */
     double saved_punch_cd = punch_cd;
@@ -4791,45 +4778,18 @@ static void test_charged_punch(void) {
     player_class = CLASS_ORDINARY;
     punch_cd = saved_punch_cd;
 
-    update_game();
-    assert(player->x > player_x0);                    /* charged short lunge */
-    assert(player->x - player_x0 <= punch_lunge_min + punch_lunge_bonus + 0.5);
-    assert(enemy->x - enemy_x0 > 25);                 /* clearly visible impact knockback */
-    assert(enemy->hp < 20 - astra_ability_self_damage()); /* charge raised damage */
-
-    /* A quick tap remains the old 1x hit with only the minimum lunge. */
+    /* Canceling the touch after the press does not cancel an already-fired hit. */
     reset_battle();
     game_state = ST_SOLO;
     battle_intro_t = 0;
-    event_mode = 0;
-    finished = 0;
-    dt = 0.01;
     player_class = CLASS_ORDINARY;
-    player_level = 0;
-    player->x = 300;
-    player->y = 360;
-    player->angle = 0;
-    enemy->x = 500;
-    enemy->y = 360;
-    touch_game(ui_battle_control_x(atk_x), atk_y, 0, 711);
-    touch_game(ui_battle_control_x(atk_x), atk_y, 1, 711);
-    assert(punch->active == 1 && punch_charge_level == 0);
-    assert(fabs(punch_damage_multiplier() - 1) < 1e-9);
-    assert(fabs(punch_lunge_total - punch_lunge_min) < 1e-9);
-
-    /* Dropped input and reset never leave a latent charged attack behind. */
-    reset_battle();
-    game_state = ST_SOLO;
-    battle_intro_t = 0;
     touch_game(ui_battle_control_x(atk_x), atk_y, 0, 712);
-    assert(punch_charge_active == 1);
+    assert(punch->active == 1);
     touch_game(ui_battle_control_x(atk_x), atk_y, 3, 712);
-    assert(punch_charge_active == 0 && punch->active == 0);
-    begin_punch_charge(713);
+    assert(punch->active == 1);
     reset_battle();
-    assert(punch_charge_active == 0 && punch_charge_id == -1 && punch_lunge_left == 0);
+    assert(punch->active == 0 && punch_lunge_left == 0);
 
-    reset_battle();
     screen_w = saved_w;
     screen_h = saved_h;
     game_state = saved_state;
@@ -4838,10 +4798,10 @@ static void test_charged_punch(void) {
     player_level = saved_level;
     event_mode = saved_event;
     finished = saved_finished;
-    puts("charged punch: hold damage, short lunge, knockback, stretch and cooldown labels OK");
+    puts("instant punch: press-to-fire, fixed damage, short lunge and knockback OK");
 }
 
-static void test_remote_charged_punch(void) {
+static void test_remote_fixed_punch(void) {
     double saved_state = game_state, saved_dt = dt;
     int saved_w = screen_w, saved_h = screen_h;
 
@@ -4867,15 +4827,19 @@ static void test_remote_charged_punch(void) {
     arr_set(remotes, 1 * remote_fields + 10, CLASS_ORDINARY);
     stub_rx[1] = 400;
     stub_ry[1] = 400;
-    stub_rpunch[1] = 9 + PUNCH_CHARGE_SHOT_SCALE;
+    /* A fractional sequence from an older charging client is treated as an
+     * ordinary fixed punch by this build. */
+    stub_rpunch[1] = 9.49;
     start_remote_punch(1);
-    assert(fabs(arr_get(remote_punches, 1 * punch_fields + 6) - 1) < 1e-9);
+    assert(arr_get(remote_punches, 1 * punch_fields + 6) == 0);
 
     double base = astra_ability_punch_damage_net(CLASS_ORDINARY, net_player_level(1), 0);
     double x0 = player->x;
     tick_remote_punches();
     update_remote_punches();
-    assert(player->hp < 20 - base && player->x - x0 > 40);
+    assert(fabs(player->hp - (20 - base)) < 1e-9);
+    assert(player->x - x0 >= punch_knockback_distance - 0.5);
+    assert(player->x - x0 <= punch_knockback_distance + 0.5);
 
     clear_remote_punch(1);
     arr_set(remotes, 1 * remote_fields, 0);
@@ -4887,7 +4851,7 @@ static void test_remote_charged_punch(void) {
     screen_h = saved_h;
     dt = saved_dt;
     game_state = saved_state;
-    puts("online charged punch: compatible sequence, scaled damage and stronger knockback OK");
+    puts("online punch: legacy charge metadata cannot scale damage or knockback");
 }
 
 /* Run the shared death animation to its end with a fixed step so the
@@ -6272,11 +6236,11 @@ static void test_deferred_activation(void) {
     stub_snd_play_count = 0;
     {
         double x = menu_x() + menu_btn_w() / 2;
-        double y = modes_row(3) + btn_h / 2;
+        double y = modes_row(4) + btn_h / 2;
         logic_touch(x, y, 0, 703);
         assert(t_dir == 0 && t_target == 0 && stub_snd_play_count == 0);
         logic_touch(x, y, 1, 703);
-        assert(t_dir == 1 && t_target == ST_BOSS_LEVELS && stub_snd_play_count == 1);
+        assert(t_dir == 1 && t_target == ST_LEADERBOARD && stub_snd_play_count == 1);
     }
     t_dir = 0;
     t_target = 0;
@@ -7687,10 +7651,22 @@ int main(void) {
     touch_leaderboard(lb_x() + 10, lb_row_y(0) + 10, 0, 77);
     touch_leaderboard(lb_x() + 10, lb_row_y(0) + 10, 1, 77);
     assert(leaderboard_profile == 0);
+    /* Profile headings use the same styled-nickname path as leaderboard rows:
+     * Efy keeps the per-glyph gradient and verified names keep their badge. */
+    snprintf(stub_lb_nick, sizeof(stub_lb_nick), "%s", "Efy");
+    adm_reset_log();
+    draw_leaderboard_profile();
+    assert(adm_has_text("E") == 1 && adm_has_text("f") == 1 && adm_has_text("y") == 1);
+    assert(adm_has_text("Efy") == 0 && adm_has_text("?") == 0);
+    snprintf(stub_lb_nick, sizeof(stub_lb_nick), "%s", "USER");
+    adm_reset_log();
+    draw_leaderboard_profile();
+    assert(adm_has_text("USER") == 1 && adm_circle_n > 0);
     touch_leaderboard(0, 0, 0, 78);
     touch_leaderboard(0, 0, 1, 78);
     assert(leaderboard_profile == -1);
     stub_lb_count = 0;
+    stub_lb_nick[0] = 0;
 
     /* English is the fresh-install language; Settings can cycle to Russian. */
     assert(language == 0);
@@ -9902,9 +9878,9 @@ int main(void) {
         screen_h = saved_h;
     }
 
-    /* The Play screen row 5 now cycles three themes: ordinary -> New Year
-     * -> Halloween. The New Year one is grey/unavailable until the holiday flag
-     * is on, but stays in the cycle and keeps the ordinary look. */
+    /* The Play screen row 5 cycles ordinary and New Year themes. The
+     * New Year one is grey/unavailable until the holiday flag is on, but stays
+     * in the cycle and keeps the ordinary look. */
     {
         double tx = menu_x() + menu_btn_w() / 2;
         double ty = modes_row(5) + btn_h / 2;
@@ -10151,8 +10127,8 @@ int main(void) {
     test_battle_events();
     test_hacker_event();
     test_solo_enemy_attack();
-    test_charged_punch();
-    test_remote_charged_punch();
+    test_instant_punch();
+    test_remote_fixed_punch();
     test_death_animation();
     test_enemy_class_abilities();
     test_battle_hud_exit();
@@ -10352,30 +10328,24 @@ int main(void) {
         punch_left = 0;
         punch_cd = 0;
         assert(player_visual_punching() == 2);
-        begin_punch_charge(79);
-        assert(punch_charge_active == 1 && astra_parry_active() == 0 && astra_parry_t == 0);
-        assert(fabs(astra_cd - astra_grab_miss_cd) < 1e-9);
-        assert(player_visual_punching() == 1); /* punch immediately cancels the block pose */
-        resolve_fighter_looks();
-        {
-            double look = fighter_look_of(FLOOK_ME);
-            double pose = fighter_pose_of(FLOOK_ME, player_visual_punching());
-            assert(pose == 1 && strcmp(look_tex(look, pose), look_punch_tex(look)) == 0);
-        }
-        cancel_punch_charge();
-        assert(player_visual_punching() == 0); /* canceled block does not return */
+        /* Astra never regains an ordinary punch: the red pad is absent and an
+         * attack-pad press cannot cancel her shield or start a generic hit. */
+        adm_reset_log();
+        draw_controls();
+        assert(adm_has_rgb(0xE94560u) == 0);
+        touch_game(ui_battle_control_x(atk_x), atk_y, 0, 79);
+        assert(punch->active == 0 && punch_left == 0 && queued_punch == 0);
+        assert(astra_parry_active() == 1 && fabs(astra_parry_t - 0.7) < 1e-9);
+        assert(player_visual_punching() == 2);
         fire_punch();
-        assert(punch->active == 1 && player_visual_punching() == 1);
-        /* Pressing punch again immediately during cooldown does NOT queue instant follow-up. */
-        fire_punch();
-        assert(queued_punch == 0);
-        punch->active = 0;
-        punch_left = 0;
-        punch_cd = 0;
+        assert(punch->active == 0 && queued_punch == 0);
         assert(astra_grab_ready_t == 0);
         stub_circle_color = 0;
         draw_purple_guard(player->x, player->y, astra_parry_active(), player_scale);
-        assert(stub_circle_color == 0);
+        assert(stub_circle_color != 0);
+        astra_parry_t = 0;
+        astra_parry_blocked = 0;
+        astra_cd = 0;
         /* Dash activates attack sprite for both player and bot Azum. */
         dash_active = 1;
         assert(player_punching_now() == 1);
@@ -10384,8 +10354,8 @@ int main(void) {
         assert(enemy_punching_now() == 1);
         enemy_dash_active = 0;
 
-        /* Bot Astra follows the same rule: committing to a normal punch ends
-         * its purple block instead of attacking with the block sprite. */
+        /* Bot Astra follows the same rule: its purple block cannot fall
+         * through into the generic punch state either. */
         enemy_class = CLASS_ASTRA;
         enemy->x = 500;
         enemy->y = 400;
@@ -10395,17 +10365,8 @@ int main(void) {
         assert(egrab_parry_t > 0 && enemy_tick_class_abilities() == 0);
         enemy->state = 0;
         assert(enemy_visual_punching() == 2);
-        assert(start_enemy_attack() == 1 && egrab_parry_t == 0 && enemy->state == 5);
-        enemy->state = 2;
-        assert(enemy_visual_punching() == 1);
-        enemy->state = 0;
-
-        {
-            double canceled_cd = astra_cd;
-            tick_astra();
-            assert(astra_parry_t == 0 && astra_grab_ready_t == 0 && astra_state == 0);
-            assert(astra_cd < canceled_cd && astra_cd > 0);
-        }
+        assert(start_enemy_attack() == 0 && egrab_parry_t > 0 && enemy->state == 0);
+        egrab_parry_t = 0;
         touch_game(atk2_x, atk2_y, 1, 7);
 
         /* 2b) Blocking >=1 hit absorbs 100% of damage + stun, waits 0.42 s before
@@ -11175,12 +11136,12 @@ int main(void) {
         arr_set(remote_punches, 1 * punch_fields + 3, 1);
         arr_set(remote_punches, 1 * punch_fields + 4, 0);
         arr_set(remote_punches, 1 * punch_fields + 5, 0);
-        arr_set(remote_punches, 1 * punch_fields + 6, 1);
+        arr_set(remote_punches, 1 * punch_fields + 6, 0);
         double remote_base_damage = astra_ability_punch_damage_net(CLASS_ORDINARY, net_player_level(1), 0);
         double remote_player_x0 = player->x;
         tick_remote_punches();
         update_remote_punches();
-        assert(player->hp < 20.0 - remote_base_damage && player->x > remote_player_x0 &&
+        assert(fabs(player->hp - (20.0 - remote_base_damage)) < 1e-9 && player->x > remote_player_x0 &&
                arr_get(remote_punches, 1 * punch_fields) == 2);
         clear_remote_punch(1);
         arr_set(remotes, 1 * remote_fields, 0);
@@ -11687,19 +11648,28 @@ int main(void) {
         ground_won = 0;
         stub_ground_won_saved = -1;
 
-        /* Modes screen: the Levels button opens the levels screen. */
+        /* Play no longer exposes Grounds: its old row 3 is empty, while Top
+         * keeps row 4 and the other controls do not jump. */
         game_state = ST_MODES;
         t_dir = 0;
         t_target = 0;
+        adm_reset_log();
+        draw_modes();
+        assert(modes_rows == 6 && adm_has_text(tr_levels()) == 0);
         logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 0, 80);
-        press_points_clear();
-        assert(t_dir == 0);
         logic_touch(menu_x() + menu_btn_w() / 2, modes_row(3) + btn_h / 2, 1, 80);
-        assert(t_dir == 1 && t_target == ST_BOSS_LEVELS);
+        assert(t_dir == 0 && t_target == 0);
+        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 0, 801);
+        logic_touch(menu_x() + menu_btn_w() / 2, modes_row(4) + btn_h / 2, 1, 801);
+        assert(t_dir == 1 && t_target == ST_LEADERBOARD);
         finish_transition();
-        assert(game_state == ST_BOSS_LEVELS);
+        assert(game_state == ST_LEADERBOARD);
 
-        /* Back from the levels screen returns to the modes menu. */
+        /* Grounds internals remain valid for old saves, but the screen is no
+         * longer reachable from Play. Its own Back still returns to Modes. */
+        game_state = ST_BOSS_LEVELS;
+        t_dir = 0;
+        t_target = 0;
         draw_boss_levels();
         assert(logic_back() == 1 && t_target == ST_MODES);
         finish_transition();

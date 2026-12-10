@@ -314,7 +314,6 @@ static void death_begin(double actor, double role, double killer, double victim_
     dash_active = 0;
     dash_windup_t = 0;
     quick_dash_t = 0;
-    cancel_punch_charge();
     punch_lunge_left = 0;
     punch_lunge_total = 0;
     astra_state = 0;

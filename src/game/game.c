@@ -86,7 +86,6 @@
 #include "combat/battle_event_plates.inc"
 #include "combat/battle_event_santa.inc"
 #include "combat/battle_event_dice.inc"
-#include "combat/battle_event_columns.inc"
 #include "combat/battle_events_input.inc"
 #include "combat/battle_intro.inc"
 #include "combat/battle_event_hacker.inc"

@@ -92,7 +92,6 @@ const char *SANTA_PUNCH_TEX;
 const char *SANTA_ARCTIC_TEX;
 const char *SANTA_ARCTIC_PUNCH_TEX;
 const char *CANDY_TEX;
-const char *EVENT_COLUMNS_TEX;
 const char *SNOWFLAKE_TEX;
 /* Panoramic 12-tier New Year battle pass artwork. */
 const char *BATTLE_PASS_BG;

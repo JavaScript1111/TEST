@@ -77,24 +77,6 @@ static double astra_parry_active(void) {
     return 0;
 }
 
-/* A normal punch is mutually exclusive with Astra's block. Clear the actual
- * parry state—not only render priority—so the block pose cannot return after
- * the short punch animation or remain published to online opponents. */
-static void astra_cancel_parry_for_punch(void) {
-    double had_parry;
-    if (class_is_astra(player_class) == 0) {
-        return;
-    }
-    had_parry = astra_parry_t > 0;
-    astra_parry_t = 0;
-    astra_parry_blocked = 0;
-    astra_parry_hit_t = 0;
-    astra_parry_hit_fresh = 0;
-    if (had_parry == 1 && astra_strike_unlock_t <= 0 && astra_grab_ready_t <= 0 && astra_state == 0) {
-        astra_cd = fmax(astra_cd, astra_grab_miss_cd);
-    }
-}
-
 static void start_astra_parry_now(void) {
     astra_parry_t = ASTRA_PARRY_TIME;
     astra_parry_blocked = 0;

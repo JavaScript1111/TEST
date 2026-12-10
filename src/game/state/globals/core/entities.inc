@@ -59,11 +59,7 @@ double blk_y;
 double blk_id;
 double punch_left;
 double punch_cd;
-/* Hold-to-charge state and the power captured by the active punch. */
-double punch_charge_active;
-double punch_charge_id;
-double punch_charge_t;
-double punch_charge_level;
+/* Remaining distance in the active punch's short forward step. */
 double punch_lunge_left;
 double punch_lunge_total;
 double aim_a;

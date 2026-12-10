@@ -108,9 +108,7 @@ double game_pc_block(void) { return player_block; }
 
     /* Select owned class for headless tests. */
 void game_pc_pick_class(double cls) { pick_class(cls); }
-double game_pc_charge(void) {
-    return punch_charge_active == 1 ? punch_charge_ratio_for_time(punch_charge_t) : punch_charge_level;
-}
+double game_pc_charge(void) { return 0; }
 void game_pc_wheel(float steps) {
     if (docs_open == 1 || warn_open == 1 || studio_open == 1) return;
     if (admin_cmd_wheel((double)steps) == 1) return;

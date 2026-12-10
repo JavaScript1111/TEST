@@ -417,7 +417,6 @@ static const unsigned char pack_export_guide[] =
     "ice.png                      solo ice ground\n"
     "snowflake.png                Santa snowflake projectile\n"
     "candy.png                    candy pickup\n"
-    "event_columns.png            Columns event image\n"
     "npc_cube.png                 lobby cube NPC\n"
     "npc_helpy.png                lobby Helpy NPC\n\n"
     "SHOP CARD IMAGES\n"

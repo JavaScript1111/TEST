@@ -88,8 +88,6 @@ static void finish_game(double result) {
     punch->active = 0;
     punch->hit = 0;
     punch_left = 0;
-    cancel_punch_charge();
-    punch_charge_level = 0;
     punch_lunge_left = 0;
     punch_lunge_total = 0;
     astra_punch_t = 0;
@@ -299,10 +297,9 @@ static double player_punching_now(void) {
 }
 
 static double player_visual_punching(void) {
-    /* A held/released ordinary punch interrupts Astra's block pose
-     * immediately. The shield can keep its gameplay window, but it must not
-     * draw the block sprite over the punch. Counter-Strike keeps its own pose. */
-    if (punch_charge_active == 1 || punch_left > 0 || dash_active > 0) {
+    /* Generic punch and dash poses apply to classes that own those actions.
+     * Astra's dedicated counterattack keeps its own pose below. */
+    if (punch_left > 0 || dash_active > 0) {
         return 1;
     }
     /* The active parry uses Astra's block sprite. Once the player launches
@@ -523,8 +520,7 @@ static void draw_pad(double cx, double cy, double r, uint32_t col, const char *l
     }
     r = r * visible;
     /* Consume the shared press pulse, but keep the action colour stable. All
-     * combat pads now communicate cooldown with the same numeric label rather
-     * than making the held punch uniquely look dark/disabled. */
+     * combat pads communicate cooldown with the same numeric label. */
     (void)button_press_k_round(draw_x - r, cy - r, r * 2, r * 2, r);
     circle(draw_x, cy, r, ui_alpha_color(col, alpha));
     ring(draw_x, cy, r, 2, ui_alpha_color(0x000000u, alpha));
@@ -568,9 +564,11 @@ static void draw_controls(void) {
         punch_label = ds_num_to_string(floor(punch_cd + 0.999));
         punch_label_scale = 0.92;
     }
-    /* Like ability pads, every ordinary action keeps its colour and replaces
-     * its label with a whole-second cooldown countdown. */
-    draw_pad(atk_x, atk_y, battle_pad_r(), 0xE94560, punch_label, punch_label_scale);
+    /* Astra has no ordinary punch; her attacks come only from the shield and
+     * its unlocked counterattack. Other classes punch immediately on press. */
+    if (class_is_astra(player_class) == 0) {
+        draw_pad(atk_x, atk_y, battle_pad_r(), 0xE94560, punch_label, punch_label_scale);
+    }
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         const char *dash_label = tr_quick_dash();
         /* Dash readiness and its short speed boost must not recolour the pad:

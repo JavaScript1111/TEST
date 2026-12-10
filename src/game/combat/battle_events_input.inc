@@ -18,7 +18,8 @@ static void draw_disco(void) {
 }
 
 static void update_event(void) {
-    /* Event numbering: 0 off, 1 disco, 2 plates, 3 Ded Moroz, 4 cube, 5 Columns, 6 weak-hit plates, 7 H4c4k0r raid. */
+    /* Event numbering keeps retired id 5 empty: 0 off, 1 disco, 2 plates,
+     * 3 Ded Moroz, 4 cube, 6 weak-hit plates, 7 H4c4k0r raid. */
     if (net_flags_reachable() == 1) {
         /* Online: the server-run global event, solo battles included. */
         event_mode = net_event();
@@ -27,6 +28,10 @@ static void update_event(void) {
          * locally; without one this is just 0 and the battle is ordinary. */
         event_mode = net_event();
     } else {
+        event_mode = 0;
+    }
+    /* Clear a stale server value from builds that still had Columns. */
+    if (event_mode == 5) {
         event_mode = 0;
     }
     if (plates_round_on() == 1 && candies_on() == 0) {
@@ -48,7 +53,6 @@ static void update_event(void) {
     }
     tick_plates_event();
     update_dice_event();
-    update_columns_event();
     update_hacker_event();
     /* Unlock ebuC's gift achievement when playing Santa online during event 3. */
     if (game_state == ST_ONLINE && event_mode == 3 && player_class == CLASS_SANTA && online_ready == 1) {
@@ -332,7 +336,6 @@ static void draw_online(void) {
     }
     draw_dice_event();
     draw_event_santa();
-    draw_columns_event();
     draw_chat_bubbles();
     draw_status_aura(player->x, player->y, player->size, freeze_rgb, freeze_rim, pfreeze_a * death_killer_fade_of(FLOOK_ME));
     draw_status_aura(player->x, player->y, player->size, poison_rgb, poison_rim, ppoison_a * death_killer_fade_of(FLOOK_ME));
@@ -348,7 +351,6 @@ static void draw_online(void) {
     draw_fps_meter();
     draw_chat();
     draw_plates_hud();
-    draw_columns_hud();
     draw_hacker_event();
     draw_alone_wait();
     if (finished == 1) {
@@ -448,17 +450,8 @@ static void touch_game(double x, double y, double action, double id) {
     if (hack_touch(x, y, action, id) == 1) {
         return;
     }
-    /* A charged punch belongs to its original finger and releases even if the
-     * finger slid away from the attack pad before lifting. */
-    if (action == 1 && punch_charge_active == 1 && id == punch_charge_id) {
-        release_punch_charge(id);
-        return;
-    }
     if (action == 3) {
         (void)ui_act_take(id);
-        if (punch_charge_active == 1 && id == punch_charge_id) {
-            cancel_punch_charge();
-        }
         blk_id = -1;
         player_block = 0;
         drop_joy();
@@ -502,9 +495,8 @@ static void touch_game(double x, double y, double action, double id) {
         christmas_pad_throw(x, y);
         return;
     }
-    /* Dispatch combat pad touches: punch begins charging on press; the two
-     * class supers and instant quick dash still fire immediately. ebuC has two
-     * direct pads rather than a mode toggle. */
+    /* Dispatch combat pad touches: punch, both class supers and quick dash all
+     * fire on press. ebuC has two direct pads rather than a mode toggle. */
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         double pr = battle_pad_r() * ui_battle_controls_scale();
         double sr = battle_super_pad_r() * ui_battle_controls_scale();
@@ -543,7 +535,7 @@ static void touch_game(double x, double y, double action, double id) {
         }
         if (action == 0 && dp <= pr) {
             if (game_state == ST_SOLO || game_state == ST_BOSS || online_ready == 1) {
-                begin_punch_charge(id);
+                fire_punch();
             }
             return;
         }

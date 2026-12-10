@@ -7,7 +7,6 @@ static void tick_grab_quiet(void);
 static double astra_zone_hits_enemy(double gx, double gy, double gdx, double gdy, double lv);
 static double astra_locked(void);
 static double astra_parry_active(void);
-static void astra_cancel_parry_for_punch(void);
 static void start_astra_parry_now(void);
 static void astra_on_parry_block(void);
 static double player_grabbed(void);

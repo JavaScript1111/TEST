@@ -364,17 +364,6 @@ static void draw_hacker_props(void) {
             roundrect(x - half, y - half, half * 2, half * 2, 8, 0x905A6068u);
         }
     }
-    if (hack_stub_on[4] == 1) {
-        double pop = hack_prop_pop(hack_stub_t[4]);
-        double half = columns_size / 2 * 0.55 * pop;
-        double x = screen_w * 0.70;
-        double y = screen_h * 0.62;
-        if (tex_ready(EVENT_COLUMNS_TEX) == 1) {
-            tex_alpha(x - half, y - half, EVENT_COLUMNS_TEX, 0, half / 250.0, 0.55 * pop);
-        } else {
-            roundrect(x - half, y - half, half * 2, half * 2, 8, 0x905A6068u);
-        }
-    }
 }
 
 /* /event 11: one static cloud, placed where neither console hides it. */

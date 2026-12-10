@@ -90,7 +90,6 @@ SANTA_PUNCH_TEX = "santa_punch.png";
 SANTA_ARCTIC_TEX = "santa_arctic.png";
 SANTA_ARCTIC_PUNCH_TEX = "santa_arctic_punch.png";
 CANDY_TEX = "candy.png";
-EVENT_COLUMNS_TEX = "event_columns.png";
 SNOWFLAKE_TEX = "snowflake.png";
 BATTLE_PASS_BG = "battlepass_newyear_bg.png";
 EBUC_TEX = "ebuc.png";

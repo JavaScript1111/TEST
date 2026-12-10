@@ -398,7 +398,7 @@ static double modes_control_at(double x, double y) {
     }
     double i = 0;
     while (i <= 5) {
-        if (hit_modes_row(x, y, i) == 1) {
+        if (i != 3 && hit_modes_row(x, y, i) == 1) {
             return MODES_CTRL_ROW0 + i;
         }
         i = i + 1;
@@ -434,10 +434,6 @@ static void modes_activate(double kind) {
     }
     if (row == 2) {
         open_online();
-        return;
-    }
-    if (row == 3) {
-        start_transition(ST_BOSS_LEVELS);
         return;
     }
     if (row == 4) {

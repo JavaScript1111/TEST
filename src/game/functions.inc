@@ -58,7 +58,6 @@
 #include "include/prototypes/combat/battle_event_plates.inc"
 #include "include/prototypes/combat/battle_event_santa.inc"
 #include "include/prototypes/combat/battle_event_dice.inc"
-#include "include/prototypes/combat/battle_event_columns.inc"
 #include "include/prototypes/combat/battle_events_input.inc"
 #include "include/prototypes/combat/battle_boss.inc"
 #include "include/prototypes/combat/battle_event_hacker.inc"

@@ -132,8 +132,9 @@ void net_event_set(double mode) {
         return;
     if (m < 0)
         m = 0;
-    /* Event modes: 0 off, 1 disco, 2 plates, 3 Ded Moroz, 4 cube, 5 Columns,
-     * 6 weak hits, 7 H4c4k0r raid. */
+    /* Event 5 was retired; later public event ids stay unchanged. */
+    if (m == 5)
+        m = 0;
     if (m > 7)
         m = 7;
     at = wall_ms();

@@ -1,15 +1,7 @@
-static double punch_charge_ratio_for_time(double t);
-static double punch_charge_from_shot(double shot);
-static double punch_damage_multiplier_for_charge(double level);
 static double punch_damage_multiplier(void);
-static void cancel_punch_charge(void);
-static void start_punch_with_charge(double level);
 static void start_punch_now(void);
 static double punch_visual_stretch_for(double level, double progress);
 static double punch_visual_stretch(void);
-static void begin_punch_charge(double id);
-static void release_punch_charge(double id);
-static void tick_punch_charge(void);
 static double station_boom_visual_busy(void);
 static double ultimate_visual_busy(void);
 static void fire_punch(void);

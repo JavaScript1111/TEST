@@ -134,7 +134,6 @@ def check_assets() -> None:
     bad_texture_names = [name for name in texture_names
                          if not name.isascii() or name != name.lower() or " " in name]
     assert not bad_texture_names, f"Invalid texture filenames: {bad_texture_names}"
-    assert (ROOT / "assets" / "textures" / "event_columns.png").is_file(), "Missing the event columns texture"
     meme_source = ROOT / "artwork" / "source" / "azum_meme"
     for original in ("azum_meme_idle_original.png", "azum_meme_punch_original.png",
                      "azum_meme_avatar_original.jpg"):

@@ -184,11 +184,10 @@ static void draw_fighter_body_stretched(double x, double y, double ang, double l
     double blend = blend_t[0];
     double prev = prev_look[0];
     double sprite_scale = fighter_sprite_scale(player_scale);
-    /* Held punch charge deliberately reaches a much clearer deformation than
-     * the short post-release impact wobble. */
-    stretch = clamp(stretch, 0, punch_charge_stretch_max);
+    /* Keep the immediate punch's impact wobble intentionally subtle. */
+    stretch = clamp(stretch, 0, punch_stretch_max);
     /* Fighter art faces upward before sprite_a() rotates it, so local Y is the
-     * attack axis. Compress local X a little to reinforce the held stretch. */
+     * attack axis. Compress local X a little to reinforce the impact stretch. */
     double cross_scale = sprite_scale * (1 - stretch * 0.28);
     double forward_scale = sprite_scale * (1 + stretch);
     double half_px = fighter_sprite_half(player_scale);

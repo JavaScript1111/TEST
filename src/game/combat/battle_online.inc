@@ -13,7 +13,8 @@ static void start_remote_punch(double s) {
     arr_set(remote_punches, rb + 3, net_player_punch_dx(s));
     arr_set(remote_punches, rb + 4, net_player_punch_dy(s));
     arr_set(remote_punches, rb + 5, 0);
-    arr_set(remote_punches, rb + 6, punch_charge_from_shot(net_player_punch(s)));
+    /* Fractional shot values from older clients no longer grant charge power. */
+    arr_set(remote_punches, rb + 6, 0);
 }
 
 static double finite_or(double v, double fb) {
@@ -126,10 +127,8 @@ static void update_remote_punches(void) {
                                                      punch_reach, punch_width);
                 if (target == 0 || (target >= 1 && target <= turret_max)) {
                     double rcls = arr_get(remotes, s * remote_fields + 10);
-                    double remote_charge = arr_get(remote_punches, rb + 6);
                     double rdmg = astra_ability_punch_damage_net(rcls, net_player_level(s),
-                                                                 arr_get(remotes, s * remote_fields + 11)) *
-                                  punch_damage_multiplier_for_charge(remote_charge);
+                                                                 arr_get(remotes, s * remote_fields + 11));
                     double rlevel = net_player_level(s);
                     double px = arr_get(remote_punches, rb + 1);
                     double py = arr_get(remote_punches, rb + 2);
@@ -147,7 +146,7 @@ static void update_remote_punches(void) {
                             death_punch_context = 0;
                             death_punch_remote_slot = -1;
                             if (hit_dead == 0 && parried == 0) {
-                                punch_knockback_player(pdx, pdy, remote_charge);
+                                punch_knockback_player(pdx, pdy);
                             }
                             if (astra_parry_active() == 0 && rcls == CLASS_SANTA) {
                                 if (player_poison <= 0) {
@@ -487,7 +486,6 @@ static void update_online(void) {
     death_track_online_local_punch();
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
-        punch_charge_level = 0;
         punch_lunge_left = 0;
         punch_lunge_total = 0;
     }
