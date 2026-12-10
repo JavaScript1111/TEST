@@ -57,8 +57,10 @@ static void reset_battle(void) {
     punch->hit = 0;
     punch_left = 0;
     punch_cd = 0;
-                    punch_lunge_left = 0;
+    punch_lunge_left = 0;
     punch_lunge_total = 0;
+    punch_lunge_t = 0;
+    punch_knockback_reset();
     aim_a = 0;
     azum_revived = 0;
     azum_revive_fx_t = 0;

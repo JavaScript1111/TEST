@@ -59,9 +59,17 @@ double blk_y;
 double blk_id;
 double punch_left;
 double punch_cd;
-/* Remaining distance in the active punch's short forward step. */
+/* Eased ordinary-punch motion: a short forward step plus separate smooth
+ * knockback tracks for the local fighter and the Solo/Grounds opponent. */
 double punch_lunge_left;
 double punch_lunge_total;
+double punch_lunge_t;
+double punch_player_push_left;
+double punch_player_push_dx;
+double punch_player_push_dy;
+double punch_enemy_push_left;
+double punch_enemy_push_dx;
+double punch_enemy_push_dy;
 double aim_a;
 double enemy_punch_a;
 DSArray *rpunch_a;

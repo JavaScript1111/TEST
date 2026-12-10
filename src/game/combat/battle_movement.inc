@@ -1,4 +1,5 @@
-#define PUNCH_LUNGE_TIME 0.10
+#define PUNCH_LUNGE_TIME 0.16
+#define PUNCH_KNOCKBACK_TIME 0.18
 
 static double player_walk_speed(void) {
     double spd = joy_speed * CUBE_SPEED_MULT;
@@ -180,61 +181,100 @@ static void player_walk_move(double spd) {
     }
 }
 
+static double punch_motion_ease(double p) {
+    p = clamp(p, 0, 1);
+    return p * p * (3 - 2 * p);
+}
+
 static void tick_punch_lunge(void) {
-    if (punch_lunge_left <= 0 || punch->active == 0 || punch_left <= 0) {
+    if (punch_lunge_left <= 0 || punch_lunge_total <= 0 || punch->active == 0 || punch_left <= 0) {
         punch_lunge_left = 0;
+        punch_lunge_t = 0;
         return;
     }
-    double speed = punch_lunge_total / PUNCH_LUNGE_TIME;
-    double step = speed * dt;
-    if (step > punch_lunge_left) {
-        step = punch_lunge_left;
+    double old_p = clamp(punch_lunge_t / PUNCH_LUNGE_TIME, 0, 1);
+    punch_lunge_t = punch_lunge_t + dt;
+    if (punch_lunge_t > PUNCH_LUNGE_TIME) punch_lunge_t = PUNCH_LUNGE_TIME;
+    double new_p = clamp(punch_lunge_t / PUNCH_LUNGE_TIME, 0, 1);
+    double step = punch_lunge_total * (punch_motion_ease(new_p) - punch_motion_ease(old_p));
+    if (step > punch_lunge_left) step = punch_lunge_left;
+    if (step > 0) {
+        ice_move_body(&player->x, &player->y, player_half(),
+                      player->x + punch->dx * step, player->y + punch->dy * step);
+        player->x = clamp(player->x, player->size, battle_world_w() - player->size);
+        player->y = clamp(player->y, player->size, battle_world_h() - player->size);
     }
-    if (step <= 0) {
-        return;
+    punch_lunge_left = punch_lunge_total * (1 - punch_motion_ease(new_p));
+    if (new_p >= 1 || punch_lunge_left < 0.0001) punch_lunge_left = 0;
+}
+
+static void punch_knockback_reset(void) {
+    punch_player_push_left = 0;
+    punch_player_push_dx = 0;
+    punch_player_push_dy = 0;
+    punch_enemy_push_left = 0;
+    punch_enemy_push_dx = 0;
+    punch_enemy_push_dy = 0;
+}
+
+/* Return this frame's eased slice of the fixed knockback distance. */
+static double punch_knockback_step(double *left) {
+    if (*left <= 0) return 0;
+    double old_p = clamp(1 - *left / PUNCH_KNOCKBACK_TIME, 0, 1);
+    *left = *left - dt;
+    if (*left < 0) *left = 0;
+    double new_p = clamp(1 - *left / PUNCH_KNOCKBACK_TIME, 0, 1);
+    return punch_knockback_distance * (punch_motion_ease(new_p) - punch_motion_ease(old_p));
+}
+
+static void tick_punch_knockback(void) {
+    double step = punch_knockback_step(&punch_player_push_left);
+    if (step > 0) {
+        ice_move_body(&player->x, &player->y, player_half(),
+                      player->x + punch_player_push_dx * step,
+                      player->y + punch_player_push_dy * step);
+        player->x = clamp(player->x, player->size, battle_world_w() - player->size);
+        player->y = clamp(player->y, player->size, battle_world_h() - player->size);
     }
-    ice_move_body(&player->x, &player->y, player_half(),
-                  player->x + punch->dx * step, player->y + punch->dy * step);
-    player->x = clamp(player->x, player->size, battle_world_w() - player->size);
-    player->y = clamp(player->y, player->size, battle_world_h() - player->size);
-    punch_lunge_left = punch_lunge_left - step;
-    if (punch_lunge_left < 0) {
-        punch_lunge_left = 0;
+    step = punch_knockback_step(&punch_enemy_push_left);
+    if (step > 0) {
+        ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(),
+                            enemy->x + punch_enemy_push_dx * step,
+                            enemy->y + punch_enemy_push_dy * step);
+        enemy->x = clamp(enemy->x, enemy->size, battle_world_w() - enemy->size);
+        enemy->y = clamp(enemy->y, enemy->size, battle_world_h() - enemy->size);
     }
 }
 
 static void punch_knockback_enemy(double dx, double dy) {
     double len = sqrt(dx * dx + dy * dy);
-    if (len < 0.001 || death_active() == 1 || finished != 0) {
-        return;
-    }
-    double push = punch_knockback_distance;
-    dx = dx / len;
-    dy = dy / len;
-    ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(), enemy->x + dx * push, enemy->y + dy * push);
-    enemy->x = clamp(enemy->x, enemy->size, battle_world_w() - enemy->size);
-    enemy->y = clamp(enemy->y, enemy->size, battle_world_h() - enemy->size);
+    if (len < 0.001 || death_active() == 1 || finished != 0) return;
+    punch_enemy_push_dx = dx / len;
+    punch_enemy_push_dy = dy / len;
+    punch_enemy_push_left = PUNCH_KNOCKBACK_TIME;
     enemy->svx = 0;
     enemy->svy = 0;
 }
 
 static void punch_knockback_player(double dx, double dy) {
     double len = sqrt(dx * dx + dy * dy);
-    if (len < 0.001 || death_active() == 1 || finished != 0) {
-        return;
-    }
-    double push = punch_knockback_distance;
-    dx = dx / len;
-    dy = dy / len;
-    ice_move_body(&player->x, &player->y, player_half(), player->x + dx * push, player->y + dy * push);
-    player->x = clamp(player->x, player->size, battle_world_w() - player->size);
-    player->y = clamp(player->y, player->size, battle_world_h() - player->size);
+    if (len < 0.001 || death_active() == 1 || finished != 0) return;
+    punch_player_push_dx = dx / len;
+    punch_player_push_dy = dy / len;
+    punch_player_push_left = PUNCH_KNOCKBACK_TIME;
     player_vx = 0;
     player_vy = 0;
     player_stop_from = 0;
 }
 
 static void move_player(void) {
+    tick_punch_knockback();
+    /* Knockback owns the local body's movement for its brief eased travel;
+     * joystick movement resumes as soon as the recoil finishes. */
+    if (punch_player_push_left > 0) {
+        player_vel_reset();
+        return;
+    }
     if (pthrow_t > 0) {
         player_vel_reset();
         tick_player_throw();

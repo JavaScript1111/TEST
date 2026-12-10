@@ -3,6 +3,8 @@ static void apply_santa_snow_slow(double t);
 static void player_vel_reset(void);
 static void player_walk_move(double spd);
 static void tick_punch_lunge(void);
+static void punch_knockback_reset(void);
+static void tick_punch_knockback(void);
 static void punch_knockback_enemy(double dx, double dy);
 static void punch_knockback_player(double dx, double dy);
 static void move_player(void);

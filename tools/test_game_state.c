@@ -4736,7 +4736,7 @@ static void test_instant_punch(void) {
     player->y = 360;
     player->angle = 0;
     enemy_class = CLASS_ORDINARY;
-    enemy->x = 385;
+    enemy->x = 430;
     enemy->y = 360;
     enemy->max_hp = 20;
     enemy->hp = 20;
@@ -4746,6 +4746,8 @@ static void test_instant_punch(void) {
     assert(fabs(punch_lunge_distance - 5.0) < 1e-9);
     assert(fabs(punch_knockback_distance - 18.0) < 1e-9);
     assert(fabs(punch_damage_multiplier() - 1.0) < 1e-9);
+    assert(punch_stretch_max == 0 && punch_visual_stretch() == 0);
+    assert(punch_visual_stretch_for(99, 0.5) == 0);
 
     /* The press itself starts the hit. Release and holding time cannot charge
      * it, alter its sequence, or create a second punch. */
@@ -4762,16 +4764,24 @@ static void test_instant_punch(void) {
     double damage = astra_ability_self_damage();
     update_game();
     assert(player->x > player_x0);
-    assert(player->x - player_x0 <= punch_lunge_distance + 0.5);
-    assert(enemy->x - enemy_x0 >= punch_knockback_distance - 0.5);
+    assert(player->x - player_x0 < punch_lunge_distance); /* eased, not one-frame movement */
+    assert(punch_lunge_left > 0 && punch_lunge_left < punch_lunge_total);
+    assert(punch_enemy_push_left > 0);
     assert(fabs(enemy->hp - (20 - damage)) < 1e-9);
-    /* Isolate the helper from post-hit fighter separation: its push itself is
-     * exactly the fixed configured distance. */
+    /* Isolate the recoil from post-hit fighter separation. It starts without
+     * teleporting, moves over several eased frames, and still totals 18 px. */
+    punch_knockback_reset();
     enemy->x = 700;
     enemy->y = 700;
     enemy_x0 = enemy->x;
     punch_knockback_enemy(1, 0);
-    assert(fabs((enemy->x - enemy_x0) - punch_knockback_distance) < 1e-9);
+    assert(enemy->x == enemy_x0 && punch_enemy_push_left == PUNCH_KNOCKBACK_TIME);
+    dt = 0.03;
+    tick_punch_knockback();
+    assert(enemy->x > enemy_x0 && enemy->x - enemy_x0 < punch_knockback_distance);
+    while (punch_enemy_push_left > 0) tick_punch_knockback();
+    assert(fabs((enemy->x - enemy_x0) - punch_knockback_distance) < 1e-6);
+    dt = 0.10;
 
     /* All combat actions show rounded-up whole cooldown seconds. */
     double saved_punch_cd = punch_cd;
@@ -4808,7 +4818,7 @@ static void test_instant_punch(void) {
     player_level = saved_level;
     event_mode = saved_event;
     finished = saved_finished;
-    puts("instant punch: press-to-fire, fixed damage, short lunge and knockback OK");
+    puts("instant punch: fixed hit, no hold stretch/charge, eased lunge and knockback OK");
 }
 
 static void test_remote_fixed_punch(void) {
@@ -4848,8 +4858,11 @@ static void test_remote_fixed_punch(void) {
     tick_remote_punches();
     update_remote_punches();
     assert(fabs(player->hp - (20 - base)) < 1e-9);
-    assert(player->x - x0 >= punch_knockback_distance - 0.5);
-    assert(player->x - x0 <= punch_knockback_distance + 0.5);
+    assert(player->x == x0 && punch_player_push_left == PUNCH_KNOCKBACK_TIME);
+    tick_punch_knockback();
+    assert(player->x > x0 && player->x - x0 < punch_knockback_distance);
+    while (punch_player_push_left > 0) tick_punch_knockback();
+    assert(fabs((player->x - x0) - punch_knockback_distance) < 1e-6);
 
     clear_remote_punch(1);
     arr_set(remotes, 1 * remote_fields, 0);
@@ -4861,7 +4874,7 @@ static void test_remote_fixed_punch(void) {
     screen_h = saved_h;
     dt = saved_dt;
     game_state = saved_state;
-    puts("online punch: legacy charge metadata cannot scale damage or knockback");
+    puts("online punch: legacy charge metadata is fixed and recoil is eased");
 }
 
 /* Run the shared death animation to its end with a fixed step so the
@@ -4914,8 +4927,14 @@ static void test_death_animation(void) {
     enemy->angle = pi;
     double close_start_x = enemy->x;
     double close_start_y = enemy->y;
+    joy_id = 77;
+    joy.dx = 0.8;
+    joy.dy = -0.6;
+    joy.ox = 42;
+    joy.oy = -31;
     death_begin(DEATH_ACTOR_PLAYER, DEATH_ROLE_VICTIM, DEATH_KILLER_ENEMY, -1, -1, 2);
     assert(enemy->x == close_start_x && enemy->y == close_start_y);
+    assert(joy_id == -1 && joy.dx == 0 && joy.dy == 0 && joy.ox == 0 && joy.oy == 0);
     double close_prev_x = enemy->x;
     double close_prev_y = enemy->y;
     double close_max_step = 0;
@@ -11191,8 +11210,11 @@ int main(void) {
         double remote_player_x0 = player->x;
         tick_remote_punches();
         update_remote_punches();
-        assert(fabs(player->hp - (20.0 - remote_base_damage)) < 1e-9 && player->x > remote_player_x0 &&
-               arr_get(remote_punches, 1 * punch_fields) == 2);
+        assert(fabs(player->hp - (20.0 - remote_base_damage)) < 1e-9 && player->x == remote_player_x0 &&
+               punch_player_push_left > 0 && arr_get(remote_punches, 1 * punch_fields) == 2);
+        tick_punch_knockback();
+        assert(player->x > remote_player_x0); /* recoil begins smoothly on following frames */
+        punch_knockback_reset();
         clear_remote_punch(1);
         arr_set(remotes, 1 * remote_fields, 0);
         arr_set(remotes, 1 * remote_fields + 5, 0);
@@ -12376,9 +12398,12 @@ int main(void) {
             enemy->hp = 1;
             enemy->max_hp = 20;
             double fixed_stop = death_strike_distance();
-            assert(DEATH_MAX_STEP == 84 && DEATH_STRIKE_GAP == 10 && DEATH_COLLAPSE_SLIDE == 10);
-            assert(fabs(fixed_stop - fighter_sprite_half(player_scale) - fighter_sprite_half(enemy_scale) -
-                        DEATH_STRIKE_GAP) < 1e-9);
+            assert(DEATH_MAX_STEP == 112 && DEATH_STRIKE_OVERLAP == 36 &&
+                   DEATH_COLLAPSE_SLIDE == 6 && DEATH_ZOMBIE_BACK_GAP == 4);
+            assert(fabs(fixed_stop - fighter_sprite_half(player_scale) - fighter_sprite_half(enemy_scale) +
+                        DEATH_STRIKE_OVERLAP) < 1e-9);
+            assert(fixed_stop < fighter_sprite_half(player_scale) + fighter_sprite_half(enemy_scale));
+            assert(fixed_stop > player_half() + enemy_half());
             double point_start_x = player->x;
             double point_start_y = player->y;
             death_punch_context = 1;

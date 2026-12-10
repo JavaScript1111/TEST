@@ -184,7 +184,7 @@ static void draw_fighter_body_stretched(double x, double y, double ang, double l
     double blend = blend_t[0];
     double prev = prev_look[0];
     double sprite_scale = fighter_sprite_scale(player_scale);
-    /* Keep the immediate punch's impact wobble intentionally subtle. */
+    /* Ordinary punches keep the cube's proportions fixed. */
     stretch = clamp(stretch, 0, punch_stretch_max);
     /* Fighter art faces upward before sprite_a() rotates it, so local Y is the
      * attack axis. Compress local X a little to reinforce the impact stretch. */

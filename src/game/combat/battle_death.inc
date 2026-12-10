@@ -26,11 +26,12 @@
 #define DEATH_VICTIM_FADE_TIME 0.09
 #define DEATH_COLLAPSE_TIME 0.52
 
-/* The approach is the last step only: keep every finisher compact. */
-#define DEATH_MAX_STEP 84
-#define DEATH_STRIKE_GAP 10
-#define DEATH_COLLAPSE_SLIDE 10
-#define DEATH_ZOMBIE_BACK_GAP 10
+/* Every finisher closes to a tighter shared spacing. The visual sprites may
+ * overlap slightly, while their gameplay bodies still remain separated. */
+#define DEATH_MAX_STEP 112
+#define DEATH_STRIKE_OVERLAP 36
+#define DEATH_COLLAPSE_SLIDE 6
+#define DEATH_ZOMBIE_BACK_GAP 4
 
 /* Set only while resolving an ordinary melee punch hit; abilities, projectiles,
  * dashes, poisons and hazards skip the death animation and finish immediately. */
@@ -131,10 +132,10 @@ static double death_victim_sprite_half(void) {
     return fighter_sprite_half(player_scale);
 }
 
-/* Fixed standoff distance outside both full cube sprites so the killer never
- * stands inside the victim during the finisher. */
+/* Close shared standoff used by local, bot, boss, and online finishers. The
+ * art overlaps a little so the punches connect instead of stopping far away. */
 static double death_strike_distance(void) {
-    return death_killer_sprite_half() + death_victim_sprite_half() + DEATH_STRIKE_GAP;
+    return death_killer_sprite_half() + death_victim_sprite_half() - DEATH_STRIKE_OVERLAP;
 }
 
 static double death_point_in_arena(double x, double y, double margin) {
@@ -316,6 +317,11 @@ static void death_begin(double actor, double role, double killer, double victim_
     quick_dash_t = 0;
     punch_lunge_left = 0;
     punch_lunge_total = 0;
+    punch_lunge_t = 0;
+    punch_knockback_reset();
+    /* Every shared finisher releases the held finger and visibly returns the
+     * joystick knob to its centre before the first animation frame. */
+    drop_joy();
     astra_state = 0;
     astra_t = 0;
     enemy_dash_active = 0;

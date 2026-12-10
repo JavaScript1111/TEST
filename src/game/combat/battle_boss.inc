@@ -435,7 +435,7 @@ static void boss_tick(void) {
     if (enemy->freeze > 0) {
         spd = spd * enemy->freeze_slow;
     }
-    if (enemy->stun > 0) {
+    if (enemy->stun > 0 || punch_enemy_push_left > 0) {
         spd = 0;
     }
     if (d > 1 && spd > 0) {

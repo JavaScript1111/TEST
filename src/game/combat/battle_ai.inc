@@ -142,6 +142,13 @@ static void update_enemy(void) {
         enemy->stun = tick_down(enemy->stun);
         return;
     }
+    if (punch_enemy_push_left > 0) {
+        /* The eased recoil should not be cancelled by AI walking forward. */
+        enemy_ice_reset();
+        enemy->svx = 0;
+        enemy->svy = 0;
+        return;
+    }
     if (enemy_tick_class_abilities() == 1) {
         return;
     }

@@ -16,23 +16,19 @@ static void start_punch_now(void) {
     punch_cd = player_class == CLASS_ORDINARY ? punch_cooldown * 0.80 : punch_cooldown;
     punch_lunge_total = punch_lunge_distance;
     punch_lunge_left = punch_lunge_total;
+    punch_lunge_t = 0;
     queued_punch = 0;
     punch_snd();
 }
 
 static double punch_visual_stretch_for(double level, double progress) {
+    /* Holding or playing any ordinary punch frame never stretches the cube. */
     (void)level;
-    double wave = sin(pi * clamp(progress, 0, 1));
-    return punch_stretch_max * 0.55 * wave;
+    (void)progress;
+    return 0;
 }
 
 static double punch_visual_stretch(void) {
-    if (death_active() == 1) {
-        return 0;
-    }
-    if (punch->active == 1 && punch_left > 0 && punch_time > 0.001) {
-        return punch_visual_stretch_for(0, 1 - punch_left / punch_time);
-    }
     return 0;
 }
 

@@ -239,11 +239,11 @@ punch_reach = 86;
 punch_width = 86;
 punch_forward_offset = 19;
 punch_damage = 1.5; /* three 0.5-damage snowballs */
-/* Every press is the same immediate punch: a short fixed step forward and
- * a fixed visible push on a successful hit. */
+/* Every press is the same immediate punch: fixed lunge/knockback distances,
+ * both distributed over eased animation frames instead of teleporting. */
 punch_lunge_distance = 5;
 punch_knockback_distance = 18;
-punch_stretch_max = 0.045;
+punch_stretch_max = 0; /* ordinary punches never stretch, charged or held */
 joy_speed = 220.8;
 player_scale = 1.8;
 enemy_scale = 1.8;
