@@ -116,7 +116,7 @@ static void enemy_pick_random_class(void) {
     enemy_dash_active = 0;
     enemy_dash_windup_t = 0;
     enemy_grab_clear();
-    enemy->max_hp = astra_ability_max_hp_for(enemy_class, astra_ability_of(enemy_class, SKIN_NORMAL));
+    enemy->max_hp = enemy_astra_ability_max_hp_for(enemy_class, astra_ability_of(enemy_class, SKIN_NORMAL));
     if (enemy_class == CLASS_CODECRACKER) {
         enemy->max_hp = enemy_codecracker_hp * round_hp_mult();
     }

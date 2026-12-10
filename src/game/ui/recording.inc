@@ -12,6 +12,17 @@
 #define RECORD_CTRL_YOUTUBE 3
 #define RECORD_CTRL_CANCEL 4
 
+/* Native Android controls are shown in a secure player-only layer while the
+ * recorded Vulkan surface stays clean. This flag avoids JNI work once that
+ * layer has already been removed. */
+static double recording_native_controls_visible;
+
+static void recording_hide_native_controls(void) {
+    if (recording_native_controls_visible == 0) return;
+    ds_recording_controls(NULL, 0, NULL);
+    recording_native_controls_visible = 0;
+}
+
 static const char *tr_record_video(void) {
     return language == 1 ? "Запись видео" : "Record video";
 }
@@ -118,11 +129,13 @@ static void update_recording(void) {
     }
     if (recording_phase == RECORDING_ACTIVE && native_state <= 0) {
         recording_phase = RECORDING_IDLE;
+        recording_hide_native_controls();
         recording_notice(native_state < 0 ? 1 : 2);
         return;
     }
     if (recording_phase == RECORDING_STOPPING && native_state <= 0) {
         recording_phase = RECORDING_IDLE;
+        recording_hide_native_controls();
         recording_notice(native_state < 0 ? 1 : 2);
     }
 }

@@ -222,7 +222,15 @@ static double class_base_hp_for(double cls) {
     return 20;
 }
 
-static double player_max_hp_for(double cls) { return class_base_hp_for(cls) * round_hp_mult(); }
+/* Azum's fragile player build has half the class health. Keep the class base
+ * unchanged: Solo bots and all enemy-side calculations still receive the
+ * full Azum pool. Second Life restores player->max_hp, so both player lives
+ * use this same reduced maximum. */
+#define PLAYER_AZUM_HP_FACTOR 0.50
+static double player_max_hp_for(double cls) {
+    double hp = class_base_hp_for(cls) * round_hp_mult();
+    return cls == CLASS_AZUM ? hp * PLAYER_AZUM_HP_FACTOR : hp;
+}
 
 static const double codecracker_lv1_damage_bonus = 0.10;
 static const double codecracker_lv2_cd_bonus = 0.25;

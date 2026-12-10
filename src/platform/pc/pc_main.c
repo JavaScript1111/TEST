@@ -81,6 +81,11 @@ int ds_recording_prepare(int preset) { (void)preset; return 0; }
 int ds_recording_begin(void) { return 0; }
 void ds_recording_stop(void) {}
 int ds_recording_state(void) { return 0; }
+void ds_recording_controls(const float *values, int count, const char *labels) {
+    (void)values;
+    (void)count;
+    (void)labels;
+}
 #ifdef _WIN32
 static int pc_quit = 0; /* the window loop owns the exit flag */
 #endif

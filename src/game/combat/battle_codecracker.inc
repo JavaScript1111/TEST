@@ -178,6 +178,8 @@ static double codecracker_fx_color(double alpha, double rgb) {
 }
 
 static void draw_codecracker_fx_at(double cx, double cy, double angle, double phase) {
+    double trail_fade = death_trail_alpha();
+    if (trail_fade <= 0) return;
     double dx = cos(angle);
     double dy = sin(angle);
     double pulse = 0.5 + 0.5 * sin(phase * 8.5);
@@ -199,7 +201,7 @@ static void draw_codecracker_fx_at(double cx, double cy, double angle, double ph
         double px = cx - dx * back - dy * side;
         double py = cy - dy * back + dx * side;
         double tail = 6 + h3 * 15;
-        double alpha = fade * (125 + 90 * h4);
+        double alpha = fade * (125 + 90 * h4) * trail_fade;
         double size = 1.4 + h2 * 2.7 + pulse * 0.7;
         double rgb = h1 > 0.46 ? cyan : blue;
         if (alpha > 1) {

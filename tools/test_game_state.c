@@ -1130,11 +1130,21 @@ static int stub_recording_state;
 static int stub_recording_preset = -1;
 static int stub_recording_begin_calls;
 static int stub_recording_stop_calls;
+static int stub_recording_controls_count;
+static float stub_recording_controls[32];
+static char stub_recording_control_labels[320];
 int ds_recording_supported(void) { return stub_recording_supported; }
 int ds_recording_prepare(int preset) { stub_recording_preset = preset; stub_recording_state = 0; return 1; }
 int ds_recording_begin(void) { stub_recording_begin_calls++; return 1; }
 void ds_recording_stop(void) { stub_recording_stop_calls++; stub_recording_state = 0; }
 int ds_recording_state(void) { return stub_recording_state; }
+void ds_recording_controls(const float *values, int count, const char *labels) {
+    int n = count < (int)(sizeof(stub_recording_controls) / sizeof(stub_recording_controls[0])) ? count :
+            (int)(sizeof(stub_recording_controls) / sizeof(stub_recording_controls[0]));
+    stub_recording_controls_count = count;
+    if (values && n > 0) memcpy(stub_recording_controls, values, (size_t)n * sizeof(float));
+    snprintf(stub_recording_control_labels, sizeof(stub_recording_control_labels), "%s", labels ? labels : "");
+}
 int net_fs_list(const char *dir, char *out, int cap) { (void)dir; if (cap) out[0] = 0; return 0; }
 int net_fs_read(const char *path, void *buf, int cap) { (void)path; (void)buf; (void)cap; return 0; }
 int net_fs_home(char *dst, size_t cap) { if (cap) dst[0] = 0; return 0; }
@@ -3023,12 +3033,12 @@ static void test_azum_buff(void) {
     player_class = CLASS_AZUM;
     reset_battle();
     enemy_class = CLASS_AZUM;
-    enemy->max_hp = player_max_hp_for(CLASS_AZUM);
+    enemy->max_hp = enemy_astra_ability_max_hp_for(CLASS_AZUM, 0);
     enemy->hp = enemy->max_hp / 2;
     player->hp = player->max_hp / 2;
     stub_azum_buff = 1;
     update_azum_buff();
-    assert(fabs(player->max_hp - azum_hp * 1.10 * round_hp_mult()) < 1e-9);
+    assert(fabs(player->max_hp - azum_hp * PLAYER_AZUM_HP_FACTOR * 1.10 * round_hp_mult()) < 1e-9);
     assert(fabs(player->hp / player->max_hp - 0.5) < 1e-9);
     assert(fabs(enemy->max_hp - azum_hp * 1.10 * round_hp_mult()) < 1e-9);
     assert(fabs(enemy->hp / enemy->max_hp - 0.5) < 1e-9);
@@ -3055,7 +3065,7 @@ static void test_azum_buff(void) {
     double azum_old_x = player->x, azum_old_y = player->y;
     assert(azum_activate_second_life() == 1);
     assert(player->hp == player->max_hp && azum_revived == 1 && revive_prot > 0);
-    assert(fabs(player->max_hp - 10.0 * 1.10 * round_hp_mult()) < 1e-9);
+    assert(fabs(player->max_hp - 5.0 * 1.10 * round_hp_mult()) < 1e-9);
     assert(dist(player->x, player->y, azum_old_x, azum_old_y) > 1);
     assert(azum_revive_fx_t > 0 && azum_revive_from_x == azum_old_x &&
            azum_revive_to_x == player->x && azum_revive_to_y == player->y);
@@ -3067,7 +3077,7 @@ static void test_azum_buff(void) {
     assert(try_revive() == 0);
     stub_azum_buff = 0;
     update_azum_buff();
-    assert(fabs(player->max_hp - azum_hp * round_hp_mult()) < 1e-9);
+    assert(fabs(player->max_hp - azum_hp * PLAYER_AZUM_HP_FACTOR * round_hp_mult()) < 1e-9);
     assert(fabs(enemy->max_hp - azum_hp * round_hp_mult()) < 1e-9);
     assert(strcmp(tr_class_azum(), "Azum") == 0);
     assert(strcmp(tr_class_azum_desc(), ">_<") == 0);
@@ -3154,21 +3164,24 @@ static void test_heavy_hit_cap(void) {
         enemy_apply_damage(100);
     assert(fabs(enemy->hp - 5.0) < 1e-9 && finished == 0);
 
-    /* Azum (10 HP) gets the same 5-damage ceiling before and after the revive. */
+    /* Player Azum has exactly half of enemy Azum's pool. The manual second
+     * life restores that same 5-HP maximum rather than the enemy's 10 HP. */
     player_class = CLASS_AZUM;
     player_level = 1;
-    player->max_hp = player->hp = azum_hp;
+    player->max_hp = player->hp = player_max_hp_for(CLASS_AZUM);
     azum_revived = 0;
-    take_damage(100);
-    assert(fabs(player->hp - (azum_hp - max_hit_damage)) < 1e-9 && azum_revived == 0);
-    player->hp = player->max_hp;
-    azum_revived = 1;
+    take_damage(4);
+    assert(fabs(player->hp - 1.0) < 1e-9 && azum_revived == 0);
+    assert(azum_activate_second_life() == 1);
+    assert(fabs(player->max_hp - 5.0 * round_hp_mult()) < 1e-9);
+    assert(player->hp == player->max_hp && azum_revived == 1);
     revive_prot = 0;
-    take_damage(100);
-    assert(fabs(player->hp - (azum_hp - max_hit_damage)) < 1e-9 && finished == 0);
+    take_damage(4);
+    assert(fabs(player->hp - (player->max_hp - 4 * (1 - azum_second_life_damage_reduction))) < 1e-9 &&
+           finished == 0);
 
     enemy_class = CLASS_AZUM;
-    enemy->max_hp = enemy->hp = azum_hp;
+    enemy->max_hp = enemy->hp = enemy_astra_ability_max_hp_for(CLASS_AZUM, 0);
     enemy_revived = 0;
     enemy_apply_damage(100);
     assert(fabs(enemy->hp - (azum_hp - max_hit_damage)) < 1e-9 && enemy_revived == 0);
@@ -3178,7 +3191,7 @@ static void test_heavy_hit_cap(void) {
     enemy_apply_damage(100);
     assert(fabs(enemy->hp - (azum_hp - max_hit_damage)) < 1e-9 && finished == 0);
     game_state = ST_LOBBY;
-    puts("damage cap: every fighter keeps a life after three huge hits");
+    puts("damage cap: player Azum keeps half HP on both lives; enemy Azum stays full");
 }
 
 /* A punch must resolve once even in the New Year arena.  The old code used
@@ -3247,11 +3260,18 @@ static void test_punch_and_packs_regressions(void) {
 
     /* A genuine ice cube in front of the foe consumes the swing without
      * hitting through it, and still can never cause repeated damage. */
+    punch_knockback_reset();
+    player->x = 80;
+    player->y = 80;
     enemy->hp = 20;
+    enemy->x = 180;
+    enemy->y = 80;
     enemy->stun = 9;
+    punch->x = player->x;
+    punch->y = player->y;
     ice_reset();
     ice_blocks[0].on = 1;
-    ice_blocks[0].x = 145;
+    ice_blocks[0].x = 130;
     ice_blocks[0].y = 80;
     ice_blocks[0].r = ICE_HALF;
     ice_blocks[0].a = 1;
@@ -3860,10 +3880,11 @@ static void test_battle_events(void) {
     player_class = CLASS_ORDINARY;
     reset_battle();
 
-    /* Azum's reduced 10 HP pool is shared by the player and bot, including
-     * the max-health pool restored by Second Life. */
+    /* Only player Azum gets the halved pool. Enemy Azum retains the class's
+     * full base, and Second Life restores the same reduced player maximum. */
     assert(fabs(azum_hp - 10.0) < 1e-9);
-    assert(fabs(player_max_hp_for(CLASS_AZUM) - 10.0 * round_hp_mult()) < 1e-9);
+    assert(fabs(player_max_hp_for(CLASS_AZUM) - 5.0 * round_hp_mult()) < 1e-9);
+    assert(fabs(enemy_astra_ability_max_hp_for(CLASS_AZUM, 0) - 10.0 * round_hp_mult()) < 1e-9);
 
         /* Admin commands pick three DIFFERENT events. */
     snprintf(stub_login_nick, sizeof(stub_login_nick), "%s", ADMIN_NICK);
@@ -4975,8 +4996,8 @@ static void test_death_animation(void) {
     assert(death_actor == DEATH_ACTOR_PLAYER && death_role == DEATH_ROLE_VICTIM);
     assert(death_killer == DEATH_KILLER_ENEMY && death_phase == DEATH_PHASE_APPROACH);
 
-    /* Winter precipitation and every local/remote snowball rendering path are
-     * hidden for the whole death sequence. */
+    /* Weather and projectile bodies leave the finisher immediately, but
+     * already-emitted trails ease from opaque to zero instead of popping. */
     double saved_christmas = stub_christmas;
     stub_christmas = 1;
     assert(christmas_snowballs_on() == 1 && snow_active() == 0);
@@ -4986,9 +5007,33 @@ static void test_death_animation(void) {
     xmas_balls[0].active = 1;
     xmas_balls[0].x = 300;
     xmas_balls[0].y = 200;
+    xmas_balls[0].trail_x[0] = 280;
+    xmas_balls[0].trail_y[0] = 200;
+    xmas_balls[0].trail_a[0] = 1;
+    death_t = 0;
+    assert(death_trail_alpha() == 1);
+    adm_reset_log();
+    draw_christmas_snowballs();
+    assert(adm_circle_n == 1); /* trail only; active snowball body is hidden */
+    death_t = DEATH_TRAIL_FADE_TIME * 0.5;
+    assert(death_trail_alpha() > 0 && death_trail_alpha() < 1);
+    adm_reset_log();
+    draw_christmas_snowballs();
+    assert(adm_circle_n == 1);
+    death_t = DEATH_TRAIL_FADE_TIME;
+    assert(death_trail_alpha() == 0);
     adm_reset_log();
     draw_christmas_snowballs();
     assert(adm_circle_n == 0);
+    /* Per-frame tracking freezes its last displacement while the same shared
+     * alpha removes fighter ghosts. */
+    mb_ok = 1;
+    mb_dx = 14;
+    mb_dy = 3;
+    motion_blur_track();
+    assert(mb_dx == 14 && mb_dy == 3);
+    mb_ok = 0;
+    death_t = 0;
     xmas_ball_clear(&xmas_balls[0]);
     double remote_snow_on = arr_get(remote_snow, 1);
     double remote_snow_x = arr_get(remote_snow, 3);
@@ -8304,9 +8349,10 @@ int main(void) {
         candy_tex_ok = 0;
     }
 
-    /* Punch boxes stay close to the body: 86 px long and 86 px wide. */
-    assert(punch_reach == 86 && punch_width == 86);
-    assert(enemy_punch_reach == 86 && enemy_punch_width == 86);
+    /* Ordinary punch strips are tightened equally for local/remote players
+     * and the Solo bot; supers keep their separate geometry. */
+    assert(punch_reach == 72 && punch_width == 72);
+    assert(enemy_punch_reach == 72 && enemy_punch_width == 72);
 
     /* Character Rank is hidden XP: every completed win or loss grants exactly
      * 2 XP once, three battles make Rank 1, and characters progress alone. */
@@ -8618,7 +8664,9 @@ int main(void) {
     assert(strcmp(class_name_of(CLASS_ASTRA), tr_class_astra()) == 0);
     assert(fabs(astra_ability_max_hp_for(CLASS_ASTRA, 1) - astra_hp * 0.95 * round_hp_mult()) < 1e-9);
     assert(astra_ability_max_hp_for(CLASS_ASTRA, 1) < astra_hp * round_hp_mult());
-    assert(astra_ability_max_hp_for(CLASS_AZUM, 1) == azum_hp * round_hp_mult());
+    assert(astra_ability_max_hp_for(CLASS_AZUM, 1) ==
+           azum_hp * PLAYER_AZUM_HP_FACTOR * round_hp_mult());
+    assert(enemy_astra_ability_max_hp_for(CLASS_AZUM, 1) == azum_hp * round_hp_mult());
     assert(fabs(astra_ability_punch_damage_for(CLASS_ASTRA, 0, 1) -
                 punch_damage * PLAYER_DAMAGE_BONUS * 0.93) < 1e-9);
     assert(astra_ability_punch_damage_for(CLASS_ASTRA, 0, 1) <
@@ -10049,8 +10097,8 @@ int main(void) {
         music_volume = 50;
 
         /* UST is replaced by a format picker. Permission is followed by a
-         * visible 3-2-1, and active capture hides every battle control while
-         * retaining their touch regions. */
+         * visible 3-2-1. Active capture keeps the Vulkan recording clean but
+         * mirrors battle controls into Android's secure player-only overlay. */
         recording_phase = RECORDING_IDLE;
         stub_recording_supported = 1;
         stub_recording_state = 0;
@@ -10089,12 +10137,19 @@ int main(void) {
         stub_recording_state = 2;
         update_recording();
         assert(recording_phase == RECORDING_ACTIVE && recording_clean_view() == 1);
+        player_class = CLASS_ORDINARY;
+        stub_recording_controls_count = 0;
+        stub_recording_control_labels[0] = 0;
         adm_reset_log();
         draw_controls();
-        assert(adm_circle_n == 0); /* no joystick, dash, punch or ability pads */
+        assert(adm_circle_n == 0); /* clean Vulkan frame sent to MediaProjection */
+        assert(stub_recording_controls_count == 28);
+        assert(stub_recording_controls[9] > 0 && stub_recording_controls[10] == (float)0xE94560u);
+        assert(strstr(stub_recording_control_labels, tr_punch()) != NULL);
         assert(recording_back() == 1 && stub_recording_stop_calls == 1);
         update_recording();
         assert(recording_phase == RECORDING_IDLE && recording_notice_kind == 2);
+        assert(stub_recording_controls_count == 0); /* secure overlay removed too */
         dt = saved_record_dt;
 
         screen_w = saved_mw;
@@ -10889,7 +10944,7 @@ int main(void) {
         game_state = ST_SOLO;
         player_class = CLASS_AZUM;
         azum_revived = 0;
-        player->max_hp = azum_hp;
+        player->max_hp = player_max_hp_for(CLASS_AZUM);
         player->hp = 4;
         player_stun = 0;
         player_freeze = 2.0;
@@ -10900,7 +10955,7 @@ int main(void) {
         player->x = 60;
         player->y = 50;
         assert(azum_activate_second_life() == 1);
-        assert(fabs(player->hp - azum_hp) < 1e-9);
+        assert(fabs(player->hp - player_max_hp_for(CLASS_AZUM)) < 1e-9);
         assert(player_stun == 0 && player_freeze == 0 && player_santa_slow == 0 && player_poison == 0);
         player->hp = 0;
         assert(try_revive() == 0);

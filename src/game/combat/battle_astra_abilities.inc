@@ -94,12 +94,21 @@ static double astra_ability_lunge_active(void) {
     return 0;
 }
 
-static double astra_ability_max_hp_for(double cls, double kit) {
-    double hp = player_max_hp_for(cls);
+static double astra_ability_hp_adjust(double hp, double cls, double kit) {
     if (kit == 1 && class_is_astra(cls)) {
         hp = hp * astra_ability_hp_factor;
     }
     return hp;
+}
+
+static double astra_ability_max_hp_for(double cls, double kit) {
+    return astra_ability_hp_adjust(player_max_hp_for(cls), cls, kit);
+}
+
+/* Enemy Azum deliberately starts from the unreduced class base. This also
+ * keeps future enemy-only class tuning from leaking into the local player. */
+static double enemy_astra_ability_max_hp_for(double cls, double kit) {
+    return astra_ability_hp_adjust(class_base_hp_for(cls) * round_hp_mult(), cls, kit);
 }
 
 static double astra_ability_punch_damage_for(double cls, double lv, double kit) {

@@ -5,8 +5,12 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.MediaRecorder;
@@ -83,6 +87,80 @@ public final class GameActivity extends NativeActivity {
     private Uri recordingUri;
     private File recordingLegacyFile;
     private boolean recordingStopping;
+    private WindowManager recordingControlsManager;
+    private RecordingControlsView recordingControlsView;
+
+    /** Player-only copy of the touch controls. It lives in its own secure
+     * window: SurfaceFlinger shows it on the phone but MediaProjection omits
+     * the layer, leaving the clean Vulkan game frame underneath in the video. */
+    private static final class RecordingControlsView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float[] state = new float[0];
+        private String[] labels = new String[0];
+
+        RecordingControlsView(Context context) {
+            super(context);
+            setBackgroundColor(Color.TRANSPARENT);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        void setControls(float[] next, String text) {
+            state = next == null ? new float[0] : next.clone();
+            labels = text == null ? new String[0] : text.split("\\n", -1);
+            invalidate();
+        }
+
+        private float px(float x) { return state.length < 2 || state[0] <= 0 ? x : x * getWidth() / state[0]; }
+        private float py(float y) { return state.length < 2 || state[1] <= 0 ? y : y * getHeight() / state[1]; }
+        private float pr(float r) {
+            if (state.length < 2 || state[0] <= 0 || state[1] <= 0) return r;
+            return r * Math.min(getWidth() / state[0], getHeight() / state[1]);
+        }
+
+        private void drawPad(Canvas canvas, int slot, int labelSlot) {
+            int base = 7 + slot * 4;
+            if (base + 3 >= state.length || state[base + 2] <= 0) return;
+            float x = px(state[base]);
+            float y = py(state[base + 1]);
+            float r = pr(state[base + 2]);
+            int rgb = ((int)state[base + 3]) & 0x00ffffff;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xff000000 | rgb);
+            canvas.drawCircle(x, y, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2f, pr(2)));
+            paint.setColor(Color.BLACK);
+            canvas.drawCircle(x, y, r, paint);
+            if (labelSlot >= labels.length || labels[labelSlot].length() == 0) return;
+            String label = labels[labelSlot];
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            paint.setTextAlign(Paint.Align.CENTER);
+            float size = r * 0.58f;
+            paint.setTextSize(size);
+            float max = r * 1.62f;
+            if (paint.measureText(label) > max)
+                paint.setTextSize(size * max / paint.measureText(label));
+            paint.setColor(Color.WHITE);
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            canvas.drawText(label, x, y - (fm.ascent + fm.descent) * 0.5f, paint);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (state.length < 28) return;
+            float jx = px(state[2]);
+            float jy = py(state[3]);
+            float jr = pr(state[4]);
+            paint.setColor(Color.BLACK);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(3f, pr(4)));
+            canvas.drawCircle(jx, jy, jr, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(px(state[2] + state[5]), py(state[3] + state[6]), pr(34), paint);
+            for (int slot = 0; slot < 5; slot++) drawPad(canvas, slot, slot);
+        }
+    }
 
     private EditText chatEditor;
     private boolean syncingFromNative;
@@ -354,7 +432,64 @@ public final class GameActivity extends NativeActivity {
         });
     }
 
+    /** Update (or remove) the secure player-only controls. The float layout is
+     * screen size, joystick x/y/r/offset, then five x/y/r/rgb pad records. */
+    public void showRecordingControls(final float[] state, final String labels) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (state == null || state.length < 28) {
+                    hideRecordingControlsInternal();
+                    return;
+                }
+                if (recordingControlsView == null) {
+                    recordingControlsManager = (WindowManager)getSystemService(WINDOW_SERVICE);
+                    if (recordingControlsManager == null) return;
+                    recordingControlsView = new RecordingControlsView(GameActivity.this);
+                    recordingControlsView.setSystemUiVisibility(
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                    WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                            WindowManager.LayoutParams.MATCH_PARENT,
+                            WindowManager.LayoutParams.MATCH_PARENT,
+                            WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                                    | WindowManager.LayoutParams.FLAG_SECURE,
+                            PixelFormat.TRANSLUCENT);
+                    params.gravity = Gravity.TOP | Gravity.START;
+                    params.token = getWindow().getDecorView().getWindowToken();
+                    params.setTitle("Cubic Battle 4 player controls");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        params.layoutInDisplayCutoutMode =
+                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                    }
+                    try {
+                        recordingControlsManager.addView(recordingControlsView, params);
+                    } catch (RuntimeException error) {
+                        recordingControlsView = null;
+                        recordingControlsManager = null;
+                        return;
+                    }
+                }
+                recordingControlsView.setControls(state, labels);
+            }
+        });
+    }
+
+    private void hideRecordingControlsInternal() {
+        if (recordingControlsView != null && recordingControlsManager != null) {
+            try { recordingControlsManager.removeViewImmediate(recordingControlsView); }
+            catch (RuntimeException ignored) { }
+        }
+        recordingControlsView = null;
+        recordingControlsManager = null;
+    }
+
     private void stopRecordingInternal(boolean save) {
+        hideRecordingControlsInternal();
         if (recordingStopping) return;
         if (recordingRecorder == null && recordingProjection == null
                 && recordingDescriptor == null && recordingUri == null) {

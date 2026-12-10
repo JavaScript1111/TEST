@@ -41,6 +41,7 @@ static double enemy_xmas_cd;
 static double christmas_pad_x(void) { return blk_x - (2 * battle_pad_r() + 18); }
 static double christmas_pad_y(void) { return blk_y; }
 static double christmas_pad_r(void) { return battle_pad_r(); }
+static double christmas_cooldown_left(void) { return xmas_cd; }
 
 static double christmas_pad_hit(double x, double y) {
     double r;

@@ -276,16 +276,20 @@ static void enemy_ball_tick(void) { ult_ball_step(&enemy_ball, 1); }
 
 static void ult_ball_draw_body(UltBall *b, double snow_style) {
     double i = 0;
+    double trail_fade = death_trail_alpha();
     uint32_t trail_rgb = snow_style == 1 ? 0x00EAF7FFu : 0x003A8BFFu;
     while (i < BALL_TRAIL) {
-        if (b->trail_a[(int)i] > 0) {
-            double a = b->trail_a[(int)i];
-            circle(b->trail_x[(int)i], b->trail_y[(int)i], BALL_RADIUS * (0.12 + 0.45 * a),
-                   ((unsigned)(int)(a * 170) << 24) | trail_rgb);
+        if (b->trail_a[(int)i] > 0 && trail_fade > 0) {
+            double a = b->trail_a[(int)i] * trail_fade;
+            unsigned trail_alpha = (unsigned)(int)(a * 170);
+            if (trail_alpha >= 1) {
+                circle(b->trail_x[(int)i], b->trail_y[(int)i], BALL_RADIUS * (0.12 + 0.45 * a),
+                       (trail_alpha << 24) | trail_rgb);
+            }
         }
         i = i + 1;
     }
-    if (b->active == 1) {
+    if (b->active == 1 && death_active() == 0) {
         if (snow_style == 1) {
             /* Elf buK gets a clean snowball-white orb and a soft snowy halo;
              * regular ebuC and Izum's borrowed Ball keep the blue projectile. */
@@ -298,7 +302,7 @@ static void ult_ball_draw_body(UltBall *b, double snow_style) {
             draw_hit_circle(b->x, b->y, BALL_RADIUS, 1);
         }
     }
-    if (b->boom_t > 0) {
+    if (b->boom_t > 0 && death_active() == 0) {
         draw_boom_at_r(b->boom_x, b->boom_y, b->boom_t, BALL_BOOM_RADIUS);
         if (show_hitboxes == 1) {
             draw_hit_circle(b->boom_x, b->boom_y, BALL_BOOM_RADIUS, b->boom_t / boom_time);

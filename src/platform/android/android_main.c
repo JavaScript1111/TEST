@@ -202,6 +202,49 @@ void ds_recording_stop(void) {
 
 int ds_recording_state(void) { return screen_record_state; }
 
+/* Send a compact visual snapshot to the secure Android control overlay. The
+ * Vulkan scene deliberately omits controls while MediaProjection is active;
+ * this separate FLAG_SECURE window remains visible to the player but is not
+ * composited into the recorded video. */
+void ds_recording_controls(const float *values, int count, const char *labels) {
+    JNIEnv *env = fs_java_env();
+    jobject self;
+    jclass cls;
+    jmethodID id;
+    jfloatArray state = NULL;
+    jstring text = NULL;
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    id = cls ? (*env)->GetMethodID(env, cls, "showRecordingControls", "([FLjava/lang/String;)V") : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        id = NULL;
+    }
+    if (id) {
+        if (values && count > 0) {
+            state = (*env)->NewFloatArray(env, count);
+            if (state) {
+                (*env)->SetFloatArrayRegion(env, state, 0, count, values);
+                text = (*env)->NewStringUTF(env, labels ? labels : "");
+            }
+        }
+        (*env)->CallVoidMethod(env, self, id, state, text);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
+}
+
 static int game_started_once = 0;
 static AAssetManager *game_assets = NULL;
 static uint64_t restart_after_ns = 0;

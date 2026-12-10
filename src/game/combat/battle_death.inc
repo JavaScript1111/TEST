@@ -25,6 +25,9 @@
 #define DEATH_ZOMBIE_FADE_TIME 0.18
 #define DEATH_VICTIM_FADE_TIME 0.09
 #define DEATH_COLLAPSE_TIME 0.52
+/* Existing movement/projectile traces linger just long enough to read, then
+ * ease to transparent during the opening approach instead of being cut. */
+#define DEATH_TRAIL_FADE_TIME 0.34
 
 /* Every finisher closes to a tighter shared spacing. The visual sprites may
  * overlap slightly, while their gameplay bodies still remain separated. */
@@ -39,6 +42,8 @@ static double death_punch_context = 0;
 static double death_punch_remote_slot = -1;
 static double death_local_punch_t = 0;
 static double death_local_punch_slot = -1;
+static double death_local_dash_trail = 0;
+static double death_enemy_dash_trail = 0;
 
 static void death_reset(void) {
     death_phase = DEATH_PHASE_NONE;
@@ -61,6 +66,8 @@ static void death_reset(void) {
     death_punch_remote_slot = -1;
     death_local_punch_t = 0;
     death_local_punch_slot = -1;
+    death_local_dash_trail = 0;
+    death_enemy_dash_trail = 0;
 }
 
 /* True only while the animation is still playing. DONE keeps the victim
@@ -69,6 +76,25 @@ static double death_active(void) {
     return death_phase == DEATH_PHASE_APPROACH || death_phase == DEATH_PHASE_STRIKE ||
            death_phase == DEATH_PHASE_RECOVER || death_phase == DEATH_PHASE_COLLAPSE ||
            death_phase == DEATH_PHASE_ZOMBIE_FADE_OUT || death_phase == DEATH_PHASE_ZOMBIE_FADE_IN;
+}
+
+/* Shared smooth opacity for every lingering trace. death_t is phase-local, so
+ * only the first approach phase can return a non-zero value; later finisher
+ * beats and the result screen keep all old trails fully gone. */
+static double death_trail_alpha(void) {
+    if (death_phase == DEATH_PHASE_NONE) return 1;
+    if (death_phase != DEATH_PHASE_APPROACH) return 0;
+    double p = clamp(death_t / DEATH_TRAIL_FADE_TIME, 0, 1);
+    p = p * p * (3 - 2 * p);
+    return 1 - p;
+}
+
+static double death_local_dash_trail_visible(void) {
+    return death_active() == 1 && death_local_dash_trail == 1 && death_trail_alpha() > 0;
+}
+
+static double death_enemy_dash_trail_visible(void) {
+    return death_active() == 1 && death_enemy_dash_trail == 1 && death_trail_alpha() > 0;
 }
 
 /* Fighter-look slot of the fighter that is dying, or -1. */
@@ -310,6 +336,10 @@ static void death_begin(double actor, double role, double killer, double victim_
     death_kx = kx;
     death_ky = ky;
     death_kangle = kang;
+    /* Preserve whether a procedural dash trace was visible on the lethal
+     * frame; movement itself still stops immediately. */
+    death_local_dash_trail = dash_active > 0 && dash_windup_t <= 0 ? 1 : 0;
+    death_enemy_dash_trail = ((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) ? 1 : 0;
     player_vel_reset();
     enemy_ice_reset();
     dash_active = 0;

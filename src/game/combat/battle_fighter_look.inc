@@ -100,7 +100,8 @@ static void draw_shadow_blur_tex(double cx, double cy, double half_px, double sc
 /* Draw semi-transparent motion-blur sprites along recent movement vector. */
 static void draw_motion_ghosts(double x, double y, double dx, double dy, double half_px, double scale,
                                const char *name, double ang) {
-    if (finished != 0) {
+    double trail_fade = death_trail_alpha();
+    if (finished != 0 || trail_fade <= 0) {
         return;
     }
     double len = sqrt(dx * dx + dy * dy);
@@ -113,8 +114,8 @@ static void draw_motion_ghosts(double x, double y, double dx, double dy, double 
         dy = dy / len * lim;
         len = lim;
     }
-        /* Scale trail opacity with square root of speed. */
-        double a = 0.40 * sqrt(len / lim);
+    /* Scale trail opacity with square root of speed. */
+    double a = 0.40 * sqrt(len / lim) * trail_fade;
     if (a < 0.02) {
         return;
     }
@@ -233,13 +234,14 @@ static void draw_fighter_body(double x, double y, double ang, double look, doubl
  * Each cube uses the fighter's own sprite scaled down, fading behind. */
 static void draw_dash_cube_trail(double x, double y, double ang, double look, double punching,
                                   double scale) {
-    if (finished != 0 || look == LOOK_NONE) {
+    double trail_fade = death_trail_alpha();
+    if (finished != 0 || look == LOOK_NONE || trail_fade <= 0) {
         return;
     }
     int i = 1;
     while (i <= 3) {
         double t = i / 4.0;
-        double alpha = 0.35 * (1.0 - t);
+        double alpha = 0.35 * (1.0 - t) * trail_fade;
         unsigned ai = (unsigned)(int)(alpha * 255.0 + 0.5);
         if (ai >= 1) {
             double small_scale = fighter_sprite_scale(scale) * 0.35;

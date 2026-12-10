@@ -41,7 +41,8 @@ static void update_dust(void) {
 }
 
 static void draw_dust(void) {
-    if (finished != 0) {
+    double trail_fade = death_trail_alpha();
+    if (finished != 0 || trail_fade <= 0) {
         return;
     }
     double i = 0;
@@ -53,7 +54,7 @@ static void draw_dust(void) {
             double t = lf / dust_life_max;
             double fade = clamp(t / 0.5, 0, 1);
             double r = dust_r_max * (0.45 + 0.55 * fade);
-            double a = floor(fade * fade * 150);
+            double a = floor(fade * fade * 150 * trail_fade);
             if (a > 0) {
                 double grey = floor(120 + 100 * t);
                 double c = ((((unsigned)(int)a) << 24) | (((unsigned)(int)grey) << 16) | (((unsigned)(int)grey) << 8) |

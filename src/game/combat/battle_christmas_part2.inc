@@ -219,12 +219,11 @@ static void xmas_draw_body(double x, double y) {
 
 static void draw_christmas_snowballs(void) {
     double i = 0;
+    double trail_fade = death_trail_alpha();
+    double show_bodies = death_active() == 0;
     int s = 0, k = 0;
-    /* During the kill animation snowballs (and their trails/booms) disappear
-     * together with the snowflakes: the death sequence owns the frame. */
-    if (death_active() == 1) {
-        return;
-    }
+    /* Snowball bodies still leave the finisher frame immediately, while their
+     * already-emitted trail particles ease away through the shared fade. */
     if (christmas_snowballs_on() == 0) {
         return;
     }
@@ -232,17 +231,20 @@ static void draw_christmas_snowballs(void) {
         XmasBall *b = &xmas_balls[k];
         i = 0;
         while (i < XMAS_TRAIL) {
-            if (b->trail_a[(int)i] > 0) {
-                double a = b->trail_a[(int)i];
-                circle(b->trail_x[(int)i], b->trail_y[(int)i], XMAS_RADIUS * (0.12 + 0.45 * a),
-                       ((unsigned)(int)(a * 170) << 24) | 0x00EAF7FFu);
+            if (b->trail_a[(int)i] > 0 && trail_fade > 0) {
+                double a = b->trail_a[(int)i] * trail_fade;
+                unsigned trail_alpha = (unsigned)(int)(a * 170);
+                if (trail_alpha >= 1) {
+                    circle(b->trail_x[(int)i], b->trail_y[(int)i], XMAS_RADIUS * (0.12 + 0.45 * a),
+                           (trail_alpha << 24) | 0x00EAF7FFu);
+                }
             }
             i = i + 1;
         }
-        if (b->active == 1) {
+        if (b->active == 1 && show_bodies == 1) {
             xmas_draw_body(b->x, b->y);
         }
-        if (b->boom_t > 0) {
+        if (b->boom_t > 0 && show_bodies == 1) {
             draw_boom_at_r(b->boom_x, b->boom_y, b->boom_t, XMAS_BOOM_RADIUS);
         }
         k = k + 1;
@@ -253,27 +255,30 @@ static void draw_christmas_snowballs(void) {
             XmasBall *eb = &enemy_xmas_balls[k];
             i = 0;
             while (i < XMAS_TRAIL) {
-                if (eb->trail_a[(int)i] > 0) {
-                    double a = eb->trail_a[(int)i];
-                    circle(eb->trail_x[(int)i], eb->trail_y[(int)i], XMAS_RADIUS * (0.12 + 0.45 * a),
-                           ((unsigned)(int)(a * 170) << 24) | 0x00EAF7FFu);
+                if (eb->trail_a[(int)i] > 0 && trail_fade > 0) {
+                    double a = eb->trail_a[(int)i] * trail_fade;
+                    unsigned trail_alpha = (unsigned)(int)(a * 170);
+                    if (trail_alpha >= 1) {
+                        circle(eb->trail_x[(int)i], eb->trail_y[(int)i], XMAS_RADIUS * (0.12 + 0.45 * a),
+                               (trail_alpha << 24) | 0x00EAF7FFu);
+                    }
                 }
                 i = i + 1;
             }
-            if (eb->active == 1) {
+            if (eb->active == 1 && show_bodies == 1) {
                 xmas_draw_body(eb->x, eb->y);
             }
-            if (eb->boom_t > 0) {
+            if (eb->boom_t > 0 && show_bodies == 1) {
                 draw_boom_at_r(eb->boom_x, eb->boom_y, eb->boom_t, XMAS_BOOM_RADIUS);
             }
             k = k + 1;
         }
     }
     while (s < NET_SLOTS) {
-        if (xmas_remote[s].on == 1) {
+        if (xmas_remote[s].on == 1 && show_bodies == 1) {
             xmas_draw_body(xmas_remote[s].x, xmas_remote[s].y);
         }
-        if (xmas_remote[s].boom_t > 0) {
+        if (xmas_remote[s].boom_t > 0 && show_bodies == 1) {
             draw_boom_at_r(xmas_remote[s].boom_x, xmas_remote[s].boom_y, xmas_remote[s].boom_t,
                            XMAS_BOOM_RADIUS);
         }

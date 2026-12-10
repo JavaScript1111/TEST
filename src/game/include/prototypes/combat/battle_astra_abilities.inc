@@ -13,6 +13,7 @@ static double astra_strike_stun_for(double lv);
 static double astra_strike_shift(double active, double t);
 static double astra_ability_lunge_active(void);
 static double astra_ability_max_hp_for(double cls, double kit);
+static double enemy_astra_ability_max_hp_for(double cls, double kit);
 static double astra_ability_punch_damage_for(double cls, double lv, double kit);
 static double astra_ability_punch_damage_net(double cls, double lv, double skin);
 static double astra_ability_self_damage(void);

@@ -189,6 +189,10 @@ int ds_recording_prepare(int preset);
 int ds_recording_begin(void);
 void ds_recording_stop(void);
 int ds_recording_state(void);
+/* While MediaProjection records the clean game surface, Android draws this
+ * control-state snapshot in a separate secure overlay. Passing no values
+ * removes the overlay. Other platforms implement this as a no-op. */
+void ds_recording_controls(const float *values, int count, const char *labels);
 
 int ds_graphics_init(AAssetManager *assets, ANativeWindow *window);
 int ds_graphics_begin_frame(Buffer *buffer);
