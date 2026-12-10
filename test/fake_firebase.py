@@ -54,6 +54,8 @@ def profile(nick, **over):
         "astra_level": 0, "astra_levels": 0,
         "codecracker_level": 1, "codecracker_levels": 2,
         "bp": 3, "bpx": 420, "azum_skin": 2,
+        "rank0": 18, "rank1": 12, "rank2": 0, "rank3": 6,
+        "rank4": 0, "rank6": 0, "rank7": 0,
         "ach_flags": 5, "ach_revives": 1,
         "lang": 0, "hitboxes": 1, "musicvol": 70, "winter": 0,
         "showfps": 0, "classic": 0, "playtime": 5400,

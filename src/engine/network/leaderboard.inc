@@ -42,6 +42,30 @@ static int parse_leaderboard(const char *json, LeaderboardEntry *out, int max_ou
                 }
                 snprintf(top[pos].nick, sizeof(top[pos].nick), "%s", nick);
                 top[pos].cups = cups;
+                top[pos].cls = num_int(obj, "cls", 0);
+                if (top[pos].cls == 5) top[pos].cls = 4;
+                if (top[pos].cls != 0 && top[pos].cls != 1 && top[pos].cls != 2 && top[pos].cls != 3 &&
+                    top[pos].cls != 4 && top[pos].cls != 6 && top[pos].cls != 7)
+                    top[pos].cls = 0;
+                {
+                    int skin_flags = num_int(obj, "azum_skin", 0);
+                    if (skin_flags < 0) skin_flags = 0;
+                    if (skin_flags > SKIN_FLAGS_MAX) skin_flags = SKIN_FLAGS_MAX;
+                    top[pos].skin = SKIN_OF_CLASS(skin_flags, top[pos].cls);
+                }
+                top[pos].level = num_int(obj, "level", 0);
+                if (top[pos].level < 0) top[pos].level = 0;
+                if (top[pos].level > LEVEL_MAX) top[pos].level = LEVEL_MAX;
+                {
+                    char rank_key[16];
+                    snprintf(rank_key, sizeof(rank_key), "rank%d", top[pos].cls);
+                    top[pos].rank_xp = num_int(obj, rank_key, 0);
+                    if (top[pos].rank_xp < 0) top[pos].rank_xp = 0;
+                    if (top[pos].rank_xp > 600) top[pos].rank_xp = 600;
+                }
+                top[pos].playtime = num_int(obj, "playtime", 0);
+                if (top[pos].playtime < 0) top[pos].playtime = 0;
+                if (top[pos].playtime > 1000000000) top[pos].playtime = 1000000000;
             }
         }
         p = skip_ws(p);
@@ -140,6 +164,25 @@ double net_leaderboard_cups(double idx) {
     ds_mutex_unlock(lb.lock);
     return cups;
 }
+static double leaderboard_profile_field(double idx, int field) {
+    int i = (int)idx;
+    double value = 0;
+    ds_mutex_lock(lb.lock);
+    if (i >= 0 && i < lb.count) {
+        if (field == 0) value = lb.entries[i].cls;
+        else if (field == 1) value = lb.entries[i].skin;
+        else if (field == 2) value = lb.entries[i].level;
+        else if (field == 3) value = lb.entries[i].rank_xp;
+        else if (field == 4) value = lb.entries[i].playtime;
+    }
+    ds_mutex_unlock(lb.lock);
+    return value;
+}
+double net_leaderboard_class(double idx) { return leaderboard_profile_field(idx, 0); }
+double net_leaderboard_skin(double idx) { return leaderboard_profile_field(idx, 1); }
+double net_leaderboard_level(double idx) { return leaderboard_profile_field(idx, 2); }
+double net_leaderboard_rank_xp(double idx) { return leaderboard_profile_field(idx, 3); }
+double net_leaderboard_playtime(double idx) { return leaderboard_profile_field(idx, 4); }
 
 static void *http_post_job(void *arg) {
     HttpJob *j = (HttpJob *)arg;

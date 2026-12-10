@@ -2,6 +2,7 @@
 void net_logout(void) {
     char path[320];
     int was_local;
+    net_playtime_flush();
     lg_lock();
     was_local = lg.local_profile;
     lg_unlock();
@@ -17,6 +18,7 @@ void net_logout(void) {
     lg.local_profile = 0;
     lg.status = NET_LOGIN_IDLE;
     lg_unlock();
+    playtime_reset_cache();
     pg_lock();
     pg.cups = pg.candies = pg.cls = pg.azum = pg.santa = pg.ebuc = 0;
     pg.level = pg.levels_unlocked = pg.ordinary_level = pg.ordinary_levels_unlocked = 0;
@@ -97,6 +99,7 @@ static void local_profile_reset_cached_data(void) {
     pr.loaded = 0;
     pr.used2027 = 0;
     pr_unlock();
+    playtime_reset_cache();
 }
 
 static void local_profile_write_nick(const char *nick) {
@@ -168,6 +171,7 @@ void net_local_profile_restore(void) {
 
 void net_local_profile_logout(void) {
     char path[320];
+    net_playtime_flush();
     lg_lock();
     if (lg.local_profile != 1) {
         lg_unlock();

@@ -262,6 +262,7 @@ static void open_online(void) {
 
 static void open_leaderboard(void) {
     lb_wait = 0;
+    leaderboard_profile = -1;
     net_leaderboard_fetch(FIREBASE);
     start_transition(ST_LEADERBOARD);
 }
@@ -681,28 +682,53 @@ static void touch_skins(double x, double y, double action, double id) {
     }
 }
 
+static double leaderboard_row_at(double x, double y) {
+    double count = net_leaderboard_count();
+    if (x < lb_x() || x > lb_x() + lb_w()) return -1;
+    for (double i = 0; i < count; i = i + 1) {
+        if (y >= lb_row_y(i) && y <= lb_row_y(i) + lb_row_h) return i;
+    }
+    return -1;
+}
+
 static void touch_leaderboard(double x, double y, double action, double id) {
     if (action == 3) {
         (void)ui_act_take(id);
         return;
     }
+    if (leaderboard_profile >= 0) {
+        if (action == 0) ui_act_claim(900, id);
+        if (action == 1 && ui_act_release(id, 900) == 900) {
+            double w = clamp(screen_w - 42, 300, 430);
+            double h = clamp(screen_h - 42, 350, 410);
+            double px = (screen_w - w) / 2;
+            double py = (screen_h - h) / 2;
+            double cs = 36;
+            double close = x >= px + w - cs - 12 && x <= px + w - 12 && y >= py + 17 && y <= py + 17 + cs;
+            double outside = x < px || x > px + w || y < py || y > py + h;
+            if (close == 1 || outside == 1) {
+                play_button_click();
+                leaderboard_profile = -1;
+            }
+        }
+        return;
+    }
     if (action == 1) {
-        if (back_hit(x, y) != 1) {
+        double row = leaderboard_row_at(x, y);
+        if (row >= 0 && ui_act_release(id, 100 + row) == 100 + row) {
+            play_button_click();
+            leaderboard_profile = row;
             return;
         }
-        if (ui_act_release(id, 1) != 1) {
-            return;
-        }
+        if (back_hit(x, y) != 1 || ui_act_release(id, 1) != 1) return;
         play_button_click();
         start_transition(ST_MODES);
         return;
     }
-    if (action != 0) {
-        return;
-    }
-    if (back_hit(x, y) == 1) {
-        ui_act_claim(1, id);
-    }
+    if (action != 0) return;
+    double row = leaderboard_row_at(x, y);
+    if (row >= 0) ui_act_claim(100 + row, id);
+    else if (back_hit(x, y) == 1) ui_act_claim(1, id);
 }
 
 /* The Login screen mixes three kinds of control: the text fields stay a field

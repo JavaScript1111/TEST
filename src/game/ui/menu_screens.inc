@@ -453,6 +453,8 @@ static double lb_place_bg(double i) {
     return card_bg;
 }
 
+static double leaderboard_profile = -1;
+
 static void draw_lb_row(double i) {
     double x = lb_x();
     double y = lb_row_y(i);
@@ -474,6 +476,73 @@ static void draw_lb_row(double i) {
     text_scaled(place, x + card_text_pad, ty, text_color, scale);
     draw_styled_nick(nick, nick_x, ty, text_color, nick_scale);
     text_scaled(cup_s, x + w - card_text_pad - cw, ty, text_color, scale);
+}
+
+static const char *leaderboard_playtime_text(double seconds) {
+    static char out[80];
+    long long minutes = (long long)floor(seconds / 60);
+    long long days = minutes / 1440;
+    long long hours = (minutes % 1440) / 60;
+    long long mins = minutes % 60;
+    if (days > 0)
+        snprintf(out, sizeof(out), "%lldd  %lldh  %lldm", days, hours, mins);
+    else if (hours > 0)
+        snprintf(out, sizeof(out), "%lldh  %lldm", hours, mins);
+    else
+        snprintf(out, sizeof(out), "%lldm", mins);
+    return out;
+}
+
+static void draw_leaderboard_profile(void) {
+    double i = leaderboard_profile;
+    if (i < 0 || i >= net_leaderboard_count()) return;
+    double w = clamp(screen_w - 42, 300, 430);
+    double h = clamp(screen_h - 42, 350, 410);
+    double x = (screen_w - w) / 2;
+    double y = (screen_h - h) / 2;
+    double cls = net_leaderboard_class(i);
+    double skin = net_leaderboard_skin(i);
+    double level = net_leaderboard_level(i);
+    double rank = clamp(floor(net_leaderboard_rank_xp(i) / 6), 0, 100);
+    const char *nick = net_leaderboard_nick(i);
+    const char *time_s = leaderboard_playtime_text(net_leaderboard_playtime(i));
+    uint32_t edge = RGB(177, 128, 255);
+    uint32_t panel_bg = RGB(35, 25, 61);
+    uint32_t pill_bg = RGB(57, 42, 91);
+
+    rect(0, 0, screen_w, screen_h, 0xB0000000u);
+    roundrect(x + 5, y + 7, w, h, 24, 0x80000000u);
+    roundrect(x - 3, y - 3, w + 6, h + 6, 27, edge);
+    roundrect(x, y, w, h, 24, panel_bg);
+    roundrect(x, y, w, 12, 8, RGB(224, 185, 255));
+
+    double portrait = clamp(h * 0.27, 100, 116);
+    double px = x + (w - portrait) / 2;
+    double py = y + 30;
+    roundrect(px - 7, py - 7, portrait + 14, portrait + 14, 24, edge);
+    draw_class_render(cls, skin, px, py, portrait);
+
+    double close_size = 36;
+    roundrect(x + w - close_size - 12, y + 17, close_size, close_size, 12, pill_bg);
+    centered_text("×", x + w - close_size - 12, close_size, y + 18, text_color, 0.68);
+
+    double name_y = py + portrait + 19;
+    centered_text(nick, x + 18, w - 36, name_y, RGB(255,255,255), fit_text_scale(nick, w - 54, 0.86));
+    double info_y = name_y + 45;
+    double gap = 10;
+    double info_w = (w - 48 - gap) / 2;
+    roundrect(x + 19, info_y, info_w, 58, 16, pill_bg);
+    roundrect(x + 19 + info_w + gap, info_y, info_w, 58, 16, pill_bg);
+    centered_text("RANK", x + 19, info_w, info_y + 7, RGB(202,180,255), 0.38);
+    centered_text(ds_num_to_string(rank), x + 19, info_w, info_y + 27, text_color, 0.65);
+    centered_text("LEVEL", x + 19 + info_w + gap, info_w, info_y + 7, RGB(202,180,255), 0.38);
+    centered_text(ds_num_to_string(level), x + 19 + info_w + gap, info_w, info_y + 27, text_color, 0.65);
+
+    double time_y = info_y + 72;
+    roundrect(x + 19, time_y, w - 38, 64, 16, pill_bg);
+    centered_text("PLAYTIME", x + 19, w - 38, time_y + 8, RGB(202,180,255), 0.38);
+    centered_text(time_s, x + 19, w - 38, time_y + 31, text_color,
+                  fit_text_scale(time_s, w - 65, 0.62));
 }
 
 static void draw_leaderboard(void) {
@@ -505,4 +574,5 @@ static void draw_leaderboard(void) {
         }
     }
     draw_back();
+    draw_leaderboard_profile();
 }

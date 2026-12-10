@@ -76,6 +76,11 @@ static void clear_local_pg_on_account_switch(const char *active_nick) {
     lg_unlock();
     if (!switching)
         return;
+    /* Keep accounts isolated on shared phones. Completed minutes have already
+     * reached Firebase; flush the local remainder before adopting the next
+     * account's cloud total. */
+    net_playtime_flush();
+    playtime_reset_cache();
     cloud_dirty_set(0);
     pg_lock();
     /* Never overwrite Progress.lock while switching profiles.  The following

@@ -34,9 +34,12 @@ static void check_strings(void) {
 static void check_leaderboard(void) {
     LeaderboardEntry *one = malloc(sizeof(*one));
     assert(one);
-    const char *two = "{\"a\":{\"nick\":\"a\",\"cups\":1},\"b\":{\"nick\":\"b\",\"cups\":2}}";
+    const char *two = "{\"a\":{\"nick\":\"a\",\"cups\":1},\"b\":{\"nick\":\"b\",\"cups\":2,"
+                      "\"cls\":1,\"azum_skin\":1024,\"level\":4,\"rank1\":18,\"playtime\":90061}}";
     assert(parse_leaderboard(two, one, 1) == 1);
     assert(one->cups == 2 && strcmp(one->nick, "b") == 0);
+    assert(one->cls == 1 && one->skin == 3 && one->level == 4);
+    assert(one->rank_xp == 18 && one->playtime == 90061);
     assert(parse_leaderboard(two, NULL, 0) == 0);
     assert(parse_leaderboard(two, one, 0) == 0);
     assert(parse_leaderboard(two, one, -1) == 0);

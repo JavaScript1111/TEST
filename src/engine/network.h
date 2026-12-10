@@ -268,6 +268,16 @@ double net_leaderboard_status(void);
 double net_leaderboard_count(void);
 const char *net_leaderboard_nick(double idx);
 double net_leaderboard_cups(double idx);
+double net_leaderboard_class(double idx);
+double net_leaderboard_skin(double idx);
+double net_leaderboard_level(double idx);
+double net_leaderboard_rank_xp(double idx);
+double net_leaderboard_playtime(double idx);
+
+/* Device-side playtime, persisted and synchronized after each completed minute. */
+void net_playtime_tick(double dt);
+double net_load_playtime(void);
+void net_playtime_flush(void);
 
 double net_load_language(void);
 /* Player reports: anyone files, only the owner reads them. */

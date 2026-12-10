@@ -378,6 +378,11 @@ const char *net_chat_passwd_new(const char *msg) {
 typedef struct {
     char nick[24];
     int cups;
+    int cls;
+    int skin;
+    int level;
+    int rank_xp;
+    int playtime;
 } LeaderboardEntry;
 
 typedef struct {

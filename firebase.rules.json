@@ -145,7 +145,7 @@
         "hitboxes": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)" },
         "musicvol": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
         "promo": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
-        "playtime": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },
+        "playtime": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000 && (!data.exists() || newData.val() >= data.val())" },
         "promo_used": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)" },
                 "winter": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)" },
         "showfps": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)" },

@@ -4621,10 +4621,19 @@ const char *net_chat_key(double idx) {
     return ret;
 }
 double net_status(void) { return net_st_playing; }
+static double stub_lb_count;
 double net_leaderboard_status(void) { return 0; }
-double net_leaderboard_count(void) { return 0; }
+double net_leaderboard_count(void) { return stub_lb_count; }
 const char *net_leaderboard_nick(double idx) { (void)idx; return ""; }
 double net_leaderboard_cups(double idx) { (void)idx; return 0; }
+double net_leaderboard_class(double idx) { (void)idx; return 0; }
+double net_leaderboard_skin(double idx) { (void)idx; return 0; }
+double net_leaderboard_level(double idx) { (void)idx; return 0; }
+double net_leaderboard_rank_xp(double idx) { (void)idx; return 0; }
+double net_leaderboard_playtime(double idx) { (void)idx; return 0; }
+void net_playtime_tick(double dt) { (void)dt; }
+double net_load_playtime(void) { return 0; }
+void net_playtime_flush(void) {}
 double net_player_codecracker_super(double slot) { return stub_cc_super[(int)slot]; }
 double net_player_block(double slot) { (void)slot; return 0; }
 const char *net_banner_text(void) { return ""; }
@@ -7664,6 +7673,22 @@ int main(void) {
            enemy->hp == class_base_hp_for(CLASS_ORDINARY));
     assert(class_level_tbl && remote_punches && plates_candies && flake_cache);
     test_shared_global_timing();
+    /* Leaderboard profiles format whole minutes only, promoting naturally to
+     * hours and days without ever exposing seconds. */
+    assert(strcmp(leaderboard_playtime_text(59), "0m") == 0);
+    assert(strcmp(leaderboard_playtime_text(3661), "1h  1m") == 0);
+    assert(strcmp(leaderboard_playtime_text(183845), "2d  3h  4m") == 0);
+    /* A complete leaderboard-row tap opens its profile. The modal consumes
+     * input and closes cleanly from the dimmed backdrop. */
+    stub_lb_count = 1;
+    leaderboard_profile = -1;
+    touch_leaderboard(lb_x() + 10, lb_row_y(0) + 10, 0, 77);
+    touch_leaderboard(lb_x() + 10, lb_row_y(0) + 10, 1, 77);
+    assert(leaderboard_profile == 0);
+    touch_leaderboard(0, 0, 0, 78);
+    touch_leaderboard(0, 0, 1, 78);
+    assert(leaderboard_profile == -1);
+    stub_lb_count = 0;
 
     /* English is the fresh-install language; Settings can cycle to Russian. */
     assert(language == 0);

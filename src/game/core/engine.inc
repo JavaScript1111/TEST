@@ -194,6 +194,7 @@ static void update_music(void) {
 }
 
 static void logic_update(void) {
+    if (net_login_status() == NET_LOGIN_OK) net_playtime_tick(dt);
     update_warning();
     docs_tick();
     acct_tick();
@@ -362,6 +363,10 @@ static double logic_back(void) {
         return 1;
     }
     if (t_dir != 0) {
+        return 1;
+    }
+    if (game_state == ST_LEADERBOARD && leaderboard_profile >= 0) {
+        leaderboard_profile = -1;
         return 1;
     }
     if (packs_open == 1) {

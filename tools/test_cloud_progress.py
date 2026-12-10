@@ -550,6 +550,34 @@ static int run_http_guards(const char *dir, const char *base_url) {
 }
 #endif
 
+static int run_playtime(const char *dir) {
+    char path[512], line[80];
+    FILE *f;
+    snprintf(lg.path, sizeof(lg.path), "%s", dir);
+    snprintf(lg.session_nick, sizeof(lg.session_nick), "tester");
+    lg.status = NET_LOGIN_OK;
+    lg.local_profile = 0;
+    for (int i = 0; i < 59; i++) net_playtime_tick(1.0);
+    assert((long long)net_load_playtime() == 59);
+    snprintf(path, sizeof(path), "%s/playtime_tester.dat", dir);
+    assert(access(path, F_OK) != 0);
+    net_playtime_tick(1.0);
+    f = fopen(path, "r");
+    assert(f && fgets(line, sizeof(line), f));
+    fclose(f);
+    assert(strtoll(line, NULL, 10) == 60);
+    playtime_merge_cloud("{\"playtime\":3675}");
+    assert((long long)net_load_playtime() == 3675);
+    f = fopen(path, "r");
+    assert(f && fgets(line, sizeof(line), f));
+    fclose(f);
+    assert(strtoll(line, NULL, 10) == 3675);
+    playtime_merge_cloud("{\"playtime\":120}");
+    assert((long long)net_load_playtime() == 3675);
+    puts("playtime: local seconds commit each minute and cloud merge is monotonic");
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: test <mode> <dir> [url]\n"); return 2; }
     if (strcmp(argv[1], "first-save") == 0) return run_first_save(argv[2]);
@@ -560,6 +588,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "clean") == 0) return run_clean(argv[2]);
     if (strcmp(argv[1], "wheel-progress") == 0) return run_wheel_progress(argv[2]);
     if (strcmp(argv[1], "class-ranks") == 0) return run_class_ranks(argv[2]);
+    if (strcmp(argv[1], "playtime") == 0) return run_playtime(argv[2]);
     if (strcmp(argv[1], "astra") == 0) return run_astra(argv[2]);
     if (strcmp(argv[1], "codecracker") == 0) return run_codecracker(argv[2]);
     if (strcmp(argv[1], "legacy-local") == 0) return run_legacy_local(argv[2]);
@@ -662,6 +691,11 @@ def main():
         subprocess.run([*run, "class-ranks", str(ranks)], check=True)
         saved_ranks = (ranks / "class_ranks.dat").read_text(encoding="utf-8").split()
         assert saved_ranks == ["8", "6", "0", "0", "600", "0", "0", "14"], saved_ranks
+
+        playtime = temp / "playtime"
+        playtime.mkdir()
+        subprocess.run([*run, "playtime", str(playtime)], check=True)
+        assert (playtime / "playtime_tester.dat").read_text(encoding="utf-8").strip() == "3675"
 
         clean = temp / "clean"
         clean.mkdir()

@@ -85,6 +85,9 @@ def main() -> int:
             return fail(f"{key} must preserve monotonic hidden Rank XP from 0 through 600")
     if "rank5" in profile:
         return fail("retired class id 5 must not have Rank progression")
+    playtime_rule = profile.get("playtime", {}).get(".validate", "")
+    if "newData.val() <= 1000000000" not in playtime_rule or "newData.val() >= data.val()" not in playtime_rule:
+        return fail("playtime must be bounded and monotonic")
     if "<= 12" not in profile.get("bp", {}).get(".validate", ""):
         return fail("the complete 12-tier Battle Pass cannot be saved")
     if "<= 2047" not in profile.get("azum_skin", {}).get(".validate", ""):
