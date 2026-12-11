@@ -74,8 +74,8 @@ static int phys_w = 0, phys_h = 0;
 static Buffer g_frame = {0};
 static int pc_fixed_step_ms = 0; /* headless: deterministic 60 Hz */
 
-/* MediaProjection is Android-only; desktop builds keep the same game API and
- * report the recorder as unavailable. */
+/* The app-owned Android recorder is platform-specific; desktop builds keep
+ * the same game API and report the recorder as unavailable. */
 int ds_recording_supported(void) { return 0; }
 int ds_recording_prepare(int preset) { (void)preset; return 0; }
 int ds_recording_begin(void) { return 0; }

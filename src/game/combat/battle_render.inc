@@ -555,12 +555,12 @@ static void draw_super_pad(double cx, double cy, uint32_t col, const char *label
 #define SUPER_PAD_FIRST_COL 0x7E2ECEu
 #define SUPER_PAD_SECOND_COL 0x1FA855u
 
-/* Mirror the touch controls into Android's secure overlay while the Vulkan
- * frame stays clean for MediaProjection. The overlay uses exactly the same
- * positions, colours, cooldown labels and class availability as this draw
- * path, so recording never leaves the player with invisible action pads. */
+/* Mirror the touch controls into Android's secure player layer while the
+ * app-owned encoder reads the clean game window underneath. The layer uses
+ * the same positions, colours, opacity, font, scales, cooldown labels and
+ * class availability as this path, so the live presentation stays stable. */
 static void recording_show_native_controls(void) {
-    float state[28] = {0};
+    float state[35] = {0};
     const char *labels[5] = {"", "", "", "", ""};
     char packed[320];
     double visible = ui_battle_controls_scale();
@@ -575,6 +575,11 @@ static void recording_show_native_controls(void) {
     double second_left = super2_cd;
     double first_disabled = 0;
     double second_disabled = 0;
+    double punch_scale = punch_cd > 0 ? 0.92 : 0.55;
+    double dash_scale = quick_dash_cd > 0 ? 0.92 : 0.48;
+    double first_scale = 0;
+    double second_scale = 0;
+    double christmas_scale = christmas_cooldown_left() > 0 ? 0.95 : 0.55;
 
     if (super_on == 1) {
         first_label = super_label_for(player_class, 1);
@@ -601,6 +606,10 @@ static void recording_show_native_controls(void) {
         else if (first_disabled == 1) first_label = "-";
         if (second_left > 0) second_label = ds_num_to_string(floor(second_left + 0.999));
         else if (second_disabled == 1) second_label = "-";
+        first_scale = (first_left > 0 || first_disabled == 1)
+                          ? 0.95 : fit_text_scale(first_label, battle_super_pad_r() * visible * 1.62, 0.42);
+        second_scale = (second_left > 0 || second_disabled == 1)
+                           ? 0.95 : fit_text_scale(second_label, battle_super_pad_r() * visible * 1.62, 0.42);
     }
 
     state[0] = (float)screen_w;
@@ -642,17 +651,27 @@ static void recording_show_native_controls(void) {
         double christmas_left = christmas_cooldown_left();
         labels[4] = christmas_left > 0 ? ds_num_to_string(floor(christmas_left + 0.999)) : tr_snowball();
     }
-    state[27] = 1;
+    state[27] = (float)ui_battle_controls_alpha();
+    state[28] = (float)ds_gfx_winter_font();
+    state[29] = (float)(punch_scale * visible);
+    state[30] = (float)(dash_scale * visible);
+    state[31] = (float)(first_scale * visible);
+    state[32] = (float)(second_scale * visible);
+    state[33] = (float)(christmas_scale * visible);
+    state[34] = (float)visible;
     snprintf(packed, sizeof(packed), "%s\n%s\n%s\n%s\n%s", labels[0], labels[1], labels[2], labels[3], labels[4]);
-    ds_recording_controls(state, 28, packed);
+    ds_recording_controls(state, 35, packed);
     recording_native_controls_visible = 1;
 }
 
 static void draw_controls(void) {
-    /* Touch regions stay live while recording. A secure native copy remains
-     * visible on the phone but is excluded from the resulting video. */
+    /* Touch regions stay live while recording. A secure player-layer copy
+     * remains visible on the phone but is excluded from the resulting video. */
     if (recording_clean_view() == 1) {
         recording_show_native_controls();
+        /* Back remains an ordinary game control: only the joystick and action
+         * pads are private to the player's secure layer. */
+        draw_battle_back();
         return;
     }
     recording_hide_native_controls();

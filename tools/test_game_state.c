@@ -1131,7 +1131,7 @@ static int stub_recording_preset = -1;
 static int stub_recording_begin_calls;
 static int stub_recording_stop_calls;
 static int stub_recording_controls_count;
-static float stub_recording_controls[32];
+static float stub_recording_controls[40];
 static char stub_recording_control_labels[320];
 int ds_recording_supported(void) { return stub_recording_supported; }
 int ds_recording_prepare(int preset) { stub_recording_preset = preset; stub_recording_state = 0; return 1; }
@@ -10100,9 +10100,9 @@ int main(void) {
         assert(music_volume == 0);
         music_volume = 50;
 
-        /* UST is replaced by a format picker. Permission is followed by a
-         * visible 3-2-1. Active capture keeps the Vulkan recording clean but
-         * mirrors battle controls into Android's secure player-only overlay. */
+        /* UST is replaced by a format picker. The app-owned recorder needs no
+         * system capture permission. Its visible 3-2-1 leaves the live frame
+         * unchanged; active capture mirrors only private action controls. */
         recording_phase = RECORDING_IDLE;
         stub_recording_supported = 1;
         stub_recording_state = 0;
@@ -10126,18 +10126,19 @@ int main(void) {
                         recording_option_y(1) + recording_option_h() / 2, 0, 29);
         recording_touch(recording_panel_x() + recording_panel_w() / 2,
                         recording_option_y(1) + recording_option_h() / 2, 1, 29);
-        assert(recording_phase == RECORDING_PERMISSION && stub_recording_preset == 1);
+        assert(recording_phase == RECORDING_PREPARING && stub_recording_preset == 1);
         assert(t_dir == 1 && t_target == ST_LOBBY);
         finish_transition();
         assert(game_state == ST_LOBBY);
         stub_recording_state = 1;
         update_recording();
         assert(recording_phase == RECORDING_COUNTDOWN && recording_countdown == 3.0);
-        assert(recording_clean_view() == 1); /* no stale controls in first encoded frame */
+        assert(recording_clean_view() == 0); /* countdown never changes live controls */
         double saved_record_dt = dt;
         dt = 0.1;
         for (int ri = 0; ri < 31; ri++) update_recording();
         assert(recording_phase == RECORDING_STARTING && stub_recording_begin_calls == 1);
+        assert(recording_clean_view() == 0);
         stub_recording_state = 2;
         update_recording();
         assert(recording_phase == RECORDING_ACTIVE && recording_clean_view() == 1);
@@ -10146,8 +10147,8 @@ int main(void) {
         stub_recording_control_labels[0] = 0;
         adm_reset_log();
         draw_controls();
-        assert(adm_circle_n == 0); /* clean Vulkan frame sent to MediaProjection */
-        assert(stub_recording_controls_count == 28);
+        assert(adm_circle_n == 0); /* joystick/action circles stay out of the app-owned stream */
+        assert(stub_recording_controls_count == 35);
         assert(stub_recording_controls[9] > 0 && stub_recording_controls[10] == (float)0xE94560u);
         assert(strstr(stub_recording_control_labels, tr_punch()) != NULL);
         assert(recording_back() == 1 && stub_recording_stop_calls == 1);
@@ -12036,7 +12037,7 @@ int main(void) {
         logic_touch(boss_level_node_x(3), boss_level_node_y(3), 1, 86);
         assert(t_dir == 0 && game_state == ST_BOSS_LEVELS);
 
-        /* Grounds 3 is eBuC: the ball roll plus a short shield phase. */
+        /* Grounds 3 is ebuC: the ball roll plus a short shield phase. */
         logic_touch(boss_level_node_x(2), boss_level_node_y(2), 0, 87);
         press_points_clear();
         logic_touch(boss_level_node_x(2), boss_level_node_y(2), 1, 87);

@@ -181,17 +181,17 @@ int ds_graphics_pixel_scale(void);
 void ds_graphics_set_quality_mode(int mode);
 int ds_graphics_quality_mode(void);
 
-/* Android screen recording bridge. Presets: 0 standard 1280x720,
- * 1 TikTok 1080x1920, 2 YouTube 1920x1080. State: -1 error/cancelled,
- * 0 idle/waiting, 1 permission ready, 2 recording. */
+/* App-owned Android game recording bridge. Presets: 0 standard 1280x720,
+ * 1 TikTok 1080x1920, 2 YouTube 1920x1080. State: -1 error,
+ * 0 idle/waiting, 1 recorder ready, 2 recording. */
 int ds_recording_supported(void);
 int ds_recording_prepare(int preset);
 int ds_recording_begin(void);
 void ds_recording_stop(void);
 int ds_recording_state(void);
-/* While MediaProjection records the clean game surface, Android draws this
- * control-state snapshot in a separate secure overlay. Passing no values
- * removes the overlay. Other platforms implement this as a no-op. */
+/* While the app records its clean game window, Android draws this control-state
+ * snapshot in a separate secure player layer. Passing no values removes the
+ * layer. Other platforms implement this as a no-op. */
 void ds_recording_controls(const float *values, int count, const char *labels);
 
 int ds_graphics_init(AAssetManager *assets, ANativeWindow *window);

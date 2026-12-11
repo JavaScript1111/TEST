@@ -175,7 +175,7 @@ int net_fs_pick_export(const char *suggested) {
     return fs_call_void("saveModZip", "(Ljava/lang/String;)V", suggested ? suggested : "mod.zip");
 }
 
-/* Android MediaProjection bridge. Java reports permission/recording changes
+/* Android in-game recorder bridge. Java reports recorder lifecycle changes
  * through nativeRecordingState, while the game owns the visible countdown. */
 static volatile int screen_record_state;
 
@@ -240,10 +240,9 @@ void ds_recording_stop(void) {
 
 int ds_recording_state(void) { return screen_record_state; }
 
-/* Send a compact visual snapshot to the secure Android control overlay. The
- * Vulkan scene deliberately omits controls while MediaProjection is active;
- * this separate FLAG_SECURE window remains visible to the player but is not
- * composited into the recorded video. */
+/* Send a compact visual snapshot to the secure player-control layer. The
+ * app-owned PixelCopy source is the clean game window underneath; this
+ * separate FLAG_SECURE layer remains visible and fully non-intercepting. */
 void ds_recording_controls(const float *values, int count, const char *labels) {
     JNIEnv *env = fs_java_env();
     jobject self;

@@ -1,6 +1,6 @@
 #define RECORDING_IDLE 0
 #define RECORDING_PICKER 1
-#define RECORDING_PERMISSION 2
+#define RECORDING_PREPARING 2
 #define RECORDING_COUNTDOWN 3
 #define RECORDING_STARTING 4
 #define RECORDING_ACTIVE 5
@@ -13,7 +13,7 @@
 #define RECORD_CTRL_CANCEL 4
 
 /* Native Android controls are shown in a secure player-only layer while the
- * recorded Vulkan surface stays clean. This flag avoids JNI work once that
+ * app-owned video stays clean. This flag avoids JNI work once that
  * layer has already been removed. */
 static double recording_native_controls_visible;
 
@@ -38,9 +38,9 @@ static const char *recording_settings_label(void) {
 }
 
 static double recording_clean_view(void) {
-    /* Hide controls before MediaRecorder starts as well, so its first buffered
-     * frame cannot contain a stale joystick/action-pad image. */
-    return recording_phase >= RECORDING_COUNTDOWN && recording_phase <= RECORDING_STOPPING;
+    /* The countdown and start request leave the normal game frame untouched.
+     * Only frames actually entering the encoder omit joystick/action artwork. */
+    return recording_phase == RECORDING_ACTIVE || recording_phase == RECORDING_STOPPING;
 }
 
 static double recording_panel_w(void) { return clamp(screen_w - 48, 360, 620); }
@@ -81,14 +81,14 @@ static void recording_open_picker(void) {
 
 static void recording_choose(double preset) {
     recording_preset = clamp(floor(preset), 0, 2);
-    recording_phase = RECORDING_PERMISSION;
+    recording_phase = RECORDING_PREPARING;
     recording_countdown = 0;
     if (ds_recording_prepare((int)recording_preset) == 0) {
         recording_phase = RECORDING_IDLE;
         recording_notice(1);
         return;
     }
-    /* Record gameplay rather than the Settings page. Permission and the
+    /* Record gameplay rather than the Settings page. Recorder preparation and the
      * countdown complete over the lobby, ready for the player to press Play. */
     if (game_state == ST_SETTINGS) start_transition(ST_LOBBY);
 }
@@ -96,7 +96,7 @@ static void recording_choose(double preset) {
 static void update_recording(void) {
     int native_state = ds_recording_state();
     if (recording_notice_t > 0) recording_notice_t = tick_down(recording_notice_t);
-    if (recording_phase == RECORDING_PERMISSION) {
+    if (recording_phase == RECORDING_PREPARING) {
         if (native_state == 1) {
             recording_phase = RECORDING_COUNTDOWN;
             recording_countdown = 3.0;
@@ -199,7 +199,7 @@ static double recording_control_at(double x, double y) {
 }
 
 static double recording_touch(double x, double y, double action, double id) {
-    if (recording_phase == RECORDING_PERMISSION || recording_phase == RECORDING_COUNTDOWN ||
+    if (recording_phase == RECORDING_PREPARING || recording_phase == RECORDING_COUNTDOWN ||
         recording_phase == RECORDING_STARTING) {
         if (action == 1 || action == 3) (void)ui_act_take(id);
         return 1;
@@ -233,7 +233,7 @@ static double recording_back(void) {
         recording_phase = RECORDING_IDLE;
         return 1;
     }
-    if (recording_phase == RECORDING_PERMISSION || recording_phase == RECORDING_COUNTDOWN ||
+    if (recording_phase == RECORDING_PREPARING || recording_phase == RECORDING_COUNTDOWN ||
         recording_phase == RECORDING_STARTING) {
         return 1;
     }

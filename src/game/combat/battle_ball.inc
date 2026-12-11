@@ -291,7 +291,7 @@ static void ult_ball_draw_body(UltBall *b, double snow_style) {
     }
     if (b->active == 1 && death_active() == 0) {
         if (snow_style == 1) {
-            /* Elf buK gets a clean snowball-white orb and a soft snowy halo;
+            /* Elf ebuC gets a clean snowball-white orb and a soft snowy halo;
              * regular ebuC and Izum's borrowed Ball keep the blue projectile. */
             circle(b->x, b->y, BALL_RADIUS + 4, 0x24FFFFFFu);
             circle(b->x, b->y, BALL_RADIUS, RGB(251,251,251));

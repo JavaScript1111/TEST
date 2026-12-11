@@ -349,7 +349,9 @@ static void draw_online(void) {
     draw_controls();
     draw_hurt_flash();
     draw_fps_meter();
-    if (recording_clean_view() == 0) draw_chat();
+    /* Chat is part of the normal game presentation and must not disappear
+     * from the phone when the in-game recorder starts. */
+    draw_chat();
     draw_plates_hud();
     draw_hacker_event();
     draw_alone_wait();

@@ -5,6 +5,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -14,17 +15,21 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.hardware.display.DisplayManager;
-import android.hardware.display.VirtualDisplay;
 import android.media.MediaRecorder;
-import android.media.projection.MediaProjection;
-import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLExt;
+import android.opengl.EGLSurface;
+import android.opengl.GLES20;
+import android.opengl.GLUtils;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.os.Looper;
+import android.os.HandlerThread;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.MediaStore;
@@ -34,6 +39,8 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.PixelCopy;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
@@ -52,6 +59,9 @@ import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.SocketAddress;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.Collections;
 import java.util.List;
 
@@ -78,20 +88,33 @@ public final class GameActivity extends NativeActivity {
 
     private static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
     private static final int REQUEST_NOTIFICATIONS = 4201;
-    private static final int REQUEST_SCREEN_CAPTURE = 4205;
-    private static GameActivity activeInstance;
+    private static final long RECORDING_FRAME_NS = 1000000000L / 30L;
 
     private StartupLoadingView startupLoadingView;
     private int recordingPreset;
-    private int recordingPermissionResult;
-    private Intent recordingPermissionData;
-    private MediaProjection recordingProjection;
     private MediaRecorder recordingRecorder;
-    private VirtualDisplay recordingDisplay;
+    private Surface recordingInputSurface;
+    private Bitmap recordingFrame;
+    private int recordingOutputWidth;
+    private int recordingOutputHeight;
+    private HandlerThread recordingFrameThread;
+    private EGLDisplay recordingEglDisplay = EGL14.EGL_NO_DISPLAY;
+    private EGLContext recordingEglContext = EGL14.EGL_NO_CONTEXT;
+    private EGLSurface recordingEglSurface = EGL14.EGL_NO_SURFACE;
+    private int recordingGlProgram;
+    private int recordingGlTexture;
+    private int recordingGlPosition;
+    private int recordingGlTexCoord;
+    private FloatBuffer recordingGlVertices;
+    private boolean recordingTextureReady;
+    private long recordingLastTimestampNs;
+    private Handler recordingFrameHandler;
+    private volatile boolean recordingCapturing;
+    private long recordingNextFrameNs;
     private ParcelFileDescriptor recordingDescriptor;
     private Uri recordingUri;
     private File recordingLegacyFile;
-    private boolean recordingStopping;
+    private volatile boolean recordingStopping;
     private WindowManager recordingControlsManager;
     private RecordingControlsView recordingControlsView;
 
@@ -176,11 +199,13 @@ public final class GameActivity extends NativeActivity {
         }
     }
 
-    /** Player-only copy of the touch controls. It lives in its own secure
-     * window: SurfaceFlinger shows it on the phone but MediaProjection omits
-     * the layer, leaving the clean Vulkan game frame underneath in the video. */
+    /** Player-only copy of the touch controls. It lives in a separate secure
+     * layer: the player sees the normal controls while PixelCopy records only
+     * the clean game window underneath. */
     private static final class RecordingControlsView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Typeface normalTypeface;
+        private final Typeface winterTypeface;
         private float[] state = new float[0];
         private String[] labels = new String[0];
 
@@ -188,6 +213,20 @@ public final class GameActivity extends NativeActivity {
             super(context);
             setBackgroundColor(Color.TRANSPARENT);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            Typeface normal;
+            Typeface winter;
+            try {
+                normal = Typeface.createFromAsset(context.getAssets(), "fonts/ComicRelief-Regular.ttf");
+            } catch (RuntimeException error) {
+                normal = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL);
+            }
+            try {
+                winter = Typeface.createFromAsset(context.getAssets(), "fonts/SorbonneZirkular.ttf");
+            } catch (RuntimeException error) {
+                winter = normal;
+            }
+            normalTypeface = normal;
+            winterTypeface = winter;
         }
 
         void setControls(float[] next, String text) {
@@ -202,6 +241,10 @@ public final class GameActivity extends NativeActivity {
             if (state.length < 2 || state[0] <= 0 || state[1] <= 0) return r;
             return r * Math.min(getWidth() / state[0], getHeight() / state[1]);
         }
+        private int controlAlpha() {
+            if (state.length < 35) return 255;
+            return Math.max(0, Math.min(255, Math.round(state[27] * 255f)));
+        }
 
         private void drawPad(Canvas canvas, int slot, int labelSlot) {
             int base = 7 + slot * 4;
@@ -210,40 +253,37 @@ public final class GameActivity extends NativeActivity {
             float y = py(state[base + 1]);
             float r = pr(state[base + 2]);
             int rgb = ((int)state[base + 3]) & 0x00ffffff;
+            int alpha = controlAlpha();
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xff000000 | rgb);
+            paint.setColor((alpha << 24) | rgb);
             canvas.drawCircle(x, y, r, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(2f, pr(2)));
-            paint.setColor(Color.BLACK);
+            paint.setColor(alpha << 24);
             canvas.drawCircle(x, y, r, paint);
             if (labelSlot >= labels.length || labels[labelSlot].length() == 0) return;
             String label = labels[labelSlot];
             paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            paint.setTypeface(state[28] > 0.5f ? winterTypeface : normalTypeface);
             paint.setTextAlign(Paint.Align.CENTER);
-            float size = r * 0.58f;
-            paint.setTextSize(size);
-            float max = r * 1.62f;
-            if (paint.measureText(label) > max)
-                paint.setTextSize(size * max / paint.measureText(label));
-            paint.setColor(Color.WHITE);
+            paint.setTextSize(pr(32f * state[29 + labelSlot]));
+            paint.setColor((alpha << 24) | 0x00ffffff);
             Paint.FontMetrics fm = paint.getFontMetrics();
             canvas.drawText(label, x, y - (fm.ascent + fm.descent) * 0.5f, paint);
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (state.length < 28) return;
+            if (state.length < 35) return;
             float jx = px(state[2]);
             float jy = py(state[3]);
             float jr = pr(state[4]);
-            paint.setColor(Color.BLACK);
+            paint.setColor(controlAlpha() << 24);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(3f, pr(4)));
+            paint.setStrokeWidth(Math.max(1f, pr(4f * state[34])));
             canvas.drawCircle(jx, jy, jr, paint);
             paint.setStyle(Paint.Style.FILL);
-            canvas.drawCircle(px(state[2] + state[5]), py(state[3] + state[6]), pr(34), paint);
+            canvas.drawCircle(px(state[2] + state[5]), py(state[3] + state[6]), pr(34f * state[34]), paint);
             for (int slot = 0; slot < 5; slot++) drawPad(canvas, slot, slot);
         }
     }
@@ -342,18 +382,6 @@ public final class GameActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_SCREEN_CAPTURE) {
-            if (resultCode == RESULT_OK && data != null) {
-                recordingPermissionResult = resultCode;
-                recordingPermissionData = data;
-                recordingStateNative(1); /* permission ready: game starts 3-2-1 */
-            } else {
-                recordingPermissionData = null;
-                recordingStateNative(-1);
-            }
-            enterImmersiveMode();
-            return;
-        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null)
             return;
         if (requestCode != REQUEST_PICK_ZIP && requestCode != REQUEST_SAVE_ZIP)
@@ -370,24 +398,17 @@ public final class GameActivity extends NativeActivity {
         }
     }
 
-    /** Ask Android for one MediaProjection session. The game waits for the
-     * result and owns the visible 3-2-1 countdown before startGameRecording. */
+    /** Prepare the in-game recorder without Android's screen-capture prompt.
+     * The game owns both the clean source frame and the resulting MP4. */
     public void prepareGameRecording(final int preset) {
         runOnUiThread(new Runnable() {
             @Override public void run() {
-                stopRecordingInternal(false);
-                recordingPreset = Math.max(0, Math.min(2, preset));
-                MediaProjectionManager manager = (MediaProjectionManager)
-                        getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-                if (manager == null) {
+                if (recordingRecorder != null || recordingCapturing || recordingStopping) {
                     recordingStateNative(-1);
                     return;
                 }
-                try {
-                    startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE);
-                } catch (RuntimeException error) {
-                    recordingStateNative(-1);
-                }
+                recordingPreset = Math.max(0, Math.min(2, preset));
+                recordingStateNative(1); /* ready: the game now runs its 3-2-1 */
             }
         });
     }
@@ -395,46 +416,13 @@ public final class GameActivity extends NativeActivity {
     /** Called by native code after its countdown reaches zero. */
     public void startGameRecording() {
         runOnUiThread(new Runnable() {
-            @Override public void run() {
-                if (recordingPermissionData == null) {
-                    recordingStateNative(-1);
-                    return;
-                }
-                try {
-                    RecordingService.begin(GameActivity.this);
-                } catch (RuntimeException error) {
-                    recordingStateNative(-1);
-                }
-            }
-        });
-    }
-
-    /** The foreground service calls this only after Android has accepted its
-     * mediaProjection service type. */
-    static void recordingServiceReady() {
-        final GameActivity activity = activeInstance;
-        if (activity == null) return;
-        activity.runOnUiThread(new Runnable() {
-            @Override public void run() { activity.startRecorderAfterForeground(); }
-        });
-    }
-
-    static void stopRecordingFromService() {
-        final GameActivity activity = activeInstance;
-        if (activity == null) return;
-        activity.runOnUiThread(new Runnable() {
-            @Override public void run() { activity.stopRecordingInternal(true); }
+            @Override public void run() { startInternalRecorder(); }
         });
     }
 
     @SuppressWarnings("deprecation")
-    private void startRecorderAfterForeground() {
-        if (recordingPermissionData == null) {
-            RecordingService.finish(this);
-            recordingStateNative(-1);
-            return;
-        }
-        if (recordingRecorder != null) return;
+    private void startInternalRecorder() {
+        if (recordingRecorder != null || recordingCapturing || recordingStopping) return;
         int width = 1280;
         int height = 720;
         int bitrate = 8000000;
@@ -448,14 +436,6 @@ public final class GameActivity extends NativeActivity {
             bitrate = 12000000;
         }
         try {
-            MediaProjectionManager manager = (MediaProjectionManager)
-                    getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-            if (manager == null) throw new IOException("MediaProjection unavailable");
-            recordingProjection = manager.getMediaProjection(
-                    recordingPermissionResult, recordingPermissionData);
-            recordingPermissionData = null; /* Android 14 permits one session per consent. */
-            if (recordingProjection == null) throw new IOException("MediaProjection denied");
-
             recordingRecorder = Build.VERSION.SDK_INT >= 31
                     ? new MediaRecorder(this) : new MediaRecorder();
             recordingRecorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
@@ -466,23 +446,262 @@ public final class GameActivity extends NativeActivity {
             recordingRecorder.setVideoEncodingBitRate(bitrate);
             prepareRecordingOutput(recordingRecorder);
             recordingRecorder.prepare();
-
-            recordingProjection.registerCallback(new MediaProjection.Callback() {
-                @Override public void onStop() {
-                    if (!recordingStopping) stopRecordingInternal(true);
-                }
-            }, new Handler(Looper.getMainLooper()));
-            recordingDisplay = recordingProjection.createVirtualDisplay(
-                    "Cubic Battle 4 recording", width, height,
-                    getResources().getDisplayMetrics().densityDpi,
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                    recordingRecorder.getSurface(), null, null);
+            recordingInputSurface = recordingRecorder.getSurface();
+            recordingOutputWidth = width;
+            recordingOutputHeight = height;
+            View source = getWindow().getDecorView();
+            int sourceWidth = source.getWidth();
+            int sourceHeight = source.getHeight();
+            if (sourceWidth <= 0 || sourceHeight <= 0)
+                throw new IOException("Game window is not ready");
+            recordingFrame = Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888);
+            recordingFrameThread = new HandlerThread("CB4 game recorder");
+            recordingFrameThread.start();
+            recordingFrameHandler = new Handler(recordingFrameThread.getLooper());
             recordingRecorder.start();
-            recordingStateNative(2);
+            recordingFrameHandler.post(new Runnable() {
+                @Override public void run() {
+                    final boolean ready = initialiseRecordingEgl();
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!ready || recordingStopping) {
+                                if (!recordingStopping) stopRecordingInternal(false);
+                                return;
+                            }
+                            recordingNextFrameNs = System.nanoTime();
+                            recordingCapturing = true;
+                            recordingStateNative(2);
+                            /* Let one native frame switch to the clean encoded
+                             * layer before its first timestamped copy. */
+                            getWindow().getDecorView().postDelayed(new Runnable() {
+                                @Override public void run() { requestRecordingFrame(); }
+                            }, 100L);
+                        }
+                    });
+                }
+            });
         } catch (Exception error) {
             stopRecordingInternal(false);
-            recordingStateNative(-1);
         }
+    }
+
+    /** PixelCopy reads this activity's own clean Vulkan window. The secure
+     * player-control window is separate, so the player keeps the joystick and
+     * buttons while they never enter the encoded frame. */
+    private void requestRecordingFrame() {
+        if (!recordingCapturing || recordingFrame == null) return;
+        try {
+            PixelCopy.request(getWindow(), recordingFrame, new PixelCopy.OnPixelCopyFinishedListener() {
+                @Override public void onPixelCopyFinished(int result) {
+                    if (!recordingCapturing) return;
+                    if (result == PixelCopy.SUCCESS) {
+                        if (!copyFrameToRecorder(System.nanoTime())) {
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() { stopRecordingInternal(false); }
+                            });
+                            return;
+                        }
+                    }
+                    scheduleRecordingFrame();
+                }
+            }, recordingFrameHandler);
+        } catch (RuntimeException error) {
+            stopRecordingInternal(false);
+        }
+    }
+
+    private int compileRecordingShader(int type, String source) {
+        int shader = GLES20.glCreateShader(type);
+        if (shader == 0) return 0;
+        GLES20.glShaderSource(shader, source);
+        GLES20.glCompileShader(shader);
+        int[] status = new int[1];
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0);
+        if (status[0] == 0) {
+            GLES20.glDeleteShader(shader);
+            return 0;
+        }
+        return shader;
+    }
+
+    /** Bind the MediaRecorder input surface to our own EGL producer. This is
+     * an app surface, not a display mirror or Android screen-capture session. */
+    private boolean initialiseRecordingEgl() {
+        try {
+            recordingEglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+            if (recordingEglDisplay == EGL14.EGL_NO_DISPLAY) return false;
+            if (!EGL14.eglInitialize(recordingEglDisplay, new int[2], 0, new int[2], 0)) return false;
+            final int EGL_RECORDABLE_ANDROID = 0x3142;
+            int[] configAttributes = {
+                    EGL14.EGL_RED_SIZE, 8,
+                    EGL14.EGL_GREEN_SIZE, 8,
+                    EGL14.EGL_BLUE_SIZE, 8,
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                    EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+                    EGL_RECORDABLE_ANDROID, 1,
+                    EGL14.EGL_NONE
+            };
+            EGLConfig[] configs = new EGLConfig[1];
+            int[] count = new int[1];
+            if (!EGL14.eglChooseConfig(recordingEglDisplay, configAttributes, 0,
+                    configs, 0, configs.length, count, 0) || count[0] < 1) return false;
+            int[] contextAttributes = {
+                    EGL14.EGL_CONTEXT_CLIENT_VERSION, 2,
+                    EGL14.EGL_NONE
+            };
+            recordingEglContext = EGL14.eglCreateContext(recordingEglDisplay, configs[0],
+                    EGL14.EGL_NO_CONTEXT, contextAttributes, 0);
+            if (recordingEglContext == null || recordingEglContext == EGL14.EGL_NO_CONTEXT) return false;
+            recordingEglSurface = EGL14.eglCreateWindowSurface(recordingEglDisplay, configs[0],
+                    recordingInputSurface, new int[] { EGL14.EGL_NONE }, 0);
+            if (recordingEglSurface == null || recordingEglSurface == EGL14.EGL_NO_SURFACE) return false;
+            if (!EGL14.eglMakeCurrent(recordingEglDisplay, recordingEglSurface,
+                    recordingEglSurface, recordingEglContext)) return false;
+
+            String vertexSource =
+                    "attribute vec2 position; attribute vec2 textureCoordinate;" +
+                    "varying vec2 texturePoint;" +
+                    "void main(){gl_Position=vec4(position,0.0,1.0);texturePoint=textureCoordinate;}";
+            String fragmentSource =
+                    "precision mediump float; varying vec2 texturePoint; uniform sampler2D gameFrame;" +
+                    "void main(){gl_FragColor=texture2D(gameFrame,texturePoint);}";
+            int vertex = compileRecordingShader(GLES20.GL_VERTEX_SHADER, vertexSource);
+            int fragment = compileRecordingShader(GLES20.GL_FRAGMENT_SHADER, fragmentSource);
+            if (vertex == 0 || fragment == 0) {
+                if (vertex != 0) GLES20.glDeleteShader(vertex);
+                if (fragment != 0) GLES20.glDeleteShader(fragment);
+                return false;
+            }
+            recordingGlProgram = GLES20.glCreateProgram();
+            GLES20.glAttachShader(recordingGlProgram, vertex);
+            GLES20.glAttachShader(recordingGlProgram, fragment);
+            GLES20.glLinkProgram(recordingGlProgram);
+            GLES20.glDeleteShader(vertex);
+            GLES20.glDeleteShader(fragment);
+            int[] linked = new int[1];
+            GLES20.glGetProgramiv(recordingGlProgram, GLES20.GL_LINK_STATUS, linked, 0);
+            if (linked[0] == 0) return false;
+            recordingGlPosition = GLES20.glGetAttribLocation(recordingGlProgram, "position");
+            recordingGlTexCoord = GLES20.glGetAttribLocation(recordingGlProgram, "textureCoordinate");
+            int[] texture = new int[1];
+            GLES20.glGenTextures(1, texture, 0);
+            recordingGlTexture = texture[0];
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, recordingGlTexture);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+            float[] vertices = {
+                    -1f, -1f, 0f, 1f,
+                     1f, -1f, 1f, 1f,
+                    -1f,  1f, 0f, 0f,
+                     1f,  1f, 1f, 0f
+            };
+            recordingGlVertices = ByteBuffer.allocateDirect(vertices.length * 4)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            recordingGlVertices.put(vertices).position(0);
+            recordingTextureReady = false;
+            recordingLastTimestampNs = 0L;
+            return GLES20.glGetError() == GLES20.GL_NO_ERROR;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    /** Upload one clean game frame and assign its actual monotonic capture
+     * time to the encoder buffer. Gaps remain gaps, so slow frames can never
+     * be compressed into the accelerated playback produced by burst capture. */
+    private boolean copyFrameToRecorder(long timestampNs) {
+        Bitmap frame = recordingFrame;
+        if (frame == null || recordingEglDisplay == EGL14.EGL_NO_DISPLAY
+                || recordingEglSurface == EGL14.EGL_NO_SURFACE || recordingGlProgram == 0) return false;
+        try {
+            GLES20.glViewport(0, 0, recordingOutputWidth, recordingOutputHeight);
+            GLES20.glClearColor(0f, 0f, 0f, 1f);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            float scale = Math.min((float)recordingOutputWidth / frame.getWidth(),
+                    (float)recordingOutputHeight / frame.getHeight());
+            int drawWidth = Math.max(1, Math.round(frame.getWidth() * scale));
+            int drawHeight = Math.max(1, Math.round(frame.getHeight() * scale));
+            int left = (recordingOutputWidth - drawWidth) / 2;
+            int bottom = (recordingOutputHeight - drawHeight) / 2;
+            GLES20.glViewport(left, bottom, drawWidth, drawHeight);
+            GLES20.glUseProgram(recordingGlProgram);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, recordingGlTexture);
+            if (recordingTextureReady) {
+                GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, frame);
+            } else {
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, frame, 0);
+                recordingTextureReady = true;
+            }
+            int sampler = GLES20.glGetUniformLocation(recordingGlProgram, "gameFrame");
+            GLES20.glUniform1i(sampler, 0);
+            recordingGlVertices.position(0);
+            GLES20.glEnableVertexAttribArray(recordingGlPosition);
+            GLES20.glVertexAttribPointer(recordingGlPosition, 2, GLES20.GL_FLOAT,
+                    false, 16, recordingGlVertices);
+            recordingGlVertices.position(2);
+            GLES20.glEnableVertexAttribArray(recordingGlTexCoord);
+            GLES20.glVertexAttribPointer(recordingGlTexCoord, 2, GLES20.GL_FLOAT,
+                    false, 16, recordingGlVertices);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            if (timestampNs <= recordingLastTimestampNs) timestampNs = recordingLastTimestampNs + 1L;
+            EGLExt.eglPresentationTimeANDROID(recordingEglDisplay, recordingEglSurface, timestampNs);
+            if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return false;
+            if (!EGL14.eglSwapBuffers(recordingEglDisplay, recordingEglSurface)) return false;
+            recordingLastTimestampNs = timestampNs;
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    private void releaseRecordingEgl() {
+        if (recordingEglDisplay != EGL14.EGL_NO_DISPLAY) {
+            if (recordingEglContext != EGL14.EGL_NO_CONTEXT
+                    && recordingEglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglMakeCurrent(recordingEglDisplay, recordingEglSurface,
+                        recordingEglSurface, recordingEglContext);
+                if (recordingGlTexture != 0)
+                    GLES20.glDeleteTextures(1, new int[] { recordingGlTexture }, 0);
+                if (recordingGlProgram != 0) GLES20.glDeleteProgram(recordingGlProgram);
+            }
+            EGL14.eglMakeCurrent(recordingEglDisplay, EGL14.EGL_NO_SURFACE,
+                    EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            if (recordingEglSurface != EGL14.EGL_NO_SURFACE)
+                EGL14.eglDestroySurface(recordingEglDisplay, recordingEglSurface);
+            if (recordingEglContext != EGL14.EGL_NO_CONTEXT)
+                EGL14.eglDestroyContext(recordingEglDisplay, recordingEglContext);
+            EGL14.eglReleaseThread();
+            EGL14.eglTerminate(recordingEglDisplay);
+        }
+        recordingEglDisplay = EGL14.EGL_NO_DISPLAY;
+        recordingEglContext = EGL14.EGL_NO_CONTEXT;
+        recordingEglSurface = EGL14.EGL_NO_SURFACE;
+        recordingGlProgram = 0;
+        recordingGlTexture = 0;
+        recordingGlVertices = null;
+        recordingTextureReady = false;
+        recordingLastTimestampNs = 0L;
+    }
+
+    /** Queue at wall-clock 30 fps. Slow frames are dropped rather than packed
+     * together, preventing the accelerated playback produced by burst capture. */
+    private void scheduleRecordingFrame() {
+        if (!recordingCapturing) return;
+        long now = System.nanoTime();
+        recordingNextFrameNs += RECORDING_FRAME_NS;
+        if (recordingNextFrameNs < now) recordingNextFrameNs = now + RECORDING_FRAME_NS;
+        final long delayMs = Math.max(0L, (recordingNextFrameNs - now) / 1000000L);
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (!recordingCapturing) return;
+                getWindow().getDecorView().postDelayed(new Runnable() {
+                    @Override public void run() { requestRecordingFrame(); }
+                }, delayMs);
+            }
+        });
     }
 
     private void prepareRecordingOutput(MediaRecorder recorder) throws IOException {
@@ -523,7 +742,7 @@ public final class GameActivity extends NativeActivity {
     public void showRecordingControls(final float[] state, final String labels) {
         runOnUiThread(new Runnable() {
             @Override public void run() {
-                if (state == null || state.length < 28) {
+                if (state == null || state.length < 35) {
                     hideRecordingControlsInternal();
                     return;
                 }
@@ -574,35 +793,47 @@ public final class GameActivity extends NativeActivity {
         recordingControlsManager = null;
     }
 
-    private void stopRecordingInternal(boolean save) {
-        hideRecordingControlsInternal();
+    private void stopRecordingInternal(final boolean save) {
         if (recordingStopping) return;
-        if (recordingRecorder == null && recordingProjection == null
-                && recordingDescriptor == null && recordingUri == null) {
-            if (!save) recordingPermissionData = null;
-            return;
-        }
+        if (recordingRecorder == null && recordingDescriptor == null && recordingUri == null) return;
         recordingStopping = true;
-        boolean kept = save;
-        if (recordingRecorder != null) {
-            try {
-                if (save) recordingRecorder.stop();
-            } catch (RuntimeException error) {
-                kept = false;
+        recordingCapturing = false;
+        final HandlerThread frameThread = recordingFrameThread;
+        final Handler frameHandler = recordingFrameHandler;
+        Runnable finish = new Runnable() {
+            @Override public void run() {
+                boolean kept = save;
+                releaseRecordingEgl();
+                MediaRecorder recorder = recordingRecorder;
+                recordingRecorder = null;
+                if (recorder != null) {
+                    try {
+                        if (save) recorder.stop();
+                    } catch (RuntimeException error) {
+                        kept = false;
+                    }
+                    try { recorder.reset(); } catch (RuntimeException ignored) { }
+                    try { recorder.release(); } catch (RuntimeException ignored) { }
+                }
+                Surface input = recordingInputSurface;
+                recordingInputSurface = null;
+                if (input != null) input.release();
+                Bitmap frame = recordingFrame;
+                recordingFrame = null;
+                if (frame != null) frame.recycle();
+                recordingFrameHandler = null;
+                recordingFrameThread = null;
+                if (frameThread != null) frameThread.quitSafely();
+                final boolean outputKept = kept;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { finishRecordingOutput(outputKept); }
+                });
             }
-            try { recordingRecorder.reset(); } catch (RuntimeException ignored) { }
-            recordingRecorder.release();
-            recordingRecorder = null;
-        }
-        if (recordingDisplay != null) {
-            recordingDisplay.release();
-            recordingDisplay = null;
-        }
-        MediaProjection projection = recordingProjection;
-        recordingProjection = null;
-        if (projection != null) {
-            try { projection.stop(); } catch (RuntimeException ignored) { }
-        }
+        };
+        if (frameHandler != null) frameHandler.post(finish); else finish.run();
+    }
+
+    private void finishRecordingOutput(boolean kept) {
         if (recordingDescriptor != null) {
             try { recordingDescriptor.close(); } catch (IOException ignored) { }
             recordingDescriptor = null;
@@ -619,10 +850,13 @@ public final class GameActivity extends NativeActivity {
         }
         if (recordingLegacyFile != null && !kept) recordingLegacyFile.delete();
         recordingLegacyFile = null;
-        recordingPermissionData = null;
         recordingStopping = false;
         recordingStateNative(kept ? 0 : -1);
-        RecordingService.finish(this);
+        /* Native controls are drawn again on the next game frame; keep the
+         * secure copy for one beat so the player never sees them blink out. */
+        getWindow().getDecorView().postDelayed(new Runnable() {
+            @Override public void run() { hideRecordingControlsInternal(); }
+        }, 50L);
         if (kept) Toast.makeText(this, "Video saved to Movies/CubicBattle4", Toast.LENGTH_LONG).show();
     }
 
@@ -685,7 +919,6 @@ public final class GameActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        activeInstance = this;
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         allowDisplayCutout();
         enterImmersiveMode();
@@ -970,7 +1203,6 @@ public final class GameActivity extends NativeActivity {
     @Override
     protected void onDestroy() {
         stopRecordingInternal(true);
-        if (activeInstance == this) activeInstance = null;
         super.onDestroy();
     }
 }

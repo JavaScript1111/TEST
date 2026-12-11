@@ -332,7 +332,8 @@ static void logic_draw(void) {
     draw_achievement_toast();
 
     /* Recording keeps the captured battle free of floating controls. */
-    if (recording_clean_view() == 0) admin_draw();
+    /* Recording never changes live moderation/admin presentation. */
+    admin_draw();
     draw_recording_overlay();
     /* Clear unclaimed touch-press points at end of frame. */
     press_points_clear();

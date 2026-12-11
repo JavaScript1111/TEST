@@ -6,7 +6,7 @@ static double battle_super_pad_r(void) { return 51; }
 
 /* Class supers are text-only.  Do not bring back image glyphs on these pads. */
 /* Izum borrows combat actions from every powered class: Azum (Dash), Santa
- * (Snowflake, Back), eBuC (Turret, Ball), Astra (Shield, Strike), and
+ * (Snowflake, Back), ebuC (Turret, Ball), Astra (Shield, Strike), and
  * CodeCracker (Over, Cancel). Life is deliberately excluded. */
 
 static const char *izum_borrowed_label(void) {

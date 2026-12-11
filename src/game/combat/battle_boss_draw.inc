@@ -76,7 +76,7 @@ static void boss_draw_body(void) {
         draw_solid_cube_sunlight(bx, by, half_px);
     }
     if (finished == 0) {
-        /* eBuC shield phase and Astra parry stance are visible during combat. */
+        /* ebuC shield phase and Astra parry stance are visible during combat. */
         draw_guard(enemy->x, enemy->y, enemy->angle, (boss_shield_t > 0) * alpha, boss_scale);
         draw_purple_guard(enemy->x, enemy->y,
                           (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) * alpha, boss_scale);
