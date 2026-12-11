@@ -27,6 +27,7 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name="com.cb4.GameActivity"
+            android:theme="@style/AppTheme"
             android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|navigation|uiMode|density|fontScale|layoutDirection|locale"
             android:screenOrientation="landscape"
             android:windowLayoutInDisplayCutoutMode="shortEdges"

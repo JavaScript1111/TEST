@@ -167,6 +167,11 @@ static void progress_normalize(void) {
     if (bp_claimed >= 8) {
         astra_arctic_owned = 1;
     }
+    /* The claim level is the durable entitlement for Santa and his final-tier
+     * Arctic skin, including profiles created before this reward was added. */
+    if (bp_claimed >= 10) {
+        set_class_owned(CLASS_SANTA, 1);
+    }
     if (bp_claimed >= 5) {
         ordinary_garland_owned = 1;
     }
@@ -185,7 +190,8 @@ static void progress_normalize(void) {
     if (astra_skin < SKIN_NORMAL || astra_skin > SKIN_ASTRA_ARCTIC || class_owned_of(CLASS_ASTRA) == 0) {
         astra_skin = SKIN_NORMAL;
     }
-    if (santa_skin < SKIN_NORMAL || santa_skin >= 2 || class_owned_of(CLASS_SANTA) == 0) {
+    if (santa_skin < SKIN_NORMAL || santa_skin > SKIN_SPECIAL || class_owned_of(CLASS_SANTA) == 0 ||
+        (santa_skin == SKIN_SPECIAL && bp_claimed < 12)) {
         santa_skin = SKIN_NORMAL;
     }
     ordinary_gold_owned = ordinary_gold_owned == 1 ? 1 : 0;
@@ -218,11 +224,6 @@ static void progress_normalize(void) {
         set_class_progress(cls, lv, un);
         order = order + 1;
     }
-    /* The cloud claim is the entitlement source: once tier ten has been
-     * claimed, Santa remains owned after any later sign-in. */
-    if (bp_claimed >= 10) {
-        set_class_owned(CLASS_SANTA, 1);
-    }
     if (player_class == CLASS_SANTA && class_owned_of(CLASS_SANTA) == 0) {
         player_class = CLASS_ORDINARY;
     }
@@ -241,8 +242,8 @@ static void progress_from_storage(void) {
     wheel_wins = net_load_wheel_wins();
     bp_claimed = net_load_bp_level();
     if (bp_claimed < 0) bp_claimed = 0;
-    /* New Year pass has twelve sequential rewards.  Santa remains the
-     * seventh reward, so older saved progress keeps its entitlement. */
+    /* New Year pass has twelve sequential rewards. Santa unlocks at tier ten;
+     * the persisted final claim is also the Arctic Santa entitlement. */
     if (bp_claimed > 12) bp_claimed = 12;
     cups = net_load_cups();
     candies = net_load_candies();

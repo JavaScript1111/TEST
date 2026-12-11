@@ -486,8 +486,8 @@ static void draw_enemy_body(void) {
             } else {
                 tex(ex - ehw, ey - ehw, art, sprite_a(eang), es);
             }
-            /* Use the exact same directional-light path as the local and
-             * online fighters, including the softer plain-Ordinary strength. */
+            /* Use the exact same directional-light path and strength as the
+             * local and online fighters. */
             draw_fighter_sunlight(ex, ey, ehw, art, sprite_a(eang), es, look);
         } else {
             /* The shared death collapse fades the fallen fighter out. */

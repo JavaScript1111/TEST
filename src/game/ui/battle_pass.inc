@@ -79,7 +79,7 @@ static void bp_set_msg(const char *text) {
 static const char *bp_reward_text(double t) {
     if (t == 1) return ds_concat("+5 ", tr_candies_unit());
     if (t == 2) return ds_concat("+15 ", tr_cups_unit());
-    if (t == 3) return language == 1 ? "Разгон I 30с" : "Speed I 30s";
+    if (t == 3) return language == 1 ? "Эльф буКа" : "Elf ebuC";
     if (t == 4) return ds_concat("+5 ", tr_candies_unit());
     if (t == 5) return language == 1 ? "Гирлянда" : "Garland";
     if (t == 6) return ds_concat("+100 ", tr_cups_unit());
@@ -88,7 +88,7 @@ static const char *bp_reward_text(double t) {
     if (t == 9) return ds_concat("+150 ", tr_cups_unit());
     if (t == 10) return language == 1 ? "Дед Мороз" : "Santa";
     if (t == 11) return ds_concat("+225 ", tr_cups_unit());
-    return ds_concat("+300 ", tr_cups_unit());
+    return language == 1 ? "Арктический Дед Мороз" : "Arctic Santa";
 }
 
 static void bp_grant(double t) {
@@ -115,7 +115,10 @@ static void bp_grant(double t) {
     } else if (t == 11) {
         cups = cups + 225;
     } else if (t == 12) {
-        cups = cups + 300;
+        /* The final reward is the Arctic Santa skin.  Equip it immediately so
+         * the permanent tier entitlement is visible as soon as it is claimed. */
+        set_class_owned(CLASS_SANTA, 1);
+        santa_skin = SKIN_SPECIAL;
     }
 }
 

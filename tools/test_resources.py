@@ -235,8 +235,10 @@ def check_assets() -> None:
         "Tier 8 should show the grammatically localized Arctic Astra reward name"
     assert '"Гирлянда" : "Garland"' in battle_pass and \
         "if (t == 5) return language == 1 ? \"Гирлянда\" : \"Garland\";" in battle_pass and \
-        "if (t == 12) {\n        cups = cups + 300;" in battle_pass, \
-        "Tier 5 should grant only the Ordinary Garland; tier 12 grants cups separately"
+        'return language == 1 ? "Арктический Дед Мороз" : "Arctic Santa";' in battle_pass and \
+        "if (t == 12) {" in battle_pass and "santa_skin = SKIN_SPECIAL;" in battle_pass and \
+        "cups = cups + 300;" not in battle_pass, \
+        "Tier 5 should grant Garland and the final tier should grant Arctic Santa instead of cups"
     assert (ROOT / "assets/textures/ordinary_garland.png").is_file() and \
         (ROOT / "assets/textures/ordinary_garland_punch.png").is_file(), \
         "The ordinary Garland skin needs both idle and punch sprites"

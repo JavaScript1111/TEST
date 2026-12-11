@@ -44,6 +44,44 @@ static void fs_env_release(void) {
     fs_attached_now = 0;
 }
 
+/* Keep the Java loader above the native surface until a complete game/error
+ * frame has been submitted.  The Java method performs the fade on the UI thread. */
+static int startup_loading_hidden;
+static void hide_startup_loading(void) {
+    JNIEnv *env;
+    jobject self;
+    jclass cls;
+    jmethodID method;
+    if (startup_loading_hidden)
+        return;
+    env = fs_java_env();
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    method = cls ? (*env)->GetMethodID(env, cls, "hideStartupLoading", "()V") : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        method = NULL;
+    }
+    if (method) {
+        (*env)->CallVoidMethod(env, self, method);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        } else {
+            startup_loading_hidden = 1;
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
+}
+
 static volatile int fs_fd_kind = 0;
 static volatile int fs_fd_value = -1;
 static pthread_mutex_t fs_fd_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -376,6 +414,8 @@ static void gfx_start_failed(struct android_app *app, const char *why) {
     gfx_retry_at_ns = 0;
     ds_log_err("renderer start failed %d times (%s): showing the reason on screen", gfx_start_tries, why);
     gfx_failure_shown = ds_graphics_show_failure(app->window, gfx_start_tries);
+    if (gfx_failure_shown)
+        hide_startup_loading();
 }
 static void start_window(struct android_app *app) {
     if (!app->window) {
@@ -427,6 +467,7 @@ static void handle_cmd(struct android_app *app, int32_t command) {
     switch (command) {
     case APP_CMD_INIT_WINDOW:
 
+        startup_loading_hidden = 0;
         gfx_start_tries = 0;
         gfx_retry_at_ns = 0;
         gfx_failure_shown = 0;
@@ -654,6 +695,7 @@ void android_main(struct android_app *app) {
         frame.stride = screen_w;
         if (frame.width > 0 && frame.height > 0 && ds_graphics_begin_frame(&frame)) {
             int draw_failed = 0;
+            int frame_submitted = 0;
             if (game_active) {
                 if (!ds_call_protected(protected_game_draw, &frame, "draw")) {
                     mark_game_failed("draw");
@@ -668,10 +710,15 @@ void android_main(struct android_app *app) {
 
                     ds_graphics_error_screen(ds_runtime_error_message());
                     ds_graphics_end_frame();
+                    frame_submitted = 1;
                 } else
                     ds_graphics_cancel_frame();
-            } else
+            } else {
                 ds_graphics_end_frame();
+                frame_submitted = 1;
+            }
+            if (frame_submitted)
+                hide_startup_loading();
         }
     }
 }

@@ -4225,8 +4225,8 @@ static void test_eax229_and_rooms(void) {
     game_reset();
     screen_w = 1280;
     screen_h = 720;
-    assert(achievement_count() == 6);
-    assert(achievement_bit(5) == ACH_BUK_GIFT);
+    assert(achievement_count() == 5);
+    assert(achievement_bit(4) == ACH_EAX229);
     assert(strcmp(tr_achievement_eax229(), "mov eax, 0x229") == 0);
     assert(strcmp(tr_achievement_eax229_desc(), "???") == 0);
     language = 1;
@@ -4234,10 +4234,12 @@ static void test_eax229_and_rooms(void) {
     assert(strcmp(tr_achievement_buk(), "Подарок буКа") == 0);
     assert(strcmp(bp_reward_text(3), "Эльф буКа") == 0);
     assert(strcmp(bp_reward_text(4), "+5 конфет") == 0);
+    assert(strcmp(bp_reward_text(12), "Арктический Дед Мороз") == 0);
     language = 0;
     assert(strcmp(tr_class_ebuc(), "ebuC") == 0);
     assert(strcmp(bp_reward_text(3), "Elf ebuC") == 0);
     assert(strcmp(bp_reward_text(4), "+5 candies") == 0);
+    assert(strcmp(bp_reward_text(12), "Arctic Santa") == 0);
     language = 1;
 
     /* Elf ebuC is a tier-three Pass entitlement, not an achievement reward. */
@@ -7867,8 +7869,8 @@ int main(void) {
     assert(strcmp(look_tex(fighter_look_of(FLOOK_REMOTE), 1), AZUM_MEME_PUNCH_TEX) == 0);
     stub_login_nick[0] = 0;
     stub_nicks[0][0] = 0;
-    /* Local and solo-enemy fighters share one light path. Plain Ordinary art
-     * gets the same reduced strength on both sides; other looks remain full. */
+    /* Local, solo-enemy and online fighters share one restrained light strength
+     * even when their classes or skins differ. */
     {
         double saved_state = game_state;
         game_state = ST_SOLO;
@@ -7884,10 +7886,12 @@ int main(void) {
         draw_player_body_layer();
         draw_enemy_body();
         assert(sunlight_draws == 2);
-        assert(fabs(sunlight_strengths[0] - 0.55) < 1e-6 &&
-               fabs(sunlight_strengths[1] - 0.55) < 1e-6);
+        assert(fabs(sunlight_strengths[0] - 0.70) < 1e-6 &&
+               fabs(sunlight_strengths[1] - 0.70) < 1e-6);
         draw_fighter_body(180, 90, 0, LOOK_AZUM, 0, 1);
-        assert(sunlight_draws == 3 && fabs(sunlight_strengths[2] - 1.0) < 1e-6);
+        assert(sunlight_draws == 3 && fabs(sunlight_strengths[2] - 0.70) < 1e-6);
+        assert(fabs(fighter_sunlight_strength(LOOK_ORDINARY) -
+                    fighter_sunlight_strength(LOOK_SANTA_ARCTIC)) < 1e-9);
         game_state = saved_state;
     }
     assert(remote_fields == 12);
@@ -8468,9 +8472,9 @@ int main(void) {
         finish_game(1);
         assert(has_achievement(ACH_LAST_HP) == 0);
 
-        assert(achievement_count() == 6);
+        assert(achievement_count() == 5);
         assert(achievement_bit(3) == ACH_LAST_HP);
-        assert(achievement_bit(5) == ACH_BUK_GIFT);
+        assert(achievement_bit(4) == ACH_EAX229);
         finished = 0;
         cups_awarded = 0;
         achievement_mask = 0;
@@ -10343,7 +10347,7 @@ int main(void) {
         assert(stub_last_bp == 7);
         assert(class_owned_of(CLASS_SANTA) == 0);
         /* The New Year trail continues through twelve horizontal rewards;
-         * Santa unlocks at tier 10. */
+         * Santa unlocks at tier 10 and Arctic Santa finishes the pass. */
         assert(BP_TIERS == 12);
         assert(strcmp(BATTLE_PASS_BG, "battlepass_newyear_bg.png") == 0);
         candies = 10000;
@@ -10354,11 +10358,18 @@ int main(void) {
         bp_claim(10);
         assert(class_owned_of(CLASS_SANTA) == 1 && class_visible(CLASS_SANTA) == 1);
         bp_claim(11);
+        double cups_before_t12 = cups;
+        santa_skin = SKIN_NORMAL;
         bp_claim(12);
         assert(bp_claimed == BP_TIERS && stub_last_bp == BP_TIERS && ordinary_garland_owned == 1);
-        assert(strcmp(bp_reward_text(5), "Garland") == 0 && strcmp(bp_reward_text(12), "+300 cups") == 0);
+        assert(class_owned_of(CLASS_SANTA) == 1 && santa_skin == SKIN_SPECIAL);
+        assert(skin_unlocked_for(CLASS_SANTA, SKIN_SPECIAL) == 1 && cups == cups_before_t12);
+        assert(strcmp(bp_reward_text(5), "Garland") == 0 && strcmp(bp_reward_text(12), "Arctic Santa") == 0);
+        assert(strcmp(skin_hint_for(CLASS_SANTA, SKIN_SPECIAL), "Battle Pass tier 12 reward") == 0);
         bp_xp = 0;
         bp_claimed = 0;
+        progress_normalize();
+        assert(santa_skin == SKIN_NORMAL && skin_unlocked_for(CLASS_SANTA, SKIN_SPECIAL) == 0);
         stub_bpx = 0;
         stub_christmas = saved_bp_xmas;
         stub_bp_tier = saved_bp_tier;

@@ -166,10 +166,12 @@ static void draw_cube_sunlight(double x, double y, double half_px, const char *n
     tex_sunlight(x - half_px, y - half_px, name, ang, scale);
 }
 
-/* Every fighter receives the same directional light.  The plain, unskinned
- * Ordinary look keeps a softer highlight so its pale face is not washed out. */
+/* Lighting must not reveal which fighter is local. Use one restrained strength
+ * for every class, skin and slot so the player, solo bot and online opponents
+ * receive exactly the same highlight. */
 static double fighter_sunlight_strength(double look) {
-    return look == LOOK_ORDINARY ? 0.55 : 1.0;
+    (void)look;
+    return 0.70;
 }
 
 static void draw_fighter_sunlight(double x, double y, double half_px, const char *name, double ang, double scale,

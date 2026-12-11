@@ -7,9 +7,12 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -23,6 +26,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -77,6 +81,7 @@ public final class GameActivity extends NativeActivity {
     private static final int REQUEST_SCREEN_CAPTURE = 4205;
     private static GameActivity activeInstance;
 
+    private StartupLoadingView startupLoadingView;
     private int recordingPreset;
     private int recordingPermissionResult;
     private Intent recordingPermissionData;
@@ -89,6 +94,87 @@ public final class GameActivity extends NativeActivity {
     private boolean recordingStopping;
     private WindowManager recordingControlsManager;
     private RecordingControlsView recordingControlsView;
+
+    /** Lightweight Java overlay shown while Vulkan and game assets initialise.
+     * It replaces the launcher-icon/black gap and remains above the native
+     * surface until native code has submitted the first game frame. */
+    private static final class StartupLoadingView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF arc = new RectF();
+        private final float density;
+        private Shader background;
+
+        StartupLoadingView(Context context) {
+            super(context);
+            density = getResources().getDisplayMetrics().density;
+            setClickable(true);
+            setFocusable(true);
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            background = new LinearGradient(0, 0, width, height,
+                    new int[] { 0xff071226, 0xff121c3b, 0xff28133f },
+                    new float[] { 0f, 0.55f, 1f }, Shader.TileMode.CLAMP);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float width = getWidth();
+            float height = getHeight();
+            if (width <= 0 || height <= 0) return;
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(background);
+            canvas.drawRect(0, 0, width, height, paint);
+            paint.setShader(null);
+
+            float cx = width * 0.5f;
+            float cy = height * 0.46f;
+            float radius = Math.max(28f * density, Math.min(width, height) * 0.075f);
+            float stroke = Math.max(3f * density, radius * 0.095f);
+
+            /* Soft concentric accents give the otherwise empty ring some depth. */
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(stroke * 2.8f);
+            paint.setColor(0x1423cce7);
+            canvas.drawCircle(cx, cy, radius, paint);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(0x384d6d8f);
+            canvas.drawCircle(cx, cy, radius, paint);
+
+            float turn = (SystemClock.uptimeMillis() % 1400L) * 360f / 1400f;
+            arc.set(cx - radius, cy - radius, cx + radius, cy + radius);
+            canvas.save();
+            canvas.rotate(turn, cx, cy);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(0xff70e6ff);
+            canvas.drawArc(arc, -90f, 112f, false, paint);
+            paint.setColor(0xffbd78ff);
+            canvas.drawArc(arc, 49f, 46f, false, paint);
+            canvas.restore();
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setLetterSpacing(0.08f);
+            paint.setTextSize(Math.max(18f * density, radius * 0.42f));
+            paint.setColor(0xfff5f8ff);
+            canvas.drawText("CUBIC BATTLE 4", cx, cy + radius + 42f * density, paint);
+
+            paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+            paint.setLetterSpacing(0.18f);
+            paint.setTextSize(Math.max(10f * density, radius * 0.22f));
+            paint.setColor(0xff9cb2d5);
+            String loading = "ru".equals(Locale.getDefault().getLanguage()) ? "ЗАГРУЗКА" : "LOADING";
+            canvas.drawText(loading, cx, cy + radius + 64f * density, paint);
+
+            postInvalidateOnAnimation();
+        }
+    }
 
     /** Player-only copy of the touch controls. It lives in its own secure
      * window: SurfaceFlinger shows it on the phone but MediaProjection omits
@@ -570,6 +656,32 @@ public final class GameActivity extends NativeActivity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    private void showStartupLoading() {
+        if (startupLoadingView != null) return;
+        startupLoadingView = new StartupLoadingView(this);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        addContentView(startupLoadingView, params);
+        startupLoadingView.bringToFront();
+    }
+
+    /** Called from the native loop after its first game frame is submitted. */
+    public void hideStartupLoading() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                final StartupLoadingView loading = startupLoadingView;
+                if (loading == null) return;
+                loading.animate().cancel();
+                loading.animate().alpha(0f).setDuration(220L).withEndAction(new Runnable() {
+                    @Override public void run() {
+                        loading.setVisibility(View.GONE);
+                        if (startupLoadingView == loading) startupLoadingView = null;
+                    }
+                }).start();
+            }
+        });
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -577,6 +689,7 @@ public final class GameActivity extends NativeActivity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         allowDisplayCutout();
         enterImmersiveMode();
+        showStartupLoading();
 
         requestNotificationPermission();
         try {
@@ -699,6 +812,9 @@ public final class GameActivity extends NativeActivity {
                         }
                     }
                 });
+        /* addContentView(chatEditor) runs after the loader was created. Keep the
+         * loader as the topmost view until native rendering explicitly hides it. */
+        if (startupLoadingView != null) startupLoadingView.bringToFront();
     }
 
     /** Post exit notification immediately without queuing on UI thread. */

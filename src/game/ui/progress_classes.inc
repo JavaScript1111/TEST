@@ -260,7 +260,7 @@ static double skin_unlocked_for(double cls, double skin) {
     if (cls == CLASS_ASTRA && class_owned_of(CLASS_ASTRA) == 1) {
         return 1;
     }
-    if (cls == CLASS_SANTA && class_owned_of(CLASS_SANTA) == 1) {
+    if (cls == CLASS_SANTA && skin == SKIN_SPECIAL && bp_claimed >= 12) {
         return 1;
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_SPECIAL && ordinary_gold_owned == 1) {
@@ -309,7 +309,7 @@ static const char *skin_hint_for(double cls, double skin) {
         return language == 1 ? "Личный шуточный скин" : "Personal joke skin";
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_GARLAND) {
-        return language == 1 ? "Награда 12-го уровня Баттл-пасса" : "Battle Pass tier 12 reward";
+        return language == 1 ? "Награда 5-го уровня Баттл-пасса" : "Battle Pass tier 5 reward";
     }
     if (cls == CLASS_ORDINARY) {
         return language == 1 ? "Эксклюзивный скин" : "Exclusive skin";
@@ -324,7 +324,7 @@ static const char *skin_hint_for(double cls, double skin) {
         return tr_skin_astra_hint();
     }
     if (cls == CLASS_SANTA) {
-        return language == 1 ? "Доступен владельцу Деда Мороза" : "Available with Santa";
+        return language == 1 ? "Награда 12-го уровня Баттл-пасса" : "Battle Pass tier 12 reward";
     }
     return tr_skin_legends_hint();
 }
