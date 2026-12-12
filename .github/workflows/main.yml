@@ -31,6 +31,7 @@ jobs:
         run: |
           python3 tools/test_asset_encryption.py
           python3 tools/test_resources.py
+          python3 tools/test_liquid_glass.py
 
       - name: Install Zig and Authenticode tools
         run: pip install ziglang cryptography asn1crypto lief
@@ -157,6 +158,7 @@ jobs:
       - name: Verify app-owned Android recorder and stage assets
         run: |
           python3 tools/test_android_recording.py
+          python3 tools/test_liquid_glass.py
           python3 stage_assets.py assets staging/assets
 
       - name: Build native libraries

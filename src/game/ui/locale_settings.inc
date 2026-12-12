@@ -20,6 +20,12 @@ static const char *tr_hitboxes_toggle(void) {
     return "Hitboxes: OFF";
 }
 
+static const char *tr_liquid_glass_toggle(void) {
+    if (language == 1)
+        return liquid_glass == 1 ? "Жидкое стекло: ВКЛ" : "Жидкое стекло: ВЫКЛ";
+    return liquid_glass == 1 ? "Liquid glass: ON" : "Liquid glass: OFF";
+}
+
 static const char *tr_christmas_banner(void) {
     if (language == 1) {
         return "С Новым годом!";

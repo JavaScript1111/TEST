@@ -362,6 +362,8 @@ static void settings_from_storage(void) {
     theme_chosen = net_load_theme_chosen();
     /* Rendering quality is fixed to MSAA; old saved selectors are ignored. */
     graphics_mode = 1;
+    liquid_glass = net_load_glass_mode() == 1 ? 1 : 0;
+    ds_graphics_set_liquid_glass((int)liquid_glass);
     ground_won = net_load_ground_won();
     if (ground_won < 0 || ground_won > 6)
         ground_won = 0;
@@ -377,4 +379,5 @@ static void save_settings(void) {
     net_save_theme_mode(theme_mode);
     net_save_theme_chosen(theme_chosen);
     net_save_graphics_mode(graphics_mode);
+    net_save_glass_mode(liquid_glass);
 }

@@ -98,6 +98,8 @@ static int run_write(const char *dir) {
     assert(net_load_music_volume() == 100);
     net_save_graphics_mode(2);
     assert(net_load_graphics_mode() == 2);
+    net_save_glass_mode(1);
+    assert(net_load_glass_mode() == 1);
 
     net_save_music_volume(35);
     assert(net_load_music_volume() == 35);
@@ -108,6 +110,7 @@ static int run_write(const char *dir) {
     assert(net_load_language() == 1);
     assert(net_load_hitboxes() == 0);
     assert(net_load_graphics_mode() == 2);
+    assert(net_load_glass_mode() == 1); /* cloud subset must not overwrite device rendering */
     assert(net_load_music_volume() == 35);
 
     assert(net_load_new_theme() == 1);
@@ -131,6 +134,7 @@ static int run_read(const char *dir) {
     assert(net_load_language() == 1);
     assert(net_load_hitboxes() == 0);
     assert(net_load_graphics_mode() == 2);
+    assert(net_load_glass_mode() == 1);
     assert(net_load_music_volume() == 35);
     assert(net_load_pin2() == 1234567);
     assert(net_load_new_theme() == 0);
@@ -159,6 +163,7 @@ static int run_legacy(const char *dir) {
 
     assert(net_load_music_volume() == 70);
     assert(net_load_graphics_mode() == 1);
+    assert(net_load_glass_mode() == 0); /* old files safely default to ordinary buttons */
     assert(net_load_new_theme() == 1); /* files from before the toggle: new theme */
     net_save_settings(0, 1);
     assert(net_load_language() == 0);
@@ -507,6 +512,7 @@ def main():
         assert "style 0" in saved, saved
         assert "chosen 1" in saved, saved
         assert "graphics 2" in saved, saved
+        assert "glass 1" in saved, saved
         assert "mod" not in saved, saved
         subprocess.run([*run, "read", str(data)], check=True)
 

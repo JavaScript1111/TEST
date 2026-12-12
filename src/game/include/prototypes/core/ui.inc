@@ -22,6 +22,7 @@ static double ui_buttons_exit_complete(void);
 static double ui_button_draw_x(double x, double y);
 static double ui_battle_controls_scale(void);
 static double ui_battle_control_x(double x);
+static void button_face_radius(double x, double y, double w, double h, double radius, double col);
 static void button_face(double x, double y, double w, double h, double col);
 static void button(const char *label, double x, double y, double w, double h);
 static void button_fixed(const char *label, double x, double y, double w, double h, double face);

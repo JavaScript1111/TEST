@@ -262,6 +262,18 @@ void roundrect(float x, float y, float w, float h, float r, uint32_t c) {
     p->v.rr.c = pack_c(c);
 }
 
+void ds_gfx_glass(float x, float y, float w, float h, float r, uint32_t tint) {
+    DSCmd *p = push(DS_CMD_GLASS);
+    if (!p)
+        return;
+    p->v.rr.x = x + gfx_world_dx;
+    p->v.rr.y = y + gfx_world_dy;
+    p->v.rr.w = w;
+    p->v.rr.h = h;
+    p->v.rr.r = r;
+    p->v.rr.c = pack_c(tint);
+}
+
 void rect_rot(float x, float y, float w, float h, float ang, uint32_t c) {
     DSCmd *p = push(DS_CMD_RECT_ROT);
     if (!p)

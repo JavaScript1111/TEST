@@ -93,6 +93,10 @@ void keyboard_tick(uint64_t now_ms);
 void keyboard_cancel_repeat(void);
 void rect(float x, float y, float w, float h, uint32_t color);
 void roundrect(float x, float y, float w, float h, float r, uint32_t color);
+/* Draw a rounded pane from a real blurred snapshot of the scene behind it. */
+void ds_gfx_glass(float x, float y, float w, float h, float r, uint32_t tint);
+void ds_graphics_set_liquid_glass(int enabled);
+int ds_graphics_liquid_glass(void);
 /* Draw rounded vertical gradient button fill. */
 void cb_button_gradient(float x, float y, float w, float h, float r, uint32_t color);
 

@@ -258,7 +258,7 @@ static double ach_draw_x(void) { return ui_button_draw_x(ach_x(), ach_top()); }
  * while still matching the same rounded, vertical light-to-dark finish. */
 static void draw_achievement_card_panel(double x, double y, double locked) {
     uint32_t face = locked == 1 ? (uint32_t)locked_bg() : (uint32_t)ui_purple;
-    cb_button_gradient(x, y, ach_w(), ach_card_h, btn_radius, face);
+    button_face(x, y, ach_w(), ach_card_h, face);
 }
 
 static void draw_achievement_card_at(double i, double y) {

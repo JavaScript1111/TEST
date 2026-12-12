@@ -15,6 +15,7 @@ double ST_WHEEL;
 double ST_BOSS_LEVELS;
 double ST_BOSS;
 double graphics_mode;
+double liquid_glass;
 double game_state;
 double language;
 double t_dir;

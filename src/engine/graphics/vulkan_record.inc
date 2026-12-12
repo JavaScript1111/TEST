@@ -23,6 +23,7 @@ static int ds_vk_batch_push(int pipeline, const void *desc, size_t first, size_t
     b->sy = sy;
     b->sw = sw;
     b->sh = sh;
+    b->gx = b->gy = b->gw = b->gh = 0;
     return 1;
 }
 
@@ -78,6 +79,11 @@ static int ds_vk_build_geometry(void) {
 
             pipeline = 0;
             desc = NULL;
+            geo_roundrect(c->v.rr.x, c->v.rr.y, c->v.rr.w, c->v.rr.h, c->v.rr.r, c->v.rr.c);
+            break;
+        case DS_CMD_GLASS:
+            pipeline = 3;
+            desc = vk_glass_desc ? (const void *)(uintptr_t)vk_glass_desc : NULL;
             geo_roundrect(c->v.rr.x, c->v.rr.y, c->v.rr.w, c->v.rr.h, c->v.rr.r, c->v.rr.c);
             break;
         case DS_CMD_RECT_ROT:
@@ -201,11 +207,99 @@ static int ds_vk_build_geometry(void) {
         }
         if (!ds_vk_batch_push(pipeline, desc, is, geo_in - is, sx, sy, sw, sh))
             return 0;
+        if (pipeline == 3 && vk_batch_n > 0) {
+            GeoBatch *b = &vk_batches[vk_batch_n - 1];
+            float scale_x = (float)vk_off_w / (float)lw;
+            float scale_y = (float)vk_off_h / (float)lh;
+            int x0 = (int)floorf(c->v.rr.x * scale_x) - 8;
+            int y0 = (int)floorf(c->v.rr.y * scale_y) - 8;
+            int x1 = (int)ceilf((c->v.rr.x + c->v.rr.w) * scale_x) + 8;
+            int y1 = (int)ceilf((c->v.rr.y + c->v.rr.h) * scale_y) + 8;
+            if (x0 < 0) x0 = 0;
+            if (y0 < 0) y0 = 0;
+            if (x1 > (int)vk_off_w) x1 = (int)vk_off_w;
+            if (y1 > (int)vk_off_h) y1 = (int)vk_off_h;
+            b->gx = x0;
+            b->gy = y0;
+            b->gw = x1 - x0;
+            b->gh = y1 - y0;
+        }
     }
     return 1;
 }
 
+static void ds_vk_record_glass_snapshot(VkCommandBuffer cmd, const GeoBatch *b, int initialized) {
+    VkImageLayout source_layout = vk_msaa_samples == VK_SAMPLE_COUNT_1_BIT && ds_vk_post_enabled()
+                                      ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                                      : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    VkImageMemoryBarrier barriers[2];
+    VkImageCopy cp;
+    VkRenderPassBeginInfo ri = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    VkViewport vp;
+    VkRect2D full_sc;
+    if (!b || b->gw <= 0 || b->gh <= 0 || vk_glass_image == VK_NULL_HANDLE)
+        return;
+
+    vkCmdEndRenderPass(cmd);
+    memset(barriers, 0, sizeof(barriers));
+    for (int i = 0; i < 2; i++) {
+        barriers[i].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        barriers[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[i].subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        barriers[i].subresourceRange.levelCount = 1;
+        barriers[i].subresourceRange.layerCount = 1;
+    }
+    barriers[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    barriers[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    barriers[0].oldLayout = source_layout;
+    barriers[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barriers[0].image = vk_off_image;
+    barriers[1].srcAccessMask = initialized ? VK_ACCESS_SHADER_READ_BIT : 0;
+    barriers[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barriers[1].oldLayout = initialized ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    barriers[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barriers[1].image = vk_glass_image;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                         0, NULL, 0, NULL, 2, barriers);
+
+    memset(&cp, 0, sizeof(cp));
+    cp.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    cp.srcSubresource.layerCount = 1;
+    cp.dstSubresource = cp.srcSubresource;
+    cp.srcOffset.x = cp.dstOffset.x = b->gx;
+    cp.srcOffset.y = cp.dstOffset.y = b->gy;
+    cp.extent.width = (uint32_t)b->gw;
+    cp.extent.height = (uint32_t)b->gh;
+    cp.extent.depth = 1;
+    vkCmdCopyImage(cmd, vk_off_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   vk_glass_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &cp);
+
+    barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    barriers[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barriers[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barriers[0].newLayout = source_layout;
+    barriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barriers[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    barriers[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barriers[1].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, NULL, 0, NULL, 2, barriers);
+
+    ri.renderPass = vk_renderpass_load;
+    ri.framebuffer = vk_off_fb;
+    ri.renderArea.extent.width = vk_off_w;
+    ri.renderArea.extent.height = vk_off_h;
+    vkCmdBeginRenderPass(cmd, &ri, VK_SUBPASS_CONTENTS_INLINE);
+    vp = (VkViewport){0.0f, 0.0f, (float)vk_off_w, (float)vk_off_h, 0.0f, 1.0f};
+    full_sc = (VkRect2D){{0, 0}, {vk_off_w, vk_off_h}};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &full_sc);
+}
+
 static void ds_vk_record_draws(VkCommandBuffer cmd) {
+    int glass_initialized = 0;
     if (vk_off_w == 0 || vk_off_h == 0)
         return;
 
@@ -217,15 +311,25 @@ static void ds_vk_record_draws(VkCommandBuffer cmd) {
     size_t i = 0;
     while (i < vk_batch_n) {
         int pipe = vk_batches[i].pipeline;
-        const void *desc = (pipe == 1 || pipe == 2) ? vk_batches[i].desc : NULL;
+        const void *desc = (pipe == 1 || pipe == 2 || pipe == 3) ? vk_batches[i].desc : NULL;
         int bsx = vk_batches[i].sx, bsy = vk_batches[i].sy, bsw = vk_batches[i].sw, bsh = vk_batches[i].sh;
         uint32_t first = vk_batches[i].first, count = 0;
         size_t j = i;
         while (j < vk_batch_n && vk_batches[j].pipeline == pipe && (desc == NULL || vk_batches[j].desc == desc) &&
                vk_batches[j].sx == bsx && vk_batches[j].sy == bsy && vk_batches[j].sw == bsw &&
-               vk_batches[j].sh == bsh) {
+               vk_batches[j].sh == bsh && (pipe != 3 || j == i)) {
             count += vk_batches[j].count;
             j++;
+        }
+        if (pipe == 3) {
+            ds_vk_record_glass_snapshot(cmd, &vk_batches[i], glass_initialized);
+            glass_initialized = 1;
+            cur_pipe = -1;
+            cur_desc = NULL;
+            cur_sx = 0;
+            cur_sy = 0;
+            cur_sw = (int)vk_off_w;
+            cur_sh = (int)vk_off_h;
         }
         if (bsx != cur_sx || bsy != cur_sy || bsw != cur_sw || bsh != cur_sh) {
             VkRect2D sc = {{bsx, bsy}, {(uint32_t)bsw, (uint32_t)bsh}};
@@ -239,10 +343,12 @@ static void ds_vk_record_draws(VkCommandBuffer cmd) {
             VkPipelineLayout layout = pipe == 0   ? vk_layout_solid
                                       : pipe == 1 ? vk_layout_image
                                       : pipe == 2 ? vk_layout_tint
+                                      : pipe == 3 ? vk_layout_tint
                                                   : vk_layout_solid;
             VkPipeline pipeline = pipe == 0   ? vk_pipe_solid
                                   : pipe == 1 ? vk_pipe_image
                                   : pipe == 2 ? vk_pipe_tint
+                                  : pipe == 3 ? vk_pipe_glass
                                               : vk_pipe_replace;
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(pc), pc);
@@ -271,8 +377,9 @@ static int ds_vk_create_renderpass(void) {
     atts[0].format = vk_sw_format;
     atts[0].samples = vk_msaa_samples;
     atts[0].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    atts[0].storeOp = vk_msaa_samples == VK_SAMPLE_COUNT_1_BIT ? VK_ATTACHMENT_STORE_OP_STORE
-                                                                 : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    /* Preserve the multisample colour attachment across ordered glass
+     * snapshots; the resume pass loads it after the resolve image is copied. */
+    atts[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     atts[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     atts[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     atts[0].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -310,9 +417,27 @@ static int ds_vk_create_renderpass(void) {
     ri.dependencyCount = 1;
     ri.pDependencies = &dep;
     int ok = ds_vk_check_result(vkCreateRenderPass(vk_device, &ri, NULL, &vk_renderpass), "vkCreateRenderPass");
-    if (ok)
-        vk_rp_format = vk_sw_format;
-    return ok;
+    if (!ok)
+        return 0;
+
+    /* Compatible LOAD pass used after each ordered backdrop snapshot. The
+     * first pass still clears; every resume pass keeps all previous drawing. */
+    atts[0].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    atts[0].initialLayout = atts[0].finalLayout;
+    if (vk_msaa_samples != VK_SAMPLE_COUNT_1_BIT)
+        atts[1].initialLayout = atts[1].finalLayout;
+    dep.srcStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    dep.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT |
+                        VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    ok = ds_vk_check_result(vkCreateRenderPass(vk_device, &ri, NULL, &vk_renderpass_load),
+                            "vkCreateRenderPass(load)");
+    if (!ok) {
+        vkDestroyRenderPass(vk_device, vk_renderpass, NULL);
+        vk_renderpass = VK_NULL_HANDLE;
+        return 0;
+    }
+    vk_rp_format = vk_sw_format;
+    return 1;
 }
 
 static int ds_vk_create_smaa_renderpass(void) {
@@ -367,22 +492,26 @@ static void ds_vk_destroy_all_pipelines(void) {
         vkDestroyPipeline(vk_device, vk_pipe_image, NULL);
     if (vk_pipe_tint != VK_NULL_HANDLE)
         vkDestroyPipeline(vk_device, vk_pipe_tint, NULL);
+    if (vk_pipe_glass != VK_NULL_HANDLE)
+        vkDestroyPipeline(vk_device, vk_pipe_glass, NULL);
     if (vk_pipe_smaa != VK_NULL_HANDLE)
         vkDestroyPipeline(vk_device, vk_pipe_smaa, NULL);
-    vk_pipe_solid = vk_pipe_replace = vk_pipe_image = vk_pipe_tint = vk_pipe_smaa = VK_NULL_HANDLE;
+    vk_pipe_solid = vk_pipe_replace = vk_pipe_image = vk_pipe_tint = vk_pipe_glass = vk_pipe_smaa = VK_NULL_HANDLE;
 }
 
 static int ds_vk_create_all_pipelines(void) {
     VkShaderModule frag_solid = VK_NULL_HANDLE, frag_image = VK_NULL_HANDLE, frag_tint = VK_NULL_HANDLE;
-    VkShaderModule frag_smaa = VK_NULL_HANDLE;
+    VkShaderModule frag_glass = VK_NULL_HANDLE, frag_smaa = VK_NULL_HANDLE;
     int ok =
         ds_vk_create_shader_module(ds_spirv_solid_frag, sizeof(ds_spirv_solid_frag) / sizeof(uint32_t), &frag_solid) &&
         ds_vk_create_shader_module(ds_spirv_image_frag, sizeof(ds_spirv_image_frag) / sizeof(uint32_t), &frag_image) &&
         ds_vk_create_shader_module(ds_spirv_tint_frag, sizeof(ds_spirv_tint_frag) / sizeof(uint32_t), &frag_tint) &&
+        ds_vk_create_shader_module(ds_spirv_glass_frag, sizeof(ds_spirv_glass_frag) / sizeof(uint32_t), &frag_glass) &&
         ds_vk_create_pipeline(frag_solid, vk_layout_solid, 1, vk_renderpass, vk_msaa_samples, &vk_pipe_solid) &&
         ds_vk_create_pipeline(frag_solid, vk_layout_solid, 0, vk_renderpass, vk_msaa_samples, &vk_pipe_replace) &&
         ds_vk_create_pipeline(frag_image, vk_layout_image, 1, vk_renderpass, vk_msaa_samples, &vk_pipe_image) &&
-        ds_vk_create_pipeline(frag_tint, vk_layout_tint, 1, vk_renderpass, vk_msaa_samples, &vk_pipe_tint);
+        ds_vk_create_pipeline(frag_tint, vk_layout_tint, 1, vk_renderpass, vk_msaa_samples, &vk_pipe_tint) &&
+        ds_vk_create_pipeline(frag_glass, vk_layout_tint, 1, vk_renderpass, vk_msaa_samples, &vk_pipe_glass);
     if (ok && ds_vk_smaa_enabled()) {
         ok = ds_vk_create_shader_module(ds_spirv_smaa_frag, sizeof(ds_spirv_smaa_frag) / sizeof(uint32_t), &frag_smaa) &&
              ds_vk_create_pipeline(frag_smaa, vk_layout_image, 0, vk_smaa_renderpass, VK_SAMPLE_COUNT_1_BIT,
@@ -394,6 +523,8 @@ static int ds_vk_create_all_pipelines(void) {
         vkDestroyShaderModule(vk_device, frag_image, NULL);
     if (frag_tint != VK_NULL_HANDLE)
         vkDestroyShaderModule(vk_device, frag_tint, NULL);
+    if (frag_glass != VK_NULL_HANDLE)
+        vkDestroyShaderModule(vk_device, frag_glass, NULL);
     if (frag_smaa != VK_NULL_HANDLE)
         vkDestroyShaderModule(vk_device, frag_smaa, NULL);
     return ok;
@@ -404,6 +535,9 @@ static int ds_vk_rebuild_pipelines(void) {
         vkDeviceWaitIdle(vk_device);
     ds_vk_destroy_offscreen();
     ds_vk_destroy_all_pipelines();
+    if (vk_renderpass_load != VK_NULL_HANDLE)
+        vkDestroyRenderPass(vk_device, vk_renderpass_load, NULL);
+    vk_renderpass_load = VK_NULL_HANDLE;
     if (vk_renderpass != VK_NULL_HANDLE)
         vkDestroyRenderPass(vk_device, vk_renderpass, NULL);
     vk_renderpass = VK_NULL_HANDLE;

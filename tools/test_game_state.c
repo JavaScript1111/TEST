@@ -894,6 +894,9 @@ void circle(float x, float y, float r, uint32_t color) {
 }
 /* The gradient buttons live in C++ (src/game/cpp/ui_fx.cpp); the state test
  * never draws them, so a stub keeps the host link self-contained. */
+void ds_gfx_glass(float x, float y, float w, float h, float rad, uint32_t tint) {
+    (void)x; (void)y; (void)w; (void)h; (void)rad; (void)tint;
+}
 void cb_button_gradient(float x, float y, float w, float h, float rad, uint32_t color) {
     (void)rad;
     if (stub_gradient_n < STUB_GRADIENT_MAX) {
@@ -1123,6 +1126,13 @@ static double stub_graphics_mode_saved;
 static int stub_graphics_quality = -1;
 double net_load_graphics_mode(void) { return stub_graphics_mode_load; }
 void net_save_graphics_mode(double mode) { stub_graphics_mode_saved = mode; }
+static double stub_glass_mode_load;
+static double stub_glass_mode_saved = -1;
+static int stub_glass_rendering = -1;
+double net_load_glass_mode(void) { return stub_glass_mode_load; }
+void net_save_glass_mode(double on) { stub_glass_mode_saved = on; }
+void ds_graphics_set_liquid_glass(int enabled) { stub_glass_rendering = enabled ? 1 : 0; }
+int ds_graphics_liquid_glass(void) { return stub_glass_rendering; }
 void ds_graphics_set_quality_mode(int mode) { stub_graphics_quality = mode; }
 int ds_graphics_quality_mode(void) { return stub_graphics_quality; }
 static int stub_recording_supported = 1;
@@ -7747,6 +7757,7 @@ int main(void) {
     /* English is the fresh-install language; Settings can cycle to Russian. */
     assert(language == 0);
     assert(graphics_mode == 1); /* Fresh settings begin with MSAA. */
+    assert(liquid_glass == 0);  /* Real backdrop blur is an opt-in preference. */
     assert(strcmp(tr_play(), "Play") == 0);
     language = 1;
     assert(strcmp(tr_play(), "Играть") == 0);
@@ -10073,6 +10084,24 @@ int main(void) {
         assert(adm_has_text("MSAA") == 0 && adm_has_text("Pixelation") == 0 &&
                adm_has_text("SMAA") == 0);
 
+        /* Liquid glass is a persistent seventh Settings row. Toggling it
+         * immediately changes the global renderer and saves the local mode. */
+        liquid_glass = 0;
+        stub_glass_mode_saved = -1;
+        stub_glass_rendering = 0;
+        adm_reset_log();
+        draw_settings();
+        assert(SETTINGS_ROWS == 7 && adm_has_text("Liquid glass: OFF") == 1);
+        logic_touch(menu_x() + menu_btn_w() / 2,
+                    settings_row_y(5) + settings_btn_h() / 2, 0, 25);
+        assert(liquid_glass == 0);
+        logic_touch(menu_x() + menu_btn_w() / 2,
+                    settings_row_y(5) + settings_btn_h() / 2, 1, 25);
+        assert(liquid_glass == 1 && stub_glass_rendering == 1 && stub_glass_mode_saved == 1);
+        adm_reset_log();
+        draw_settings();
+        assert(adm_has_text("Liquid glass: ON") == 1);
+
         /* Music +/- responds immediately on touch-down and saves one 10% step;
          * lifting the finger must not apply a duplicate step. */
         music_volume = 50;
@@ -10113,9 +10142,9 @@ int main(void) {
         draw_settings();
         assert(adm_has_text("Record video") == 1 && adm_has_text("UST") == 0);
         logic_touch(menu_x() + menu_btn_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 0, 28);
+                    settings_row_y(6) + settings_btn_h() / 2, 0, 28);
         logic_touch(menu_x() + menu_btn_w() / 2,
-                    settings_row_y(5) + settings_btn_h() / 2, 1, 28);
+                    settings_row_y(6) + settings_btn_h() / 2, 1, 28);
         assert(recording_phase == RECORDING_PICKER);
         adm_reset_log();
         draw_recording_overlay();

@@ -24,6 +24,111 @@ static inline void pc_blend_pixel(uint32_t *dst, unsigned sr, unsigned sg, unsig
     *dst = (sr & 0xffu) | ((sg & 0xffu) << 8) | ((sb & 0xffu) << 16) | ((oa & 0xffu) << 24);
 }
 
+static int pc_glass_contains(float px, float py, float x, float y, float w, float h, float r) {
+    float cx, cy, dx, dy;
+    if (px < x || py < y || px > x + w || py > y + h)
+        return 0;
+    if (r <= 0)
+        return 1;
+    if (r > w * 0.5f) r = w * 0.5f;
+    if (r > h * 0.5f) r = h * 0.5f;
+    cx = px < x + r ? x + r : (px > x + w - r ? x + w - r : px);
+    cy = py < y + r ? y + r : (py > y + h - r ? y + h - r : py);
+    dx = px - cx;
+    dy = py - cy;
+    return dx * dx + dy * dy <= r * r;
+}
+
+static uint32_t pc_glass_at(const uint32_t *src, int x0, int y0, int sw, int sh, int x, int y) {
+    if (x < x0) x = x0;
+    if (y < y0) y = y0;
+    if (x >= x0 + sw) x = x0 + sw - 1;
+    if (y >= y0 + sh) y = y0 + sh - 1;
+    return src[(size_t)(y - y0) * (size_t)sw + (size_t)(x - x0)];
+}
+
+/* Ordered CPU counterpart of the Vulkan glass shader. It snapshots the
+ * padded button bounds before writing any pane pixels, so the blur can never
+ * recursively smear pixels from the pane itself. */
+static int pc_draw_glass(const DSCmd *c) {
+    static const int ox[13] = {0, 3,-3, 0, 0, 3,-3, 3,-3, 7,-7, 0, 0};
+    static const int oy[13] = {0, 0, 0, 3,-3, 3, 3,-3,-3, 0, 0, 7,-7};
+    static const int wt[13] = {32,20,20,20,20,13,13,13,13,9,9,9,9};
+    float fx = c->v.rr.x, fy = c->v.rr.y, fw = c->v.rr.w, fh = c->v.rr.h, fr = c->v.rr.r;
+    int x0 = (int)floorf(fx) - 8, y0 = (int)floorf(fy) - 8;
+    int x1 = (int)ceilf(fx + fw) + 8, y1 = (int)ceilf(fy + fh) + 8;
+    int dx0, dy0, dx1, dy1, sw, sh;
+    size_t need;
+    uint32_t tint = c->v.rr.c;
+    unsigned ta = (tint >> 24) & 255u, tr = tint & 255u, tg = (tint >> 8) & 255u, tb = (tint >> 16) & 255u;
+    unsigned tint_mix = 36u + ta * 26u / 255u;
+    unsigned pane_alpha = ta * 214u / 255u;
+    if (fw <= 0 || fh <= 0 || !pc_fb)
+        return 1;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > pc_fb_w) x1 = pc_fb_w;
+    if (y1 > pc_fb_h) y1 = pc_fb_h;
+    sw = x1 - x0;
+    sh = y1 - y0;
+    if (sw <= 0 || sh <= 0)
+        return 1;
+    need = (size_t)sw * (size_t)sh;
+    if (need > pc_glass_snapshot_cap) {
+        uint32_t *next = (uint32_t *)realloc(pc_glass_snapshot, need * sizeof(*next));
+        if (!next)
+            return 0;
+        pc_glass_snapshot = next;
+        pc_glass_snapshot_cap = need;
+    }
+    for (int y = 0; y < sh; y++)
+        memcpy(pc_glass_snapshot + (size_t)y * (size_t)sw,
+               pc_fb + (size_t)(y0 + y) * (size_t)pc_fb_w + (size_t)x0,
+               (size_t)sw * sizeof(uint32_t));
+
+    dx0 = (int)floorf(fx);
+    dy0 = (int)floorf(fy);
+    dx1 = (int)ceilf(fx + fw) - 1;
+    dy1 = (int)ceilf(fy + fh) - 1;
+    if (dx0 < pc_clip_x0) dx0 = pc_clip_x0;
+    if (dy0 < pc_clip_y0) dy0 = pc_clip_y0;
+    if (dx1 > pc_clip_x1) dx1 = pc_clip_x1;
+    if (dy1 > pc_clip_y1) dy1 = pc_clip_y1;
+    for (int y = dy0; y <= dy1; y++) {
+        uint32_t *row = pc_fb + (size_t)y * (size_t)pc_fb_w;
+        for (int x = dx0; x <= dx1; x++) {
+            static const float qs[4][2] = {{0.25f,0.25f},{0.75f,0.25f},{0.25f,0.75f},{0.75f,0.75f}};
+            int covered = 0;
+            unsigned rr = 0, gg = 0, bb = 0;
+            for (int q = 0; q < 4; q++)
+                covered += pc_glass_contains((float)x + qs[q][0], (float)y + qs[q][1], fx, fy, fw, fh, fr);
+            if (!covered)
+                continue;
+            for (int s = 0; s < 13; s++) {
+                uint32_t p = pc_glass_at(pc_glass_snapshot, x0, y0, sw, sh, x + ox[s], y + oy[s]);
+                rr += (p & 255u) * (unsigned)wt[s];
+                gg += ((p >> 8) & 255u) * (unsigned)wt[s];
+                bb += ((p >> 16) & 255u) * (unsigned)wt[s];
+            }
+            rr /= 200u;
+            gg /= 200u;
+            bb /= 200u;
+            /* Match the shader's subtle red/blue refraction. */
+            {
+                uint32_t rp = pc_glass_at(pc_glass_snapshot, x0, y0, sw, sh, x + 1, y - 1);
+                uint32_t bp = pc_glass_at(pc_glass_snapshot, x0, y0, sw, sh, x - 1, y + 1);
+                rr = (rr * 95u + (rp & 255u) * 5u) / 100u;
+                bb = (bb * 95u + ((bp >> 16) & 255u) * 5u) / 100u;
+            }
+            rr = (rr * (255u - tint_mix) + tr * tint_mix) / 255u;
+            gg = (gg * (255u - tint_mix) + tg * tint_mix) / 255u;
+            bb = (bb * (255u - tint_mix) + tb * tint_mix) / 255u;
+            pc_blend_pixel(&row[x], rr, gg, bb, pane_alpha * (unsigned)covered / 4u);
+        }
+    }
+    return 1;
+}
+
 static float pc_edge(float ax, float ay, float bx, float by, float px, float py) {
     return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
 }
@@ -485,6 +590,14 @@ static void pc_render_frame(void) {
             break;
         case DS_CMD_ROUND:
             geo_roundrect(c->v.rr.x, c->v.rr.y, c->v.rr.w, c->v.rr.h, c->v.rr.r, c->v.rr.c);
+            break;
+        case DS_CMD_GLASS:
+            if (!pc_draw_glass(c)) {
+                /* Allocation failure still leaves a usable transparent/tinted
+                 * control rather than dropping the button face altogether. */
+                geo_roundrect(c->v.rr.x, c->v.rr.y, c->v.rr.w, c->v.rr.h, c->v.rr.r,
+                              (c->v.rr.c & 0x00ffffffu) | 0x70000000u);
+            }
             break;
         case DS_CMD_RECT_ROT:
             geo_rect_rot(c->v.rot.x, c->v.rot.y, c->v.rot.w, c->v.rot.h, c->v.rot.ang, c->v.rot.c);
