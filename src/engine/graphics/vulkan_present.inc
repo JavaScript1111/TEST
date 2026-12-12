@@ -57,16 +57,24 @@ static int ds_vk_begin_frame_backend(uint32_t w, uint32_t h, uint32_t ow, uint32
     }
 
     int wanted_mode = ds_graphics_quality_mode();
-    if (wanted_mode != vk_render_mode) {
+    int wanted_glass = ds_graphics_liquid_glass() ? 1 : 0;
+    if (wanted_mode != vk_render_mode || wanted_glass != vk_liquid_glass_active) {
         vk_render_mode = wanted_mode;
-        vk_msaa_samples = vk_render_mode == 1 ? ds_vk_best_msaa_samples(vk_sw_format) : VK_SAMPLE_COUNT_1_BIT;
-        if (vk_render_mode == 1 && vk_msaa_samples == VK_SAMPLE_COUNT_1_BIT)
+        vk_liquid_glass_active = wanted_glass;
+        /* Glass already smooths its own edges and backdrop. Rendering its UI
+         * phase through multisample resolves was the main source of severe
+         * mobile stalls, so glass uses the lightweight single-sample target;
+         * ordinary mode keeps the selected MSAA path unchanged. */
+        vk_msaa_samples = vk_render_mode == 1 && !vk_liquid_glass_active
+                              ? ds_vk_best_msaa_samples(vk_sw_format)
+                              : VK_SAMPLE_COUNT_1_BIT;
+        if (vk_render_mode == 1 && vk_msaa_samples == VK_SAMPLE_COUNT_1_BIT && !vk_liquid_glass_active)
             ds_log("graphics: MSAA unavailable on this GPU; keeping the smooth present filter");
         if (!ds_vk_rebuild_pipelines())
             return 0;
-        ds_log("graphics: quality mode %d (%s)", vk_render_mode,
-               vk_render_mode == 0 ? "pixelation" : vk_render_mode == 1 ? "MSAA" :
-               "SMAA");
+        ds_log("graphics: quality mode %d (%s%s)", vk_render_mode,
+               vk_render_mode == 0 ? "pixelation" : vk_render_mode == 1 ? "MSAA" : "SMAA",
+               vk_liquid_glass_active ? ", optimized liquid glass" : "");
     }
     if (vk_sw_format != vk_rp_format && !ds_vk_rebuild_pipelines())
         return 0;

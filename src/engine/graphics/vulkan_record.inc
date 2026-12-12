@@ -300,8 +300,38 @@ static void ds_vk_record_glass_snapshot(VkCommandBuffer cmd, const GeoBatch *b, 
 
 static void ds_vk_record_draws(VkCommandBuffer cmd) {
     int glass_initialized = 0;
+    GeoBatch glass_union;
+    int have_glass_union = 0;
     if (vk_off_w == 0 || vk_off_h == 0)
         return;
+
+    /* All panes in a UI frame sample one pre-button backdrop. Their bounds are
+     * copied together when the first pane is reached. This preserves real
+     * blur while avoiding a full MSAA resolve/render-pass restart per button. */
+    memset(&glass_union, 0, sizeof(glass_union));
+    for (size_t k = 0; k < vk_batch_n; k++) {
+        const GeoBatch *b = &vk_batches[k];
+        if (b->pipeline != 3 || b->gw <= 0 || b->gh <= 0)
+            continue;
+        if (!have_glass_union) {
+            glass_union.gx = b->gx;
+            glass_union.gy = b->gy;
+            glass_union.gw = b->gw;
+            glass_union.gh = b->gh;
+            have_glass_union = 1;
+        } else {
+            int x0 = b->gx < glass_union.gx ? b->gx : glass_union.gx;
+            int y0 = b->gy < glass_union.gy ? b->gy : glass_union.gy;
+            int x1 = b->gx + b->gw > glass_union.gx + glass_union.gw
+                         ? b->gx + b->gw : glass_union.gx + glass_union.gw;
+            int y1 = b->gy + b->gh > glass_union.gy + glass_union.gh
+                         ? b->gy + b->gh : glass_union.gy + glass_union.gh;
+            glass_union.gx = x0;
+            glass_union.gy = y0;
+            glass_union.gw = x1 - x0;
+            glass_union.gh = y1 - y0;
+        }
+    }
 
     uint32_t lw = vk_log_w ? vk_log_w : vk_off_w, lh = vk_log_h ? vk_log_h : vk_off_h;
     float pc[4] = {2.0f / (float)lw, 2.0f / (float)lh, -1.0f, -1.0f};
@@ -317,12 +347,12 @@ static void ds_vk_record_draws(VkCommandBuffer cmd) {
         size_t j = i;
         while (j < vk_batch_n && vk_batches[j].pipeline == pipe && (desc == NULL || vk_batches[j].desc == desc) &&
                vk_batches[j].sx == bsx && vk_batches[j].sy == bsy && vk_batches[j].sw == bsw &&
-               vk_batches[j].sh == bsh && (pipe != 3 || j == i)) {
+               vk_batches[j].sh == bsh) {
             count += vk_batches[j].count;
             j++;
         }
-        if (pipe == 3) {
-            ds_vk_record_glass_snapshot(cmd, &vk_batches[i], glass_initialized);
+        if (pipe == 3 && !glass_initialized && have_glass_union) {
+            ds_vk_record_glass_snapshot(cmd, &glass_union, 0);
             glass_initialized = 1;
             cur_pipe = -1;
             cur_desc = NULL;

@@ -21,9 +21,10 @@ def main() -> int:
         "assets/shaders/glass.frag",
         "textureSize(u_tex, 0)",
         "gl_FragCoord.xy",
-        "vec2( 7.0,  0.0)",
-        "vec2(-7.0,  0.0)",
-        "out_color = vec4(glass, 0.84 * v_col.a)",
+        "vec2( 4.0,  0.0)",
+        "vec2(-4.0,  0.0)",
+        "vec3 purple_pink = vec3(0.86, 0.18, 0.72)",
+        "out_color = vec4(glass, 0.86 * v_col.a)",
     )
     require("src/engine/graphics/types.inc", "DS_CMD_GLASS")
     require("src/engine/graphics/lifecycle.inc", "push(DS_CMD_GLASS)")
@@ -34,11 +35,20 @@ def main() -> int:
         "vkCmdCopyImage(cmd, vk_off_image",
         "vk_renderpass_load",
         "vk_pipe_glass",
+        "GeoBatch glass_union",
+        "pipe == 3 && !glass_initialized",
+    )
+    require(
+        "src/engine/graphics/vulkan_present.inc",
+        "wanted_glass",
+        "!vk_liquid_glass_active",
+        "optimized liquid glass",
     )
     require(
         "src/platform/pc/pc_record.inc",
         "pc_draw_glass",
         "pc_glass_snapshot",
+        "for (int s = 0; s < 9; s++)",
         "pc_blend_pixel(&row[x]",
         "case DS_CMD_GLASS",
     )
@@ -68,7 +78,7 @@ def main() -> int:
         "net_load_glass_mode",
         "net_save_glass_mode",
     )
-    print("liquid glass: ordered Vulkan/CPU blur, global button routing, shadow, toggle and persistence present")
+    print("liquid glass: vivid purple-pink tint, shared Vulkan snapshot, 9-tap blur, optimized path and persistence present")
     return 0
 
 

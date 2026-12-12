@@ -51,9 +51,9 @@ static uint32_t pc_glass_at(const uint32_t *src, int x0, int y0, int sw, int sh,
  * padded button bounds before writing any pane pixels, so the blur can never
  * recursively smear pixels from the pane itself. */
 static int pc_draw_glass(const DSCmd *c) {
-    static const int ox[13] = {0, 3,-3, 0, 0, 3,-3, 3,-3, 7,-7, 0, 0};
-    static const int oy[13] = {0, 0, 0, 3,-3, 3, 3,-3,-3, 0, 0, 7,-7};
-    static const int wt[13] = {32,20,20,20,20,13,13,13,13,9,9,9,9};
+    static const int ox[9] = {0, 4,-4, 0, 0, 4,-4, 4,-4};
+    static const int oy[9] = {0, 0, 0, 4,-4, 4, 4,-4,-4};
+    static const int wt[9] = {40,24,24,24,24,16,16,16,16};
     float fx = c->v.rr.x, fy = c->v.rr.y, fw = c->v.rr.w, fh = c->v.rr.h, fr = c->v.rr.r;
     int x0 = (int)floorf(fx) - 8, y0 = (int)floorf(fy) - 8;
     int x1 = (int)ceilf(fx + fw) + 8, y1 = (int)ceilf(fy + fh) + 8;
@@ -61,8 +61,13 @@ static int pc_draw_glass(const DSCmd *c) {
     size_t need;
     uint32_t tint = c->v.rr.c;
     unsigned ta = (tint >> 24) & 255u, tr = tint & 255u, tg = (tint >> 8) & 255u, tb = (tint >> 16) & 255u;
-    unsigned tint_mix = 36u + ta * 26u / 255u;
-    unsigned pane_alpha = ta * 214u / 255u;
+    /* Match the Vulkan shader's vivid 70% purple-pink accent and stronger
+     * material tint while keeping enough backdrop to make the blur obvious. */
+    tr = (tr * 30u + 219u * 70u) / 100u;
+    tg = (tg * 30u +  46u * 70u) / 100u;
+    tb = (tb * 30u + 184u * 70u) / 100u;
+    unsigned tint_mix = 128u + ta * 26u / 255u;
+    unsigned pane_alpha = ta * 219u / 255u;
     if (fw <= 0 || fh <= 0 || !pc_fb)
         return 1;
     if (x0 < 0) x0 = 0;
@@ -104,7 +109,7 @@ static int pc_draw_glass(const DSCmd *c) {
                 covered += pc_glass_contains((float)x + qs[q][0], (float)y + qs[q][1], fx, fy, fw, fh, fr);
             if (!covered)
                 continue;
-            for (int s = 0; s < 13; s++) {
+            for (int s = 0; s < 9; s++) {
                 uint32_t p = pc_glass_at(pc_glass_snapshot, x0, y0, sw, sh, x + ox[s], y + oy[s]);
                 rr += (p & 255u) * (unsigned)wt[s];
                 gg += ((p >> 8) & 255u) * (unsigned)wt[s];
