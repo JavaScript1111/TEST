@@ -239,6 +239,7 @@ static double universe_particle_color(double i, double a) {
 }
 
 static void draw_universe_at(double cx, double cy, double seed, double t, double fade) {
+    fade = fade * death_trail_alpha();
     if (t <= 0 || fade <= 0) {
         return;
     }

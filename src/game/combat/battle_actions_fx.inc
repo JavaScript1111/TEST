@@ -1,15 +1,35 @@
+static double punch_damage_multiplier(void) {
+    return 1;
+}
+
+/* Ordinary punches are immediate and always use the same damage, lunge and
+ * knockback. Holding the attack control never changes the hit. */
 static void start_punch_now(void) {
     punch->x = player->x;
     punch->y = player->y;
     punch->dx = cos(player->angle);
     punch->dy = sin(player->angle);
     punch->active = 1;
-    punch->shot = punch->shot + 1;
+    punch->shot = floor(punch->shot) + 1;
     punch->hit = 0;
     punch_left = punch_time;
     punch_cd = player_class == CLASS_ORDINARY ? punch_cooldown * 0.80 : punch_cooldown;
+    punch_lunge_total = punch_lunge_distance;
+    punch_lunge_left = punch_lunge_total;
+    punch_lunge_t = 0;
     queued_punch = 0;
     punch_snd();
+}
+
+static double punch_visual_stretch_for(double level, double progress) {
+    /* Holding or playing any ordinary punch frame never stretches the cube. */
+    (void)level;
+    (void)progress;
+    return 0;
+}
+
+static double punch_visual_stretch(void) {
+    return 0;
 }
 
 static double station_boom_visual_busy(void) {
@@ -44,6 +64,11 @@ static double ultimate_visual_busy(void) {
 }
 
 static void fire_punch(void) {
+    /* Astra attacks only through her shield-unlocked counterattack. */
+    if (class_is_astra(player_class) == 1) {
+        queued_punch = 0;
+        return;
+    }
     if (dash_active > 0 || quick_dash_t > 0 || player_stun > 0 || player_block == 1) {
         return;
     }
@@ -63,6 +88,8 @@ static void fire_punch(void) {
 }
 
 static void start_dash_now(void) {
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     dash_active = 1;
     dash_windup_t = azum_dash_delay;
     dash_t = azum_dash_time;
@@ -99,6 +126,8 @@ static void fire_quick_dash(void) {
         quick_dash_dx = cos(player->angle);
         quick_dash_dy = sin(player->angle);
     }
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     quick_dash_t = quick_dash_time;
     quick_dash_boost_t = 0;
     quick_dash_boost_suppressed = 0;
@@ -190,7 +219,7 @@ static void fire_super(void) {
     punch_left = 0;
     punch->active = 0;
     punch->hit = 0;
-    ability_snd(player_class == CLASS_SANTA ? GIFT_SOUND : STATION_SOUND);
+    ability_snd(player_class == CLASS_SANTA ? SNOWFLAKE_SOUND : STATION_SOUND);
     if (admin_cheat_nocd() == 1) {
         super_cd = 0;
     } else if (player_class == CLASS_EBUC) {

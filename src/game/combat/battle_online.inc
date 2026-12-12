@@ -2,6 +2,7 @@ static void clear_remote_punch(double s) {
     double rb = s * punch_fields;
     arr_set(remote_punches, rb, 0);
     arr_set(remote_punches, rb + 5, 0);
+    arr_set(remote_punches, rb + 6, 0);
 }
 
 static void start_remote_punch(double s) {
@@ -12,6 +13,8 @@ static void start_remote_punch(double s) {
     arr_set(remote_punches, rb + 3, net_player_punch_dx(s));
     arr_set(remote_punches, rb + 4, net_player_punch_dy(s));
     arr_set(remote_punches, rb + 5, 0);
+    /* Fractional shot values from older clients no longer grant charge power. */
+    arr_set(remote_punches, rb + 6, 0);
 }
 
 static double finite_or(double v, double fb) {
@@ -125,7 +128,7 @@ static void update_remote_punches(void) {
                 if (target == 0 || (target >= 1 && target <= turret_max)) {
                     double rcls = arr_get(remotes, s * remote_fields + 10);
                     double rdmg = astra_ability_punch_damage_net(rcls, net_player_level(s),
-                                                            arr_get(remotes, s * remote_fields + 11));
+                                                                 arr_get(remotes, s * remote_fields + 11));
                     double rlevel = net_player_level(s);
                     double px = arr_get(remote_punches, rb + 1);
                     double py = arr_get(remote_punches, rb + 2);
@@ -135,12 +138,16 @@ static void update_remote_punches(void) {
                         if (ice_blocks_punch(px, py, pdx, pdy, punch_reach, punch_width, player->x, player->y) == 1) {
                             ds_log("remote punch blocked by ice");
                         } else if (revive_prot <= 0) {
+                            double parried = astra_parry_active();
                             death_punch_context = 1;
                             death_punch_remote_slot = s;
-                            take_damage_at(rdmg, arr_get(remotes, s * remote_fields + 1),
-                                           arr_get(remotes, s * remote_fields + 2));
+                            double hit_dead = take_damage_at(rdmg, arr_get(remotes, s * remote_fields + 1),
+                                                             arr_get(remotes, s * remote_fields + 2));
                             death_punch_context = 0;
                             death_punch_remote_slot = -1;
+                            if (hit_dead == 0 && parried == 0) {
+                                punch_knockback_player(pdx, pdy);
+                            }
                             if (astra_parry_active() == 0 && rcls == CLASS_SANTA) {
                                 if (player_poison <= 0) {
                                     player_poison_tick = santa_poison_tick_interval;
@@ -479,6 +486,8 @@ static void update_online(void) {
     death_track_online_local_punch();
     if (punch->active == 1 && punch_left <= 0) {
         punch->active = 0;
+        punch_lunge_left = 0;
+        punch_lunge_total = 0;
     }
     super_cd = tick_down(super_cd);
     if (admin_cheat_nocd() == 1) {

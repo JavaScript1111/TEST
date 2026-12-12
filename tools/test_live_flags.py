@@ -123,14 +123,14 @@ int main(void) {
     complete_all();
     assert(net_flash_sale() == 1);
     assert(net_azum_buff() == 0); /* AzumBuff stayed off */
-    /* Entering the shop forces a fresh read: stale values stop counting
-     * until the new replies land, then reflect the new state. */
+    /* Entering the shop forces a fresh read but retains each valid value until
+     * its reply lands, so the theme and sale do not flash off for one frame. */
     sale_response = "0";
     sale_code = 200;
     azum_response = "1";
     azum_code = 200;
     net_live_flags_refresh();
-    assert(net_flash_sale() == 0 && net_azum_buff() == 0);
+    assert(net_flash_sale() == 1 && net_azum_buff() == 0);
     complete_all();
     assert(net_flash_sale() == 0 && net_azum_buff() == 1);
     /* Christmas is an independent third node with the same rules. */
@@ -144,7 +144,7 @@ int main(void) {
     assert(net_christmas() == 1);
     xmas_response = "0";
     net_live_flags_refresh();
-    assert(net_christmas() == 0);
+    assert(net_christmas() == 1); /* no ordinary-theme flash while refreshing */
     complete_all();
     assert(net_christmas() == 0);
     /* Tier is independently fetched as an exact integer in the allowed

@@ -1,6 +1,33 @@
 /* Per-class ownership, level progress, flash sale pricing, and shop scrolling. */
 static double class_level_of(double cls) { return arr_get(class_level_tbl, cls); }
 
+/* Rank is cosmetic progression, separate from the combat-affecting level.
+ * A completed battle grants 2 hidden XP; 6 XP (three battles) grants a Rank. */
+static double class_rank_of(double cls) {
+    return clamp(floor(net_load_class_rank_xp(cls) / 6), 0, 100);
+}
+
+static void show_rank_toast(double cls, double rank) {
+    rank_toast_class = cls;
+    rank_toast_value = rank;
+    rank_toast_t = ACH_TOAST_DURATION;
+}
+
+static void award_class_rank_xp(double cls) {
+    double old_rank;
+    double xp;
+    double new_rank;
+    if (cls != CLASS_ORDINARY && cls != CLASS_AZUM && cls != CLASS_SANTA && cls != CLASS_EBUC &&
+        cls != CLASS_ASTRA && cls != CLASS_CODECRACKER && cls != CLASS_IZUM) return;
+    old_rank = class_rank_of(cls);
+    xp = clamp(net_load_class_rank_xp(cls) + 2, 0, 600);
+    net_save_class_rank_xp(cls, xp);
+    new_rank = clamp(floor(xp / 6), 0, 100);
+    if (new_rank > old_rank) {
+        show_rank_toast(cls, new_rank);
+    }
+}
+
 static double class_unlocked_of(double cls) { return arr_get(class_unlocked_tbl, cls); }
 
 static double class_id_valid(double cls) {
@@ -233,7 +260,7 @@ static double skin_unlocked_for(double cls, double skin) {
     if (cls == CLASS_ASTRA && class_owned_of(CLASS_ASTRA) == 1) {
         return 1;
     }
-    if (cls == CLASS_SANTA && class_owned_of(CLASS_SANTA) == 1) {
+    if (cls == CLASS_SANTA && skin == SKIN_SPECIAL && bp_claimed >= 12) {
         return 1;
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_SPECIAL && ordinary_gold_owned == 1) {
@@ -249,7 +276,8 @@ static const char *skin_name_for(double cls, double skin) {
         return language == 1 ? "Мемный" : "Meme";
     }
     if (cls == CLASS_ASTRA && skin == SKIN_ASTRA_ARCTIC) {
-        return language == 1 ? "Арктик Астра" : "Arctic Astra";
+        /* The class card already says Astra, so the skin label stays one word. */
+        return language == 1 ? "Арктическая" : "Arctic";
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_GARLAND) {
         return language == 1 ? "Гирлянда" : "Garland";
@@ -281,7 +309,7 @@ static const char *skin_hint_for(double cls, double skin) {
         return language == 1 ? "Личный шуточный скин" : "Personal joke skin";
     }
     if (cls == CLASS_ORDINARY && skin == SKIN_GARLAND) {
-        return language == 1 ? "Награда 12-го уровня Баттл-пасса" : "Battle Pass tier 12 reward";
+        return language == 1 ? "Награда 5-го уровня Баттл-пасса" : "Battle Pass tier 5 reward";
     }
     if (cls == CLASS_ORDINARY) {
         return language == 1 ? "Эксклюзивный скин" : "Exclusive skin";
@@ -296,7 +324,7 @@ static const char *skin_hint_for(double cls, double skin) {
         return tr_skin_astra_hint();
     }
     if (cls == CLASS_SANTA) {
-        return language == 1 ? "Доступен владельцу Деда Мороза" : "Available with Santa";
+        return language == 1 ? "Награда 12-го уровня Баттл-пасса" : "Battle Pass tier 12 reward";
     }
     return tr_skin_legends_hint();
 }

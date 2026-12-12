@@ -57,6 +57,10 @@ static void reset_battle(void) {
     punch->hit = 0;
     punch_left = 0;
     punch_cd = 0;
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
+    punch_lunge_t = 0;
+    punch_knockback_reset();
     aim_a = 0;
     azum_revived = 0;
     azum_revive_fx_t = 0;
@@ -189,14 +193,6 @@ static void reset_battle(void) {
     plates_prev_mode = 0;
     plates_event_reset();
     dice_event_reset();
-    columns_phase = 0;
-    columns_t = 0;
-    columns_shot_active = 0;
-    columns_shot_x = 0;
-    columns_shot_y = battle_world_center_y();
-    columns_shot_cd = 0;
-    columns_thrown = 0;
-    columns_dy = 0;
     ds_gfx_gray(0);
     ds_gfx_shake(0, 0);
     player_block = 0;

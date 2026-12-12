@@ -10,4 +10,6 @@ static void draw_shadow_blur_tex(double cx, double cy, double half_px, double sc
                                  double alpha, double blur);
 static void draw_motion_ghosts(double x, double y, double dx, double dy, double half_px, double scale,
                                const char *name, double ang);
+static void draw_fighter_body_stretched(double x, double y, double ang, double look, double punching, double alpha,
+                                         double stretch);
 static void draw_fighter_body(double x, double y, double ang, double look, double punching, double alpha);

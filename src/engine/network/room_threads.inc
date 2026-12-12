@@ -194,19 +194,8 @@ static void *reader_thread(void *arg) {
         if (!aux_did && start >= next_event) {
             int er = pull_event(event_resp, sizeof(event_resp), event_etag, sizeof(event_etag));
             aux_did = 1;
-            if (er == 1 && net_gen_ok(gen)) {
-                int ev = num_int(event_resp, "", 0);
-                if (ev < 0)
-                    ev = 0;
-                /* Modes 0..7: 6 weak-hit plates and 7 H4c4k0r raid are real
-                 * events; clamping to 5 made the server's 7 never launch. */
-                if (ev > 7)
-                    ev = 7;
-                lock();
-                if (now_ms() >= event_local_until_ms)
-                    net.event = ev;
-                unlock();
-            }
+            if (er == 1 && net_gen_ok(gen))
+                parse_and_store_event(event_resp, gen);
             next_event = now_ms() + EVENT_TICK;
         }
         if (!aux_did && start >= next_chat) {
@@ -301,9 +290,14 @@ void net_connect(const char *url, const char *room) {
     net.slot = -1;
     net.seq = 0;
     net.event = 0;
+    net.event_pending = 0;
+    net.event_at = 0;
+    net.event_pending_at = 0;
     net.banner_text[0] = 0;
     net.banner_color[0] = 0;
     net.banner_ts = 0;
+    net.banner_at = 0;
+    net.banner_until = 0;
     net.started = 1;
     net.status = NET_CONNECTING;
     net.run = 1;

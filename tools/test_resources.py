@@ -42,6 +42,7 @@ def check_firebase_rules() -> None:
     slot = declared(rules["rooms"]["$room"]["players"]["$slot"])
     user = declared(rules["users"]["$nick"])
     banner = declared(rules["banner"])
+    event = declared(rules["event"])
     message = declared(rules["rooms"]["$room"]["chat"]["$msg"])
 
     room = body_keys("room_sync.inc") | body_keys("room_chat.inc") | body_keys("room_threads.inc")
@@ -70,8 +71,8 @@ def check_firebase_rules() -> None:
 
     missing = body_keys("player_api.inc") - message
     assert not missing, f"Chat rules lack fields: {sorted(missing)}"
-    missing = body_keys("room_control.inc") - banner
-    assert not missing, f"Banner rules lack fields: {sorted(missing)}"
+    missing = body_keys("room_control.inc") - banner - event
+    assert not missing, f"Global event/banner rules lack fields: {sorted(missing)}"
 
     ban_write = rules["bans"]["$nick"][".write"]
     assert "newData.exists()" in ban_write
@@ -133,7 +134,6 @@ def check_assets() -> None:
     bad_texture_names = [name for name in texture_names
                          if not name.isascii() or name != name.lower() or " " in name]
     assert not bad_texture_names, f"Invalid texture filenames: {bad_texture_names}"
-    assert (ROOT / "assets" / "textures" / "event_columns.png").is_file(), "Missing the event columns texture"
     meme_source = ROOT / "artwork" / "source" / "azum_meme"
     for original in ("azum_meme_idle_original.png", "azum_meme_punch_original.png",
                      "azum_meme_avatar_original.jpg"):
@@ -221,16 +221,24 @@ def check_assets() -> None:
         "enemy->angle = ta;" not in ai_source, \
         "The enemy should turn visibly before its attack instead of snapping instantly"
     render_source = (game / "combat" / "battle_render.inc").read_text(encoding="utf-8")
+    ui_fx_source = (game / "cpp" / "ui_fx.cpp").read_text(encoding="utf-8")
+    assert "kTopShade = 1.16f" in ui_fx_source and "kBottomShade = 0.84f" in ui_fx_source, \
+        "Button gradients should remain visible while staying softer than the old glossy split"
+    ui_source = (game / "core" / "ui.inc").read_text(encoding="utf-8")
+    assert "ui_purple = RGB(82,110,186);" in ui_source and "ui_purple = RGB(75,42,150);" in ui_source, \
+        "New Year buttons should lean violet and ordinary buttons should avoid the old pink cast"
     assert render_source.index("draw_codecracker_fx_local();") < render_source.index("draw_player_body_layer();") and \
         render_source.index("draw_codecracker_fx_enemy();") < render_source.index("draw_enemy_body();"), \
         "Codecracker particles should be rendered behind both fighters"
     battle_pass = (game / "ui" / "battle_pass.inc").read_text(encoding="utf-8")
-    assert '"Арктик Астра" : "Arctic Astra"' in battle_pass, \
-        "Tier 8 should show only the Arctic Astra reward name"
+    assert '"Арктическая Астра" : "Arctic Astra"' in battle_pass, \
+        "Tier 8 should show the grammatically localized Arctic Astra reward name"
     assert '"Гирлянда" : "Garland"' in battle_pass and \
         "if (t == 5) return language == 1 ? \"Гирлянда\" : \"Garland\";" in battle_pass and \
-        "if (t == 12) {\n        cups = cups + 300;" in battle_pass, \
-        "Tier 5 should grant only the Ordinary Garland; tier 12 grants cups separately"
+        'return language == 1 ? "Арктический Дед Мороз" : "Arctic Santa";' in battle_pass and \
+        "if (t == 12) {" in battle_pass and "santa_skin = SKIN_SPECIAL;" in battle_pass and \
+        "cups = cups + 300;" not in battle_pass, \
+        "Tier 5 should grant Garland and the final tier should grant Arctic Santa instead of cups"
     assert (ROOT / "assets/textures/ordinary_garland.png").is_file() and \
         (ROOT / "assets/textures/ordinary_garland_punch.png").is_file(), \
         "The ordinary Garland skin needs both idle and punch sprites"
@@ -300,6 +308,22 @@ def check_assets() -> None:
         "New Year snow must cover every UI screen, but stay out of gameplay"
     sound_source = (game / "fx" / "ability_sounds.inc").read_text(encoding="utf-8")
     assert "AZUM_MEME_DASH_SOUND" in sound_source, "The Meme dash must use the supplied shout sample"
+    distinct_sfx = {
+        "snowflake.wav", "snowball.wav", "ball.wav", "shield.wav",
+        "strike.wav", "back_dash.wav", "reroll.wav", "cancel.wav",
+    }
+    for sound_name in distinct_sfx:
+        sound_path = ROOT / "assets" / "audio" / "sfx" / sound_name
+        assert sound_path.is_file() and sound_path.stat().st_size > 1000, f"Missing distinct ability sound: {sound_name}"
+    second_super = (game / "combat" / "battle_second_super.inc").read_text(encoding="utf-8")
+    second_super_defs = (game / "include" / "prototypes" / "combat" / "battle_second_super.inc").read_text(encoding="utf-8")
+    assert "IZUM_BORROW_LIFE" not in second_super and "IZUM_BORROW_LIFE" not in second_super_defs, \
+        "Izum must never roll or cast Life"
+    astra_source = (game / "combat" / "battle_astra.inc").read_text(encoding="utf-8")
+    astra_ability_source = (game / "combat" / "battle_astra_abilities.inc").read_text(encoding="utf-8")
+    assert "IZUM_BORROW_COUNT 9" in second_super_defs and "start_grab_now();" in second_super and \
+        "STRIKE_SOUND" in astra_source and "astra_lunge_local" in astra_ability_source, \
+        "Izum must expose all nine non-Life borrowed abilities with the repaired Strike"
     helpy = ROOT / "assets" / "textures" / "npc_helpy.png"
     assert helpy.is_file(), "Missing the NPC Helpy texture"
     with helpy.open("rb") as sprite:
@@ -346,6 +370,14 @@ def check_assets() -> None:
     )
     for asset in required:
         assert asset.is_file(), f"Missing asset: {asset.relative_to(ROOT)}"
+
+    # The complete runtime set is 17 distinct ability sounds, one UI click,
+    # two lobby themes, two ambient beds, disco, and Eclipse Of Two. Keep room
+    # for all 24 so lazy-loaded duel music cannot disappear after SFX preload.
+    mixer = (ROOT / "src" / "engine" / "audio" / "decode_mixer.inc").read_text(encoding="utf-8")
+    sound_slots = re.search(r"#define\s+SND_MAX_SOUNDS\s+(\d+)", mixer)
+    assert sound_slots and int(sound_slots.group(1)) >= 24, \
+        "The audio mixer has too few slots for all effects and Eclipse Of Two"
 
     manifest = (ROOT / "platform" / "android" / "AndroidManifest.xml").read_text(encoding="utf-8")
     activity = (ROOT / "platform" / "android" / "java" / "com" / "cb4" / "GameActivity.java").read_text(encoding="utf-8")

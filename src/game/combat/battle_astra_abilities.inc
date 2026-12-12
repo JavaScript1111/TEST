@@ -53,6 +53,14 @@ static double astra_ability_on(void) { return player_class == CLASS_ASTRA; }
 
 static double astra_ability_local(void) { return astra_ability_on(); }
 
+/* Izum's borrowed Strike uses the same physical forward lunge as Astra. */
+static double astra_lunge_local(void) {
+    return astra_ability_local() == 1 ||
+                   (player_class == CLASS_IZUM && izum_first_ability == IZUM_BORROW_STRIKE)
+               ? 1
+               : 0;
+}
+
 static double astra_strike_damage_for(double lv) {
     double d = ASTRA_STRIKE_DAMAGE;
     if (lv >= 3) {
@@ -80,18 +88,27 @@ static double astra_ability_lunge_active(void) {
     if (astra_ability_lunge_fx != astra_ability_lunge_tx || astra_ability_lunge_fy != astra_ability_lunge_ty) {
         return 1;
     }
-    if (astra_state == 1 && astra_ability_local() == 1 && astra_ability_lunge_t < astra_ability_lunge_time) {
+    if (astra_state == 1 && astra_lunge_local() == 1 && astra_ability_lunge_t < astra_ability_lunge_time) {
         return 1;
     }
     return 0;
 }
 
-static double astra_ability_max_hp_for(double cls, double kit) {
-    double hp = player_max_hp_for(cls);
+static double astra_ability_hp_adjust(double hp, double cls, double kit) {
     if (kit == 1 && class_is_astra(cls)) {
         hp = hp * astra_ability_hp_factor;
     }
     return hp;
+}
+
+static double astra_ability_max_hp_for(double cls, double kit) {
+    return astra_ability_hp_adjust(player_max_hp_for(cls), cls, kit);
+}
+
+/* Enemy Azum deliberately starts from the unreduced class base. This also
+ * keeps future enemy-only class tuning from leaking into the local player. */
+static double enemy_astra_ability_max_hp_for(double cls, double kit) {
+    return astra_ability_hp_adjust(class_base_hp_for(cls) * round_hp_mult(), cls, kit);
 }
 
 static double astra_ability_punch_damage_for(double cls, double lv, double kit) {
@@ -121,7 +138,7 @@ static void astra_ability_lunge_start(void) {
     player_vx = 0;
     player_vy = 0;
     player_stop_from = 0;
-    if (astra_ability_local() == 0) {
+    if (astra_lunge_local() == 0) {
         return;
     }
     double jm = sqrt(joy.dx * joy.dx + joy.dy * joy.dy);

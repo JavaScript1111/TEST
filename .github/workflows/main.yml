@@ -154,8 +154,10 @@ jobs:
           echo "Using NDK: $NDK_PATH"
           echo "ndk-path=$NDK_PATH" >> "$GITHUB_OUTPUT"
 
-      - name: Stage assets
-        run: python3 stage_assets.py assets staging/assets
+      - name: Verify app-owned Android recorder and stage assets
+        run: |
+          python3 tools/test_android_recording.py
+          python3 stage_assets.py assets staging/assets
 
       - name: Build native libraries
         env:

@@ -93,15 +93,14 @@ static const HackLine hack_script[] = {
     {14.0, 0, HACK_WHO_HACK, "/event 2", "/event 2"},
     {18.0, 0, HACK_WHO_HACK, "/event 3", "/event 3"},
     {22.0, 0, HACK_WHO_HACK, "/event 4", "/event 4"},
-    {26.0, 0, HACK_WHO_HACK, "/event 5", "/event 5"},
     {30.0, 0, HACK_WHO_HACK, "/event 6", "/event 6"},
     {36.0, 0, HACK_WHO_HACK, "/event 10", "/event 10"},
     {40.0, 0, HACK_WHO_HACK, "/event 11", "/event 11"},
     {46.5, 1, HACK_WHO_AZUM, "Защищённый канал подключён. Я вижу твои пустышки.", "Secure channel attached. I see your empty props."},
     {49.0, 1, HACK_WHO_AZUM, "ХАХАХАХАХАХА! Серьёзно?!", "HAHAHAHAHAHAHA! Seriously?!"},
     {51.5, 1, HACK_WHO_AZUM,
-     "Вот теперь вижу: одно жалкое облачко и торнадо, который даже не крутит. Диско молчит, плиты пустые, Дед Мороз, куб и Колонки стоят как манекены. Ни одна твоя команда не работает!",
-     "Now I see it: one pathetic cloud and a tornado that does not even spin. Disco is silent, plates are empty, Santa, the cube and Columns stand like dummies. None of your commands work!"},
+     "Вот теперь вижу: одно жалкое облачко и торнадо, который даже не крутит. Диско молчит, плиты пустые, Дед Мороз и куб стоят как манекены. Ни одна твоя команда не работает!",
+     "Now I see it: one pathetic cloud and a tornado that does not even spin. Disco is silent, plates are empty, and Santa and the cube stand like dummies. None of your commands work!"},
     {60.0, 0, HACK_WHO_HACK,
      "Что ты смеёшься?! Подумаешь, облачко! Я сломаю всю твою игру, каждую строчку кода!",
      "What are you laughing at?! Big deal, one cloud! I will break your whole game, every line of code!"},
@@ -122,7 +121,7 @@ static const HackLine hack_script[] = {
 #define HACK_LINES ((double)(sizeof(hack_script) / sizeof(hack_script[0])))
 
 /* The payload fires only after the matching /event line has finished typing. */
-static const double hack_cmd_at[HACK_CMD_MAX] = {10.6, 14.6, 18.6, 22.6, 26.6, 30.6, 36.6, 40.6};
+static const double hack_cmd_at[HACK_CMD_MAX] = {10.6, 14.6, 18.6, 22.6, 30.6, 36.6, 40.6};
 static double hack_cmd_id[HACK_CMD_MAX];
 static double hack_cmd_kind[HACK_CMD_MAX];
 static double hack_cmd_life[HACK_CMD_MAX];

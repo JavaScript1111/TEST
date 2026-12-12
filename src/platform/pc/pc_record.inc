@@ -513,6 +513,18 @@ static void pc_render_frame(void) {
             }
             break;
         }
+        case DS_CMD_TEX_STRETCH: {
+            Texture *t = c->v.txs.tx;
+            if (t && t->gpu.uploaded && t->pixels) {
+                pipeline = 1;
+                tex = t->pixels;
+                tw = t->w;
+                th = t->h;
+                geo_tex_stretch(c->v.txs.x, c->v.txs.y, c->v.txs.a, c->v.txs.scx, c->v.txs.scy,
+                                (float)t->w, (float)t->h, 0xffffffffu);
+            }
+            break;
+        }
         case DS_CMD_TEX_REGION_ROUND: {
             Texture *t = c->v.txp.tx;
             if (t && t->gpu.uploaded && t->pixels) {
@@ -559,7 +571,8 @@ static void pc_render_frame(void) {
                 tex = t->pixels;
                 tw = t->w;
                 th = t->h;
-                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h);
+                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h,
+                                 c->v.tx.strength);
             }
             break;
         }

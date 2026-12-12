@@ -18,6 +18,11 @@ static double enemy_can_hit_player(void) {
 }
 
 static double start_enemy_attack(void) {
+    /* Bot Astra follows the same kit as the player: shield and unlocked
+     * counterattack only, never the generic punch state. */
+    if (class_is_astra(enemy_class) == 1) {
+        return 0;
+    }
     double ta = atan2(player->y - enemy->y, player->x - enemy->x);
     double err = (rand() % 100 - 50) / 100.0 * enemy_human_wobble * pi / 180;
     if (rand() % 100 < enemy_human_miss * 100) {
@@ -137,6 +142,13 @@ static void update_enemy(void) {
         enemy->stun = tick_down(enemy->stun);
         return;
     }
+    if (punch_enemy_push_left > 0) {
+        /* The eased recoil should not be cancelled by AI walking forward. */
+        enemy_ice_reset();
+        enemy->svx = 0;
+        enemy->svy = 0;
+        return;
+    }
     if (enemy_tick_class_abilities() == 1) {
         return;
     }
@@ -179,11 +191,15 @@ static void update_enemy(void) {
                                      enemy_punch_width, player->x, player->y) == 1) {
                     ds_log("enemy punch blocked by ice");
                 } else if (revive_prot <= 0) {
+                    double parried = astra_parry_active();
                     death_punch_context = 1;
-                    take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level) *
-                                       (player_class == CLASS_ORDINARY ? 0.85 : 1.0),
-                                   enemy->x, enemy->y);
+                    double hit_dead = take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level) *
+                                                         (player_class == CLASS_ORDINARY ? 0.85 : 1.0),
+                                                     enemy->x, enemy->y);
                     death_punch_context = 0;
+                    if (hit_dead == 0 && parried == 0) {
+                        punch_knockback_player(enemy_punch_dx, enemy_punch_dy);
+                    }
                     if (astra_parry_active() == 0 && enemy_class == CLASS_SANTA) {
                         if (player_poison <= 0) {
                             player_poison_tick = santa_poison_tick_interval;

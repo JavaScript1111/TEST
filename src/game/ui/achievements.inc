@@ -7,7 +7,7 @@ static double ach_drag_y;
 static ScrollTrack ach_track;
 
 static double achievement_count(void) {
-    return 6;
+    return 5;
 }
 
 static double achievement_bit(double i) {

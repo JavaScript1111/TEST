@@ -122,6 +122,8 @@ void net_live_flags_refresh(void);
 /* 1 while Firebase answers the flag poller (offline => ordinary game). */
 double net_flags_reachable(void);
 double net_event(void);
+double net_event_ts(void);
+double net_wall_time_ms(void);
 void net_event_set(double mode);
 double net_player_online(double slot);
 double net_player_x(double slot);
@@ -223,6 +225,11 @@ double net_load_izum(void);
 double net_load_izum_level(void);
 double net_load_izum_levels_unlocked(void);
 void net_save_izum(double owned, double level, double levels_unlocked);
+
+/* Hidden per-character Rank XP (2 XP per completed battle, 6 XP per Rank). */
+double net_load_class_rank_xp(double cls);
+void net_save_class_rank_xp(double cls, double xp);
+
 /* Clear local cloud-dirty flag. */
 void net_mark_progress_synced(void);
 void net_progress_flush(void);
@@ -261,6 +268,16 @@ double net_leaderboard_status(void);
 double net_leaderboard_count(void);
 const char *net_leaderboard_nick(double idx);
 double net_leaderboard_cups(double idx);
+double net_leaderboard_class(double idx);
+double net_leaderboard_skin(double idx);
+double net_leaderboard_level(double idx);
+double net_leaderboard_rank_xp(double idx);
+double net_leaderboard_playtime(double idx);
+
+/* Device-side playtime, persisted and synchronized after each completed minute. */
+void net_playtime_tick(double dt);
+double net_load_playtime(void);
+void net_playtime_flush(void);
 
 double net_load_language(void);
 /* Player reports: anyone files, only the owner reads them. */
@@ -345,9 +362,12 @@ const char *net_chat_unban_target(const char *msg);
 double net_chat_is_text_cmd(const char *msg);
 const char *net_chat_text_cmd_text(const char *msg);
 const char *net_chat_text_cmd_color(const char *msg);
+#define NET_BANNER_SHOW_MS 6000
 void net_banner_send(const char *text, const char *color);
 void net_banner_clear(void);
 double net_banner_ts(void);
+double net_banner_at(void);
+double net_banner_until(void);
 const char *net_banner_text(void);
 const char *net_banner_color(void);
 

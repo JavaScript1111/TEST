@@ -39,6 +39,7 @@ void game_bye(void) {
         if (game_state == ST_SOLO || game_state == ST_ONLINE) {
             save_progress();
         }
+        net_playtime_flush();
         net_progress_flush();
     }
     bye_notice_roll();

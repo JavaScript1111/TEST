@@ -119,6 +119,9 @@ int ds_assets_reload_textures(void);
 int png_reset(const char *name);
 int tex_ready(const char *name);
 void tex(float x, float y, const char *name, float angle, float scale);
+/* Draw around the same centre with separate local-axis scales. Used for the
+ * very small squash/stretch during punch impact. */
+void tex_stretch(float x, float y, const char *name, float angle, float scale_x, float scale_y);
 /* Draw one source rectangle while preserving the parent texture's rotation
  * pivot. ox/oy offset that rectangle in texture-pixel coordinates. */
 void tex_region(float x, float y, const char *name, float angle, float scale, float sx, float sy, float sw, float sh,
@@ -128,6 +131,7 @@ void tex_region_round(float x, float y, const char *name, float angle, float sca
                       float sh, float ox, float oy, float radius);
 void tex_tint(float x, float y, const char *name, float angle, float scale, uint32_t color);
 void tex_sunlight(float x, float y, const char *name, float angle, float scale);
+void tex_sunlight_strength(float x, float y, const char *name, float angle, float scale, float strength);
 void tex_alpha(float x, float y, const char *name, float angle, float scale, double alpha);
 void tex_round(float x, float y, const char *name, float scale, float radius);
 
@@ -173,9 +177,22 @@ void ds_graphics_report_frame_interval(double seconds);
 /* Unclamped duration of the last presented frame in seconds (0 if unavailable). */
 double ds_frame_seconds(void);
 int ds_graphics_pixel_scale(void);
-/* 0 pixelation, 1 MSAA, 2 SMAA. */
+/* Compatibility setter; rendering is forced to mode 1 (MSAA). */
 void ds_graphics_set_quality_mode(int mode);
 int ds_graphics_quality_mode(void);
+
+/* App-owned Android game recording bridge. Presets: 0 standard 1280x720,
+ * 1 TikTok 1080x1920, 2 YouTube 1920x1080. State: -1 error,
+ * 0 idle/waiting, 1 recorder ready, 2 recording. */
+int ds_recording_supported(void);
+int ds_recording_prepare(int preset);
+int ds_recording_begin(void);
+void ds_recording_stop(void);
+int ds_recording_state(void);
+/* While the app records its clean game window, Android draws this control-state
+ * snapshot in a separate secure player layer. Passing no values removes the
+ * layer. Other platforms implement this as a no-op. */
+void ds_recording_controls(const float *values, int count, const char *labels);
 
 int ds_graphics_init(AAssetManager *assets, ANativeWindow *window);
 int ds_graphics_begin_frame(Buffer *buffer);

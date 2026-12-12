@@ -231,9 +231,9 @@ static const char *tr_achievement_locked(void) {
 
 static const char *tr_achievement_toast_title(void) {
     if (language == 1) {
-        return "Достижение";
+        return "Достижение выполнено";
     }
-    return "Achievement";
+    return "Achievement unlocked";
 }
 
 static const char *tr_achievement_first_win(void) {

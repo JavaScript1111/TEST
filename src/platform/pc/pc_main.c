@@ -73,6 +73,19 @@ static double frame_seconds = 0.0;
 static int phys_w = 0, phys_h = 0;
 static Buffer g_frame = {0};
 static int pc_fixed_step_ms = 0; /* headless: deterministic 60 Hz */
+
+/* The app-owned Android recorder is platform-specific; desktop builds keep
+ * the same game API and report the recorder as unavailable. */
+int ds_recording_supported(void) { return 0; }
+int ds_recording_prepare(int preset) { (void)preset; return 0; }
+int ds_recording_begin(void) { return 0; }
+void ds_recording_stop(void) {}
+int ds_recording_state(void) { return 0; }
+void ds_recording_controls(const float *values, int count, const char *labels) {
+    (void)values;
+    (void)count;
+    (void)labels;
+}
 #ifdef _WIN32
 static int pc_quit = 0; /* the window loop owns the exit flag */
 #endif

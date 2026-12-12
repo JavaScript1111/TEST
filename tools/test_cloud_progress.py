@@ -149,6 +149,38 @@ static int run_wheel_progress(const char *dir) {
     return 0;
 }
 
+static int run_class_ranks(const char *dir) {
+    net_set_data_path(dir);
+    assert(net_load_class_rank_xp(0) == 0);
+    net_save_class_rank_xp(0, 2);
+    net_save_class_rank_xp(0, 0); /* hidden XP is monotonic */
+    net_save_class_rank_xp(4, 599);
+    net_save_class_rank_xp(4, 601); /* Rank 100 cap */
+    net_save_class_rank_xp(5, 200); /* retired class id is never persisted */
+    assert(net_load_class_rank_xp(0) == 2);
+    assert(net_load_class_rank_xp(4) == 600);
+    assert(net_load_class_rank_xp(5) == 0);
+
+    /* Simulate a process reload, then merge each class independently by max. */
+    pg_lock();
+    memset(pg.rank_xp, 0, sizeof(pg.rank_xp));
+    pg.ranks_loaded = 0;
+    pg_unlock();
+    assert(net_load_class_rank_xp(0) == 2 && net_load_class_rank_xp(4) == 600);
+    class_ranks_merge_cloud("{\"rank0\":8,\"rank1\":6,\"rank4\":12,\"rank7\":14}");
+    assert(net_load_class_rank_xp(0) == 8);
+    assert(net_load_class_rank_xp(1) == 6);
+    assert(net_load_class_rank_xp(4) == 600);
+    assert(net_load_class_rank_xp(7) == 14);
+    assert(apply_user_json_keep_local(
+        "{\"nick\":\"tester\",\"cups\":0,\"candies\":0,\"cls\":0,"
+        "\"rank0\":2,\"rank1\":0,\"rank4\":20,\"rank7\":4}") == 1);
+    assert(net_load_class_rank_xp(0) == 8 && net_load_class_rank_xp(1) == 6);
+    assert(net_load_class_rank_xp(4) == 600 && net_load_class_rank_xp(7) == 14);
+    puts("class ranks: hidden XP persists separately, merges monotonically, and caps at Rank 100");
+    return 0;
+}
+
 static int run_clean(const char *dir) {
     net_set_data_path(dir);
     net_save_progress_all(100, 50, 3, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -357,6 +389,24 @@ static int run_rooms_parse(const char *dir) {
     snprintf(net.uid, sizeof(net.uid), "self-uid");
     unlock();
     sc.gen = 101;
+    event_local_until_ms = 0;
+    {
+        long long future = wall_ms() + 5000;
+        long long past = wall_ms() - 1000;
+        char event_json[128], banner_json[256];
+        snprintf(event_json, sizeof(event_json), "{\"mode\":5,\"at\":%lld}", future);
+        parse_and_store_event(event_json, 101);
+        assert(net.event == 0 && net.event_pending == 5 && net.event_pending_at == future);
+        snprintf(event_json, sizeof(event_json), "{\"mode\":0,\"at\":%lld}", past);
+        parse_and_store_event(event_json, 101);
+        assert(net.event == 0 && net.event_pending == 5 && net.event_pending_at == future);
+        snprintf(banner_json, sizeof(banner_json),
+                 "{\"ts\":%lld,\"at\":%lld,\"until\":%lld,\"text\":\"sync\",\"color\":\"purple\"}",
+                 past, future, future + NET_BANNER_SHOW_MS);
+        parse_and_store_banner(banner_json, 101);
+        assert(net.banner_ts == past && net.banner_at == future &&
+               net.banner_until == future + NET_BANNER_SHOW_MS);
+    }
     assert(stream_players_chunk(&sc, "", 0) == 1);
     assert(stream_is_live() == 0);
     {
@@ -500,6 +550,34 @@ static int run_http_guards(const char *dir, const char *base_url) {
 }
 #endif
 
+static int run_playtime(const char *dir) {
+    char path[512], line[80];
+    FILE *f;
+    snprintf(lg.path, sizeof(lg.path), "%s", dir);
+    snprintf(lg.session_nick, sizeof(lg.session_nick), "tester");
+    lg.status = NET_LOGIN_OK;
+    lg.local_profile = 0;
+    for (int i = 0; i < 59; i++) net_playtime_tick(1.0);
+    assert((long long)net_load_playtime() == 59);
+    snprintf(path, sizeof(path), "%s/playtime_tester.dat", dir);
+    assert(access(path, F_OK) != 0);
+    net_playtime_tick(1.0);
+    f = fopen(path, "r");
+    assert(f && fgets(line, sizeof(line), f));
+    fclose(f);
+    assert(strtoll(line, NULL, 10) == 60);
+    playtime_merge_cloud("{\"playtime\":3675}");
+    assert((long long)net_load_playtime() == 3675);
+    f = fopen(path, "r");
+    assert(f && fgets(line, sizeof(line), f));
+    fclose(f);
+    assert(strtoll(line, NULL, 10) == 3675);
+    playtime_merge_cloud("{\"playtime\":120}");
+    assert((long long)net_load_playtime() == 3675);
+    puts("playtime: local seconds commit each minute and cloud merge is monotonic");
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: test <mode> <dir> [url]\n"); return 2; }
     if (strcmp(argv[1], "first-save") == 0) return run_first_save(argv[2]);
@@ -509,6 +587,8 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "lower-cups") == 0) return run_lower_cups(argv[2]);
     if (strcmp(argv[1], "clean") == 0) return run_clean(argv[2]);
     if (strcmp(argv[1], "wheel-progress") == 0) return run_wheel_progress(argv[2]);
+    if (strcmp(argv[1], "class-ranks") == 0) return run_class_ranks(argv[2]);
+    if (strcmp(argv[1], "playtime") == 0) return run_playtime(argv[2]);
     if (strcmp(argv[1], "astra") == 0) return run_astra(argv[2]);
     if (strcmp(argv[1], "codecracker") == 0) return run_codecracker(argv[2]);
     if (strcmp(argv[1], "legacy-local") == 0) return run_legacy_local(argv[2]);
@@ -605,6 +685,17 @@ def main():
         subprocess.run([*run, "wheel-progress", str(wheel)], check=True)
         saved = (wheel / "progress.dat").read_text(encoding="utf-8").split()
         assert len(saved) == 30 and saved[17] == "48" and saved[25:27] == ["4", "5"] and saved[27:] == ["0", "0", "0"], saved
+
+        ranks = temp / "ranks"
+        ranks.mkdir()
+        subprocess.run([*run, "class-ranks", str(ranks)], check=True)
+        saved_ranks = (ranks / "class_ranks.dat").read_text(encoding="utf-8").split()
+        assert saved_ranks == ["8", "6", "0", "0", "600", "0", "0", "14"], saved_ranks
+
+        playtime = temp / "playtime"
+        playtime.mkdir()
+        subprocess.run([*run, "playtime", str(playtime)], check=True)
+        assert (playtime / "playtime_tester.dat").read_text(encoding="utf-8").strip() == "3675"
 
         clean = temp / "clean"
         clean.mkdir()

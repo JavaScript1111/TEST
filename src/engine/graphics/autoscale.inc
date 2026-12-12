@@ -1,12 +1,13 @@
 /* Internal render scale and periodic frame-time logging. */
 static int gfx_auto_scale = 1;
-/* Selected in the game settings.  Backends read this at a safe frame boundary. */
+/* Rendering is permanently MSAA. Backends read this at a safe frame boundary. */
 static int gfx_quality_mode = 1;
 
 int ds_graphics_pixel_scale(void) { return gfx_auto_scale; }
 
 void ds_graphics_set_quality_mode(int mode) {
-    gfx_quality_mode = mode >= 0 && mode <= 2 ? mode : 1;
+    (void)mode;
+    gfx_quality_mode = 1;
     gfx_auto_scale = 1;
 }
 

@@ -41,6 +41,7 @@ static double enemy_xmas_cd;
 static double christmas_pad_x(void) { return blk_x - (2 * battle_pad_r() + 18); }
 static double christmas_pad_y(void) { return blk_y; }
 static double christmas_pad_r(void) { return battle_pad_r(); }
+static double christmas_cooldown_left(void) { return xmas_cd; }
 
 static double christmas_pad_hit(double x, double y) {
     double r;
@@ -168,7 +169,7 @@ static void christmas_throw_dir(double dx, double dy) {
     if (game_state == ST_ONLINE) {
         net_publish_xball(player->x / battle_world_w(), player->y / battle_world_h(), dx, dy, xmas_shot);
     }
-    ability_snd(GIFT_SOUND);
+    ability_snd(SNOWBALL_SOUND);
     ds_log("christmas: snowball thrown");
 }
 
@@ -288,7 +289,7 @@ static double enemy_christmas_throw(void) {
     enemy_xmas_balls[slot].shot = enemy_xmas_shot;
     enemy_xmas_shot = enemy_xmas_shot + 1;
     enemy_xmas_cd = XMAS_COOLDOWN * 1.45;
-    ability_snd(GIFT_SOUND);
+    ability_snd(SNOWBALL_SOUND);
     ds_log("christmas: enemy snowball thrown");
     return 1;
 }

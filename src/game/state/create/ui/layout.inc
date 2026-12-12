@@ -1,2 +1,2 @@
-/* Back, language, hitboxes, legal info, graphics mode and volume. */
-SETTINGS_ROWS = 7;
+/* Back, language, hitboxes, legal info, volume and video recording. */
+SETTINGS_ROWS = 6;

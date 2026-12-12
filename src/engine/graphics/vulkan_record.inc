@@ -106,6 +106,16 @@ static int ds_vk_build_geometry(void) {
             }
             break;
         }
+        case DS_CMD_TEX_STRETCH: {
+            Texture *t = c->v.txs.tx;
+            if (t && t->gpu.uploaded && t->gpu.desc) {
+                pipeline = 1;
+                desc = (const void *)(uintptr_t)t->gpu.desc;
+                geo_tex_stretch(c->v.txs.x, c->v.txs.y, c->v.txs.a, c->v.txs.scx, c->v.txs.scy,
+                                (float)t->w, (float)t->h, 0xffffffffu);
+            }
+            break;
+        }
         case DS_CMD_TEX_REGION: {
             Texture *t = c->v.txp.tx;
             if (t && t->gpu.uploaded && t->gpu.desc) {
@@ -145,7 +155,8 @@ static int ds_vk_build_geometry(void) {
                  * brighten a cube, never the transparent rectangle around it. */
                 pipeline = 2;
                 desc = (const void *)(uintptr_t)t->gpu.desc;
-                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h);
+                geo_tex_sunlight(c->v.tx.x, c->v.tx.y, c->v.tx.a, c->v.tx.sc, (float)t->w, (float)t->h,
+                                 c->v.tx.strength);
             }
             break;
         }

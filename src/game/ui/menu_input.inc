@@ -262,6 +262,7 @@ static void open_online(void) {
 
 static void open_leaderboard(void) {
     lb_wait = 0;
+    leaderboard_profile = -1;
     net_leaderboard_fetch(FIREBASE);
     start_transition(ST_LEADERBOARD);
 }
@@ -385,7 +386,7 @@ static void touch_lobby(double x, double y, double action, double id) {
     }
 }
 
-/* The Modes screen owns six rows and the promo corner. Every one of them
+/* The Play/Modes screen owns five rows and the promo corner. Every control
  * waits for the release before it runs its command. */
 #define MODES_CTRL_NONE 0
 #define MODES_CTRL_PROMO 1
@@ -396,10 +397,8 @@ static double modes_control_at(double x, double y) {
         return MODES_CTRL_PROMO;
     }
     double i = 0;
-    while (i <= 5) {
-        if (hit_modes_row(x, y, i) == 1) {
-            return MODES_CTRL_ROW0 + i;
-        }
+    while (i < modes_rows) {
+        if (hit_modes_row(x, y, i) == 1) return MODES_CTRL_ROW0 + i;
         i = i + 1;
     }
     return MODES_CTRL_NONE;
@@ -411,7 +410,7 @@ static void modes_activate(double kind) {
         return;
     }
     double row = kind - MODES_CTRL_ROW0;
-    if (row == 5) {
+    if (row == 4) {
         /* One press = next theme. Start from the effective one. */
         theme_mode = active_theme_mode() + 1;
         if (theme_mode > 1) {
@@ -436,10 +435,6 @@ static void modes_activate(double kind) {
         return;
     }
     if (row == 3) {
-        start_transition(ST_BOSS_LEVELS);
-        return;
-    }
-    if (row == 4) {
         open_leaderboard();
         return;
     }
@@ -472,25 +467,20 @@ static void touch_modes(double x, double y, double action, double id) {
  * finger lifts on them. */
 #define SETTINGS_CTRL_NONE 0
 #define SETTINGS_CTRL_ROW0 1
-#define SETTINGS_CTRL_VOLUME_DOWN 6
-#define SETTINGS_CTRL_VOLUME_UP 7
+#define SETTINGS_CTRL_VOLUME_DOWN 20
+#define SETTINGS_CTRL_VOLUME_UP 21
 
 static double settings_control_at(double x, double y) {
     double i = 0;
-    while (i < SETTINGS_ROWS + 1) {
-        if (i == 5) {
+    while (i < SETTINGS_ROWS) {
+        if (i == 4) {
             double y0 = settings_row_y(i);
             if (hit_button(x, y, menu_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_DOWN;
             if (hit_button(x, y, settings_volume_plus_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_UP;
-        } else if (i == 6) {
-            /* UST (Unofficial Sound Track) button at the bottom-left of the settings column. */
-            double y0 = settings_row_y(i);
-            double w = menu_btn_w();
-            double h = settings_btn_h();
-            double x0 = menu_x();
-            if (hit_button(x, y, x0, y0, w, h) == 1)
+        } else if (i == 5) {
+            if (hit_settings_row(x, y, i) == 1)
                 return SETTINGS_CTRL_ROW0 + i;
         } else if (hit_settings_row(x, y, i) == 1) {
             return SETTINGS_CTRL_ROW0 + i;
@@ -532,21 +522,8 @@ static void settings_activate(double kind) {
         docs_transition(0, 0);
         return;
     }
-    if (row == 4) {
-        /* Keep the most useful mobile mode first, then cycle the two
-         * alternatives with the same one-button control. */
-        if (graphics_mode == 1)
-            graphics_mode = 2;
-        else if (graphics_mode == 2)
-            graphics_mode = 0;
-        else
-            graphics_mode = 1;
-        ds_graphics_set_quality_mode((int)graphics_mode);
-        save_settings();
-        return;
-    }
     if (row == 5) {
-        /* UST (Unofficial Sound Track) placeholder: currently no action. */
+        recording_open_picker();
         return;
     }
 }
@@ -681,28 +658,53 @@ static void touch_skins(double x, double y, double action, double id) {
     }
 }
 
+static double leaderboard_row_at(double x, double y) {
+    double count = net_leaderboard_count();
+    if (x < lb_x() || x > lb_x() + lb_w()) return -1;
+    for (double i = 0; i < count; i = i + 1) {
+        if (y >= lb_row_y(i) && y <= lb_row_y(i) + lb_row_h) return i;
+    }
+    return -1;
+}
+
 static void touch_leaderboard(double x, double y, double action, double id) {
     if (action == 3) {
         (void)ui_act_take(id);
         return;
     }
+    if (leaderboard_profile >= 0) {
+        if (action == 0) ui_act_claim(900, id);
+        if (action == 1 && ui_act_release(id, 900) == 900) {
+            double w = clamp(screen_w - 42, 300, 430);
+            double h = clamp(screen_h - 42, 350, 410);
+            double px = (screen_w - w) / 2;
+            double py = (screen_h - h) / 2;
+            double cs = 36;
+            double close = x >= px + w - cs - 12 && x <= px + w - 12 && y >= py + 17 && y <= py + 17 + cs;
+            double outside = x < px || x > px + w || y < py || y > py + h;
+            if (close == 1 || outside == 1) {
+                play_button_click();
+                leaderboard_profile = -1;
+            }
+        }
+        return;
+    }
     if (action == 1) {
-        if (back_hit(x, y) != 1) {
+        double row = leaderboard_row_at(x, y);
+        if (row >= 0 && ui_act_release(id, 100 + row) == 100 + row) {
+            play_button_click();
+            leaderboard_profile = row;
             return;
         }
-        if (ui_act_release(id, 1) != 1) {
-            return;
-        }
+        if (back_hit(x, y) != 1 || ui_act_release(id, 1) != 1) return;
         play_button_click();
         start_transition(ST_MODES);
         return;
     }
-    if (action != 0) {
-        return;
-    }
-    if (back_hit(x, y) == 1) {
-        ui_act_claim(1, id);
-    }
+    if (action != 0) return;
+    double row = leaderboard_row_at(x, y);
+    if (row >= 0) ui_act_claim(100 + row, id);
+    else if (back_hit(x, y) == 1) ui_act_claim(1, id);
 }
 
 /* The Login screen mixes three kinds of control: the text fields stay a field

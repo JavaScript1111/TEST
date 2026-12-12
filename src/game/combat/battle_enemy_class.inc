@@ -116,7 +116,7 @@ static void enemy_pick_random_class(void) {
     enemy_dash_active = 0;
     enemy_dash_windup_t = 0;
     enemy_grab_clear();
-    enemy->max_hp = astra_ability_max_hp_for(enemy_class, astra_ability_of(enemy_class, SKIN_NORMAL));
+    enemy->max_hp = enemy_astra_ability_max_hp_for(enemy_class, astra_ability_of(enemy_class, SKIN_NORMAL));
     if (enemy_class == CLASS_CODECRACKER) {
         enemy->max_hp = enemy_codecracker_hp * round_hp_mult();
     }
@@ -138,6 +138,7 @@ static double enemy_izum_reroll(void) {
     }
     enemy_izum_ability = next;
     enemy_izum_reroll_cd = izum_reroll_cd_time;
+    ability_snd(REROLL_SOUND);
     ds_log("enemy Izum reroll -> %g", enemy_izum_ability);
     return 1;
 }
@@ -214,6 +215,7 @@ static void enemy_start_snow(void) {
     enemy_gift->t = 0;
     enemy_gift->shot = enemy_gift->shot + 1;
     enemy_gift->pierce = 0;
+    ability_snd(SNOWFLAKE_SOUND);
     ds_log("enemy snow thrown");
 }
 

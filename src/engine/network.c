@@ -3,6 +3,7 @@
 #include "engine/network/write_secret.inc"
 #include "engine/network/cloud_patch.inc"
 #include "engine/network/progress_file.inc"
+#include "engine/network/progress_ranks.inc"
 #include "engine/network/progress_levels.inc"
 #include "engine/network/auth_json.inc"
 #ifdef CB_PC
@@ -12,6 +13,7 @@
 #endif
 #include "engine/network/http_json.inc"
 #include "engine/network/json_unescape.inc"
+#include "engine/network/playtime.inc"
 #include "engine/network/settings_storage.inc"
 #include "engine/network/promo.inc"
 #include "engine/network/profile_apply.inc"

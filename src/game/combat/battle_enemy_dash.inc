@@ -269,7 +269,8 @@ static void enemy_pick_evade_dir(double tx, double ty, double *out_dx, double *o
     *out_dy = ry / mag;
 }
 
-static void enemy_start_quick_dash_custom(double dx, double dy, double duration, double cd, double suppress_boost) {
+static void enemy_start_quick_dash_custom(double dx, double dy, double duration, double cd, double suppress_boost,
+                                          const char *sound) {
     double mag = sqrt(dx * dx + dy * dy);
     if (mag < 0.001) {
         dx = cos(enemy->angle);
@@ -282,7 +283,7 @@ static void enemy_start_quick_dash_custom(double dx, double dy, double duration,
     enemy_quick_dash_boost_t = 0;
     enemy_quick_dash_boost_suppressed = suppress_boost;
     enemy_quick_dash_cd = cd;
-    dash_snd();
+    ability_snd(sound);
 }
 
 static void enemy_activate_second_life(void) {
@@ -352,7 +353,7 @@ static double enemy_tick_quick_dash(void) {
     if (enemy_threat_vector(&tx, &ty) == 1) {
         double edx = 1, edy = 0;
         enemy_pick_evade_dir(tx, ty, &edx, &edy);
-        enemy_start_quick_dash_custom(edx, edy, quick_dash_time, quick_dash_cd_time, 0);
+        enemy_start_quick_dash_custom(edx, edy, quick_dash_time, quick_dash_cd_time, 0, DASH_SOUND);
         return 1;
     }
     return 0;
@@ -365,14 +366,6 @@ static double enemy_izum_cast_borrowed(double d) {
             enemy->state = 0;
             enemy->state_time = 0;
             enemy_start_dash();
-            enemy_super_cd = izum_ability_cd_time;
-            return 1;
-        }
-        return 0;
-    }
-    if (ab == IZUM_BORROW_LIFE) {
-        if (enemy_revived < 1 && enemy->hp <= enemy->max_hp * 0.55) {
-            enemy_activate_second_life();
             enemy_super_cd = izum_ability_cd_time;
             return 1;
         }
@@ -392,7 +385,8 @@ static double enemy_izum_cast_borrowed(double d) {
         if (d <= 150) {
             double bx = enemy->x - player->x;
             double by = enemy->y - player->y;
-            enemy_start_quick_dash_custom(bx, by, quick_dash_time * SANTA_BACK_DASH_SCALE, enemy_quick_dash_cd, 1);
+            enemy_start_quick_dash_custom(bx, by, quick_dash_time * SANTA_BACK_DASH_SCALE, enemy_quick_dash_cd, 1,
+                                          BACK_DASH_SOUND);
             enemy_super_cd = izum_ability_cd_time;
             return 1;
         }
@@ -451,7 +445,7 @@ static double enemy_izum_cast_borrowed(double d) {
         if (enemy_codecracker_overclock_active() == 1 && (enemy_codecracker_t < 1.8 || enemy->hp < enemy->max_hp * 0.4)) {
             enemy_codecracker_t = 0;
             enemy_start_quick_dash_custom(enemy->x - player->x, enemy->y - player->y, quick_dash_time * 0.62,
-                                          enemy_quick_dash_cd, 1);
+                                          enemy_quick_dash_cd, 1, CANCEL_SOUND);
             enemy_super_cd = izum_ability_cd_time;
             return 1;
         }
@@ -492,7 +486,8 @@ static double enemy_tick_class_abilities(void) {
         if (enemy_super2_cd <= 0 && enemy_quick_dash_t <= 0 && d <= 125 && enemy->hp < enemy->max_hp * 0.85) {
             enemy_super2_cd = 4.2;
             enemy_start_quick_dash_custom(enemy->x - player->x, enemy->y - player->y,
-                                          quick_dash_time * SANTA_BACK_DASH_SCALE, enemy_quick_dash_cd, 1);
+                                          quick_dash_time * SANTA_BACK_DASH_SCALE, enemy_quick_dash_cd, 1,
+                                          BACK_DASH_SOUND);
             return 1;
         }
     } else if (enemy_class == CLASS_EBUC) {
@@ -558,7 +553,7 @@ static double enemy_tick_class_abilities(void) {
             enemy_codecracker_t = 0;
             enemy_super_cd = enemy_codecracker_super_cd;
             enemy_start_quick_dash_custom(player->x - enemy->x, player->y - enemy->y, quick_dash_time * 0.62,
-                                          enemy_quick_dash_cd, 1);
+                                          enemy_quick_dash_cd, 1, CANCEL_SOUND);
             return 1;
         }
     } else if (enemy_class == CLASS_IZUM) {
@@ -570,8 +565,8 @@ static double enemy_tick_class_abilities(void) {
                 }
                 return 1;
             }
-            /* Current borrowed ability does not fit the moment (e.g. Cancel with
-             * no Overclock, Life at full HP, full turrets): reroll right away! */
+            /* Current borrowed ability does not fit the moment (for example,
+             * Cancel without Overclock or Turret with all slots full): reroll. */
             if (enemy_izum_reroll_cd <= 0) {
                 enemy_izum_reroll();
                 if (enemy_izum_cast_borrowed(d) == 1) {
@@ -580,7 +575,6 @@ static double enemy_tick_class_abilities(void) {
             }
         } else if (enemy_izum_reroll_cd <= 0) {
             int stale = (enemy_izum_ability == IZUM_BORROW_CANCEL && enemy_codecracker_overclock_active() == 0) ||
-                        (enemy_izum_ability == IZUM_BORROW_LIFE && (enemy_revived >= 1 || enemy->hp > enemy->max_hp * 0.75)) ||
                         (enemy_izum_ability == IZUM_BORROW_TURRET && enemy_turret_count_alive() >= turret_max);
             if (stale) {
                 enemy_izum_reroll();
@@ -601,7 +595,7 @@ static double enemy_tick_class_abilities(void) {
         if (gm > 1) {
             gdx = gdx / gm - (gdy / gm) * enemy->strafe * 0.22;
             gdy = gdy / gm + (gdx / gm) * enemy->strafe * 0.22;
-            enemy_start_quick_dash_custom(gdx, gdy, quick_dash_time, quick_dash_cd_time, 0);
+            enemy_start_quick_dash_custom(gdx, gdy, quick_dash_time, quick_dash_cd_time, 0, DASH_SOUND);
             return 1;
         }
     }

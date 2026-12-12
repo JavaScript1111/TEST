@@ -18,7 +18,8 @@ static void draw_disco(void) {
 }
 
 static void update_event(void) {
-    /* Event numbering: 0 off, 1 disco, 2 plates, 3 Ded Moroz, 4 cube, 5 Columns, 6 weak-hit plates, 7 H4c4k0r raid. */
+    /* Event numbering keeps retired id 5 empty: 0 off, 1 disco, 2 plates,
+     * 3 Ded Moroz, 4 cube, 6 weak-hit plates, 7 H4c4k0r raid. */
     if (net_flags_reachable() == 1) {
         /* Online: the server-run global event, solo battles included. */
         event_mode = net_event();
@@ -29,21 +30,29 @@ static void update_event(void) {
     } else {
         event_mode = 0;
     }
+    /* Clear a stale server value from builds that still had Columns. */
+    if (event_mode == 5) {
+        event_mode = 0;
+    }
     if (plates_round_on() == 1 && candies_on() == 0) {
         event_mode = 0;
     }
-    event_t = event_t + dt;
-    if (event_t > 100000) {
-        event_t = 0;
+    /* Online clients use the event's shared UTC activation time. This keeps
+     * timed labels, disco animation, and event phase visuals aligned even when
+     * individual Firebase polls arrive on different frames. */
+    if (net_event_ts() > 0 && net_wall_time_ms() >= net_event_ts()) {
+        event_t = clamp((net_wall_time_ms() - net_event_ts()) / 1000.0, 0, 100000);
+    } else {
+        event_t = event_t + dt;
+        if (event_t > 100000) event_t = 0;
     }
     if (event_mode == 1) {
-        disco_t = disco_t + dt;
+        disco_t = event_t;
     } else {
         disco_t = 0;
     }
     tick_plates_event();
     update_dice_event();
-    update_columns_event();
     update_hacker_event();
     /* Unlock ebuC's gift achievement when playing Santa online during event 3. */
     if (game_state == ST_ONLINE && event_mode == 3 && player_class == CLASS_SANTA && online_ready == 1) {
@@ -90,29 +99,39 @@ static double banner_color_now(const char *name) {
 }
 
 static void update_banner(void) {
+    double ts, at, until, now;
     /* A lobby banner is a live server message; hide it while offline. */
     if (game_state != ST_ONLINE || net_flags_reachable() != 1) {
         banner_t = 0;
         return;
     }
-    double ts = net_banner_ts();
+    ts = net_banner_ts();
     if (ts <= 0) {
         /* Hide banner immediately when cleared on server. */
         banner_t = 0;
         return;
     }
+    at = net_banner_at();
+    until = net_banner_until();
+    now = net_wall_time_ms();
     if (ts != banner_seen_ts) {
         banner_seen_ts = ts;
         banner_t = banner_show_time;
     }
-    if (banner_t > 0) {
-        double before = banner_t;
-        banner_t = tick_down(banner_t);
-        if (before > 0 && banner_t <= 0) {
-            /* Clear server banner node once fade-out completes. */
-            net_banner_clear();
+    if (at > 0 && until > at) {
+        /* New banners have one absolute display window. Poll delay can no
+         * longer give every player a different six-second countdown. */
+        if (now < at || now >= until) {
+            banner_t = 0;
+        } else {
+            banner_t = clamp((until - now) / 1000.0, 0, banner_show_time);
         }
+        return;
     }
+    /* Compatibility with an old server record written before shared UTC
+     * windows existed. It expires locally but is never allowed to clear a
+     * newer banner for the other players. */
+    if (banner_t > 0) banner_t = tick_down(banner_t);
 }
 
 static void draw_banner(void) {
@@ -197,9 +216,12 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
-            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
-                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
-                punching = 2;
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
+                if (remote_grab_punching(i) == 1) {
+                    punching = 1;
+                } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
+                    punching = 2;
+                }
             }
             double rsh = death_active() == 1 ? 0 : astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
             double sxa = rx + cos(ra) * rsh;
@@ -267,9 +289,14 @@ static void draw_online(void) {
             } else if (remote_grab_punching(i) == 1 || remote_dash_get(i, DASH_ACTIVE) == 1) {
                 punching = 1;
             }
-            if (class_is_astra(arr_get(remotes, b + 10)) == 1 &&
-                (net_player_codecracker_super(i) == 1 || remote_grab_punching(i) == 1)) {
-                punching = 2;
+            if (class_is_astra(arr_get(remotes, b + 10)) == 1) {
+                if (remote_grab_punching(i) == 1) {
+                    /* The counterattack is a hit, not a continuation of the
+                     * block pose published before it. */
+                    punching = 1;
+                } else if (net_player_codecracker_super(i) == 1 && punching == 0) {
+                    punching = 2;
+                }
             }
             if (death_killer == DEATH_KILLER_REMOTE && i == death_killer_index) {
                 /* The remote killer walks the last step toward the victim. */
@@ -282,7 +309,13 @@ static void draw_online(void) {
             double balpha = death_fade_of(FLOOK_REMOTE + i) * death_killer_fade_of(FLOOK_REMOTE + i);
             death_collapse_pose(FLOOK_REMOTE + i, &bxa, &bya, &ra);
             double bpose = fighter_pose_of(FLOOK_REMOTE + i, death_strike_pose(FLOOK_REMOTE + i, punching));
-            draw_fighter_body(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, balpha);
+            double remote_stretch = 0;
+            if (death_active() == 0 && arr_get(remote_punches, rb) > 0 && punch_time > 0.001) {
+                remote_stretch = punch_visual_stretch_for(arr_get(remote_punches, rb + 6),
+                                                           arr_get(remote_punches, rb + 5) / punch_time);
+            }
+            draw_fighter_body_stretched(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, balpha,
+                                        remote_stretch);
             double remote_tint = codecracker_tint_slot(i);
             draw_fighter_tint(bxa, bya, ra, fighter_look_of(FLOOK_REMOTE + i), bpose, player_scale,
                               death_tint_alpha(remote_tint, balpha));
@@ -303,7 +336,6 @@ static void draw_online(void) {
     }
     draw_dice_event();
     draw_event_santa();
-    draw_columns_event();
     draw_chat_bubbles();
     draw_status_aura(player->x, player->y, player->size, freeze_rgb, freeze_rim, pfreeze_a * death_killer_fade_of(FLOOK_ME));
     draw_status_aura(player->x, player->y, player->size, poison_rgb, poison_rim, ppoison_a * death_killer_fade_of(FLOOK_ME));
@@ -317,9 +349,10 @@ static void draw_online(void) {
     draw_controls();
     draw_hurt_flash();
     draw_fps_meter();
+    /* Chat is part of the normal game presentation and must not disappear
+     * from the phone when the in-game recorder starts. */
     draw_chat();
     draw_plates_hud();
-    draw_columns_hud();
     draw_hacker_event();
     draw_alone_wait();
     if (finished == 1) {
@@ -464,9 +497,8 @@ static void touch_game(double x, double y, double action, double id) {
         christmas_pad_throw(x, y);
         return;
     }
-    /* Dispatch combat pad touches: punch, two class supers and the instant
-     * quick dash all fire on press.  ebuC now has two direct pads rather than
-     * a mode toggle. */
+    /* Dispatch combat pad touches: punch, both class supers and quick dash all
+     * fire on press. ebuC has two direct pads rather than a mode toggle. */
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         double pr = battle_pad_r() * ui_battle_controls_scale();
         double sr = battle_super_pad_r() * ui_battle_controls_scale();

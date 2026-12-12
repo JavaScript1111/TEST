@@ -45,6 +45,12 @@ static void draw_screen_fx(void) {
 
 /* Record per-frame fighter displacement for motion-blur trails. */
 static void motion_blur_track(void) {
+    /* Keep the last real displacement while the finisher's shared alpha fades
+     * its ghosts. Updating stationary bodies here used to zero the trace in a
+     * single frame. */
+    if (death_active() == 1) {
+        return;
+    }
     if (mb_ok == 0) {
         mb_px = player->x;
         mb_py = player->y;

@@ -233,6 +233,7 @@ void net_save_progress_all(double cups, double candies, double cls, double azum,
     int at = 0, atl = 0, atu = 0;
     int cc = 0, ccl = 0, ccu = 0;
     int iz = 0, izl = 0, izu = 0;
+    int ranks[8] = {0};
     int legacy_astra_class = k == 5;
     if (sk < 0)
         sk = 0;
@@ -253,6 +254,7 @@ void net_save_progress_all(double cups, double candies, double cls, double azum,
         k = 0;
 
     progress_read();
+    class_ranks_read();
     pg_lock();
     wheel_spins = pg.wheel_spins;
     wheel_wins = pg.wheel_wins;
@@ -294,6 +296,7 @@ void net_save_progress_all(double cups, double candies, double cls, double azum,
         izl = pg.izum_level;
         izu = pg.izum_levels_unlocked;
     }
+    for (int ri = 0; ri < 8; ri++) ranks[ri] = pg.rank_xp[ri];
     pg_unlock();
     normalize_level_pair(&atl, &atu);
     normalize_level_pair(&ccl, &ccu);
@@ -404,9 +407,12 @@ void net_save_progress_all(double cups, double candies, double cls, double azum,
                  "\"codecracker\":%d,\"izum\":%d,\"level\":%d,\"levels\":%d,\"ordinary_level\":%d,\"ordinary_levels\":%d,"
                  "\"azum_level\":%d,\"azum_levels\":%d,\"santa_level\":%d,\"santa_levels\":%d,\"ebuc_level\":%d,"
                  "\"ebuc_levels\":%d,\"astra_level\":%d,\"astra_levels\":%d,\"codecracker_level\":%d,"
-                 "\"codecracker_levels\":%d,\"izum_level\":%d,\"izum_levels\":%d,\"bp\":%d,\"bpx\":%d,\"azum_skin\":%d,\"wheel_spins\":%d,\"wheel_wins\":%d,\"ach_flags\":%u,\"ach_revives\":%u}",
+                 "\"codecracker_levels\":%d,\"izum_level\":%d,\"izum_levels\":%d,\"bp\":%d,\"bpx\":%d,\"azum_skin\":%d,\"wheel_spins\":%d,\"wheel_wins\":%d,"
+                 "\"rank0\":%d,\"rank1\":%d,\"rank2\":%d,\"rank3\":%d,\"rank4\":%d,\"rank6\":%d,\"rank7\":%d,"
+                 "\"ach_flags\":%u,\"ach_revives\":%u}",
                  c, cd, k, a, sn, eu, at, cc, iz, lv, lu, ol, ou, al, au, sl, su, el, eul, atl, atu, ccl, ccu, izl, izu, bp,
-                 (int)net_load_bp_xp(), sk, wheel_spins, wheel_wins, af, ar);
+                 (int)net_load_bp_xp(), sk, wheel_spins, wheel_wins,
+                 ranks[0], ranks[1], ranks[2], ranks[3], ranks[4], ranks[6], ranks[7], af, ar);
 
         cloud_dirty_set(1);
         queue_progress_patch(url, body);

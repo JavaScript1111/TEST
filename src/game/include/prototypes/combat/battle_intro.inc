@@ -7,4 +7,5 @@ static double battle_intro_tick(void);
 static void battle_intro_hold(void);
 static void draw_battle_intro(void);
 static double eclipse_should_play(void);
+static double eclipse_music_blocks(void);
 static void update_eclipse_music(void);

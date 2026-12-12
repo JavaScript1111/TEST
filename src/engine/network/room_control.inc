@@ -116,33 +116,52 @@ static void event_write_async(const char *url, const char *body) {
     free(j);
 }
 
-/* Hold locally selected event mode briefly while server write is in flight. */
-#define EVENT_LOCAL_HOLD_MS 3000
+/* Global controls are scheduled slightly ahead so every connected client can
+ * receive the new state before one shared UTC activation time. */
+#define GLOBAL_SYNC_LEAD_MS 2500
+#define EVENT_LOCAL_HOLD_MS 4000
 static long long event_local_until_ms;
+static long long event_last_at_ms;
+static long long banner_last_ts_ms;
 
 void net_event_set(double mode) {
     int m = (int)mode;
+    long long at;
+    char url[URL], body[128];
     if (net_local_profile_active() == 1)
         return;
     if (m < 0)
         m = 0;
-    /* Event modes: 0 off, 1 disco, 2 plates, 3 Ded Moroz, 4 cube, 5 Columns,
-     * 6 weak hits, 7 H4c4k0r raid. */
+    /* Event 5 was retired; later public event ids stay unchanged. */
+    if (m == 5)
+        m = 0;
     if (m > 7)
         m = 7;
-    /* Always remember the choice locally: offline solo battles run it from
-     * this value even when there is no server to write to. */
+    at = wall_ms();
+    if (at + GLOBAL_SYNC_LEAD_MS <= event_last_at_ms)
+        at = event_last_at_ms - GLOBAL_SYNC_LEAD_MS + 1;
+    event_last_at_ms = at + GLOBAL_SYNC_LEAD_MS;
     lock();
-    net.event = m;
+    if (!net.base[0]) {
+        /* Offline solo keeps the old immediate local behaviour. */
+        net.event = m;
+        net.event_at = at;
+        net.event_pending_at = 0;
+    } else {
+        /* Online start and stop are both delayed to one absolute timestamp.
+         * A client that polls first no longer ends the event before the rest. */
+        at += GLOBAL_SYNC_LEAD_MS;
+        net.event_pending = m;
+        net.event_pending_at = at;
+    }
     event_local_until_ms = now_ms() + EVENT_LOCAL_HOLD_MS;
     unlock();
     if (!net.base[0])
         return;
-    char url[URL], body[32];
     snprintf(url, sizeof(url), "%s/event.json", net.base);
-    snprintf(body, sizeof(body), "%d", m);
+    snprintf(body, sizeof(body), "{\"mode\":%d,\"at\":%lld}", m, at);
     event_write_async(url, body);
-    LOG("event set %d", m);
+    LOG("event %d scheduled at %lld", m, at);
 }
 
 static const char *banner_color_names[] = {"white",  "red",    "green", "blue", "yellow",
@@ -231,6 +250,7 @@ void net_banner_clear(void) {
 
 void net_banner_send(const char *text, const char *color) {
     char url[URL], body[BODY], esc[CHAT_TEXT_MAX * 2], ecol[BANNER_COLOR_MAX * 2];
+    long long ts, at, until;
     if (net_local_profile_active() == 1)
         return;
     if (!net.started || !net.run)
@@ -241,10 +261,17 @@ void net_banner_send(const char *text, const char *color) {
         color = "white";
     json_escape(text, esc, sizeof(esc));
     json_escape(color, ecol, sizeof(ecol));
+    ts = wall_ms();
+    if (ts <= banner_last_ts_ms) ts = banner_last_ts_ms + 1;
+    banner_last_ts_ms = ts;
+    at = ts + GLOBAL_SYNC_LEAD_MS;
+    until = at + NET_BANNER_SHOW_MS;
     snprintf(url, sizeof(url), "%s/banner.json", net.base);
-    snprintf(body, sizeof(body), "{\"ts\":%lld,\"text\":\"%s\",\"color\":\"%s\"}", now_ms(), esc, ecol);
+    snprintf(body, sizeof(body),
+             "{\"ts\":%lld,\"at\":%lld,\"until\":%lld,\"text\":\"%s\",\"color\":\"%s\"}",
+             ts, at, until, esc, ecol);
     event_write_async(url, body);
-    LOG("banner send: %s (%s)", text, color);
+    LOG("banner scheduled at %lld until %lld: %s (%s)", at, until, text, color);
 }
 
 double net_chat_is_ban(const char *msg) {
@@ -352,6 +379,11 @@ const char *net_chat_passwd_new(const char *msg) {
 typedef struct {
     char nick[24];
     int cups;
+    int cls;
+    int skin;
+    int level;
+    int rank_xp;
+    int playtime;
 } LeaderboardEntry;
 
 typedef struct {

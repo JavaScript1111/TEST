@@ -82,17 +82,15 @@ static void draw_modes(void) {
     button(tr_back(), menu_x(), modes_row(0), menu_btn_w(), btn_h);
     button(tr_solo(), menu_x(), modes_row(1), menu_btn_w(), btn_h);
     button(tr_online(), menu_x(), modes_row(2), menu_btn_w(), btn_h);
-    /* Keep the six standard navigation and play-mode entries in one column. */
-    button(tr_levels(), menu_x(), modes_row(3), menu_btn_w(), btn_h);
-    button(tr_top(), menu_x(), modes_row(4), menu_btn_w(), btn_h);
+    button(tr_top(), menu_x(), modes_row(3), menu_btn_w(), btn_h);
     /* The theme switch lives here, behind the Play button, where the old winter
      * toggle used to be. A locked New Year theme stays in the cycle but is
      * drawn grey: it is selected, yet the game keeps the ordinary look. */
     if (active_theme_mode() == 1 && winter_theme_on() == 0) {
-        button_disabled_scaled(tr_theme_label(), menu_x(), modes_row(5), menu_btn_w(), btn_h,
+        button_disabled_scaled(tr_theme_label(), menu_x(), modes_row(4), menu_btn_w(), btn_h,
                                fit_text_scale(tr_theme_label(), menu_btn_w() - 24, 0.8));
     } else {
-        button_scaled(tr_theme_label(), menu_x(), modes_row(5), menu_btn_w(), btn_h,
+        button_scaled(tr_theme_label(), menu_x(), modes_row(4), menu_btn_w(), btn_h,
                       fit_text_scale(tr_theme_label(), menu_btn_w() - 24, 0.8));
     }
     /* The promo code lives in the bottom-right corner, out of the column. */
@@ -110,17 +108,8 @@ static void draw_settings(void) {
     button_scaled(tr_legal(), menu_x(), settings_row_y(3), menu_btn_w(), settings_btn_h(),
                   fit_text_scale(tr_legal(), menu_btn_w() - 24, 0.8));
 
-    /* One clear graphics button instead of four stacked options. It starts
-     * at MSAA on a fresh install and cycles MSAA -> SMAA -> Pixelation. */
-    const char *choice = tr_graphics_mode_name(graphics_mode);
-    /* Keep the graphics selector on the same palette and gradient as every
-     * other active settings control. */
-    button_scaled(choice, menu_x(), settings_row_y(4), menu_btn_w(), settings_btn_h(),
-                  fit_text_scale(choice, menu_btn_w() - 24, 0.76));
-
-    /* Separate decrease/increase buttons make the music level adjustable in
-     * predictable 10% steps without relying on an external device control. */
-    double vy = settings_row_y(5);
+    /* MSAA is permanent, so Settings only needs the useful volume controls. */
+    double vy = settings_row_y(4);
     double vh = settings_btn_h();
     double side = settings_volume_side_w();
     const char *volume = tr_music_volume();
@@ -129,10 +118,10 @@ static void draw_settings(void) {
                   fit_text_scale(volume, settings_volume_label_w() - 12, 0.68));
     button_scaled("+", settings_volume_plus_x(), vy, side, vh, fit_text_scale("+", side - 8, 0.8));
 
-    /* UST (Unofficial Sound Track) button at the bottom-left. */
-    double vy_ust = settings_row_y(6);
-    button_scaled("UST", menu_x(), vy_ust, menu_btn_w(), settings_btn_h(),
-                  fit_text_scale("UST", menu_btn_w() - 24, 0.76));
+    /* UST is replaced by the built-in Android video recorder. */
+    const char *record = recording_settings_label();
+    button_scaled(record, menu_x(), settings_row_y(5), menu_btn_w(), settings_btn_h(),
+                  fit_text_scale(record, menu_btn_w() - 24, 0.76));
 }
 
 static void draw_card_look(double look, double x, double y, double scale) {
@@ -177,6 +166,7 @@ static void draw_class_card(double vi) {
     centered_text(class_name_of(cls), x, w, class_title_y(),
                   cls == CLASS_AZUM && azum_buff_active == 1 ? shade(RGB(255,48,48), 1 - PRESS_SHADE * p) : tc,
                   class_title_scale());
+    centered_text(ds_concat("Rank ", ds_num_to_string(class_rank_of(cls))), x, w, class_rank_y(), tc, 0.48);
     const char *motto = class_desc_of(cls);
     centered_text(motto, x, w, class_desc_y(), tc, fit_text_scale(motto, w - 16, 0.5));
     centered_text(ds_concat(ds_concat(tr_level(), " "), ds_num_to_string((double)(class_level_of(cls)))), x, w,
@@ -452,6 +442,8 @@ static double lb_place_bg(double i) {
     return card_bg;
 }
 
+static double leaderboard_profile = -1;
+
 static void draw_lb_row(double i) {
     double x = lb_x();
     double y = lb_row_y(i);
@@ -473,6 +465,84 @@ static void draw_lb_row(double i) {
     text_scaled(place, x + card_text_pad, ty, text_color, scale);
     draw_styled_nick(nick, nick_x, ty, text_color, nick_scale);
     text_scaled(cup_s, x + w - card_text_pad - cw, ty, text_color, scale);
+}
+
+static const char *leaderboard_playtime_text(double seconds) {
+    static char out[80];
+    long long minutes = (long long)floor(seconds / 60);
+    long long days = minutes / 1440;
+    long long hours = (minutes % 1440) / 60;
+    long long mins = minutes % 60;
+    if (days > 0)
+        snprintf(out, sizeof(out), "%lldd  %lldh  %lldm", days, hours, mins);
+    else if (hours > 0)
+        snprintf(out, sizeof(out), "%lldh  %lldm", hours, mins);
+    else
+        snprintf(out, sizeof(out), "%lldm", mins);
+    return out;
+}
+
+static void draw_leaderboard_profile(void) {
+    double i = leaderboard_profile;
+    if (i < 0 || i >= net_leaderboard_count()) return;
+    double w = clamp(screen_w - 42, 300, 430);
+    double h = clamp(screen_h - 42, 350, 410);
+    double x = (screen_w - w) / 2;
+    double y = (screen_h - h) / 2;
+    double cls = net_leaderboard_class(i);
+    double skin = net_leaderboard_skin(i);
+    double level = net_leaderboard_level(i);
+    double rank = clamp(floor(net_leaderboard_rank_xp(i) / 6), 0, 100);
+    const char *nick = net_leaderboard_nick(i);
+    const char *time_s = leaderboard_playtime_text(net_leaderboard_playtime(i));
+    uint32_t edge = RGB(177, 128, 255);
+    uint32_t panel_bg = RGB(35, 25, 61);
+    uint32_t pill_bg = RGB(57, 42, 91);
+
+    rect(0, 0, screen_w, screen_h, 0xB0000000u);
+    roundrect(x + 5, y + 7, w, h, 24, 0x80000000u);
+    roundrect(x - 3, y - 3, w + 6, h + 6, 27, edge);
+    roundrect(x, y, w, h, 24, panel_bg);
+    roundrect(x, y, w, 12, 8, RGB(224, 185, 255));
+
+    double portrait = clamp(h * 0.27, 100, 116);
+    double px = x + (w - portrait) / 2;
+    double py = y + 30;
+    roundrect(px - 7, py - 7, portrait + 14, portrait + 14, 24, edge);
+    draw_class_render(cls, skin, px, py, portrait);
+
+    double close_size = 36;
+    roundrect(x + w - close_size - 12, y + 17, close_size, close_size, 12, pill_bg);
+    /* Draw the close mark as geometry so no platform font can replace it with
+     * a question-mark glyph. */
+    double close_cx = x + w - 12 - close_size / 2;
+    double close_cy = y + 17 + close_size / 2;
+    line(close_cx - 7, close_cy - 7, close_cx + 7, close_cy + 7, 3, text_color);
+    line(close_cx + 7, close_cy - 7, close_cx - 7, close_cy + 7, 3, text_color);
+
+    double name_y = py + portrait + 19;
+    double name_scale = fit_text_scale(nick, w - 54, 0.86);
+    double name_w = nick_render_width(nick, name_scale);
+    if (name_w > w - 54 && name_w > 0) {
+        name_scale = name_scale * (w - 54) / name_w;
+        name_w = nick_render_width(nick, name_scale);
+    }
+    draw_styled_nick(nick, x + (w - name_w) / 2, name_y, RGB(255,255,255), name_scale);
+    double info_y = name_y + 45;
+    double gap = 10;
+    double info_w = (w - 48 - gap) / 2;
+    roundrect(x + 19, info_y, info_w, 58, 16, pill_bg);
+    roundrect(x + 19 + info_w + gap, info_y, info_w, 58, 16, pill_bg);
+    centered_text("RANK", x + 19, info_w, info_y + 7, RGB(202,180,255), 0.38);
+    centered_text(ds_num_to_string(rank), x + 19, info_w, info_y + 27, text_color, 0.65);
+    centered_text("LEVEL", x + 19 + info_w + gap, info_w, info_y + 7, RGB(202,180,255), 0.38);
+    centered_text(ds_num_to_string(level), x + 19 + info_w + gap, info_w, info_y + 27, text_color, 0.65);
+
+    double time_y = info_y + 72;
+    roundrect(x + 19, time_y, w - 38, 64, 16, pill_bg);
+    centered_text("PLAYTIME", x + 19, w - 38, time_y + 8, RGB(202,180,255), 0.38);
+    centered_text(time_s, x + 19, w - 38, time_y + 31, text_color,
+                  fit_text_scale(time_s, w - 65, 0.62));
 }
 
 static void draw_leaderboard(void) {
@@ -504,4 +574,5 @@ static void draw_leaderboard(void) {
         }
     }
     draw_back();
+    draw_leaderboard_profile();
 }

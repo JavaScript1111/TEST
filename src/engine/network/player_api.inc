@@ -278,16 +278,48 @@ double net_slot(void) {
 }
 double net_event(void) {
     double v;
+    long long now = wall_ms();
     lock();
+    if (net.event_pending_at > 0 && now >= net.event_pending_at) {
+        net.event = net.event_pending;
+        net.event_at = net.event_pending_at;
+        net.event_pending_at = 0;
+    }
     v = net.event;
     unlock();
     return v;
 }
 
+double net_event_ts(void) {
+    double v;
+    /* Promote a due transition before exposing its shared start time. */
+    (void)net_event();
+    lock();
+    v = (double)net.event_at;
+    unlock();
+    return v;
+}
+
+double net_wall_time_ms(void) { return (double)wall_ms(); }
+
 double net_banner_ts(void) {
     double v;
     lock();
     v = (double)net.banner_ts;
+    unlock();
+    return v;
+}
+double net_banner_at(void) {
+    double v;
+    lock();
+    v = (double)net.banner_at;
+    unlock();
+    return v;
+}
+double net_banner_until(void) {
+    double v;
+    lock();
+    v = (double)net.banner_until;
     unlock();
     return v;
 }

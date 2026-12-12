@@ -149,7 +149,7 @@ def test_menu_and_battle(assets: Path) -> None:
             "--frames", "1050",
             *local_account_taps(),
             "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-            "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo (countdown runs ~485..665)
+            "--touch", "460:270:407:0", "--touch", "463:270:407:1",   # Solo (countdown runs ~485..665)
             "--report", "236",
             "--report", "396",
             "--report", "430",
@@ -214,7 +214,7 @@ def test_controls(assets: Path) -> None:
     start = [
         *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",   # Play
-        "--touch", "460:270:370:0", "--touch", "463:270:370:1",   # Solo
+        "--touch", "460:270:407:0", "--touch", "463:270:407:1",   # Solo
         "--stick", "590:0:-1", "--stick", "595:0:0",              # face enemy so shield covers front
     ]
 
@@ -259,7 +259,7 @@ def test_walk_feel(assets: Path) -> None:
     start = [
         *local_account_taps(),
         "--touch", "400:270:336:0", "--touch", "403:270:336:1",
-        "--touch", "460:270:370:0", "--touch", "463:270:370:1",
+        "--touch", "460:270:407:0", "--touch", "463:270:407:1",
     ]
     events = ["--frames", "860", *start, "--stick", "700:1:0"]
     events += [item for frame in range(700, 741) for item in ("--report", str(frame))]
@@ -683,9 +683,9 @@ def test_admin_commands_and_disco(assets: Path) -> None:
     check("CCP event-picker harness ran", result.returncode == 0, result.stderr[-1500:])
     log = result.stdout + result.stderr
     check("write field sends an admin banner", "admin banner sent:" in log and "HelloBanner" in log)
-    check("event 1 launches from the horizontal strip", "admin: event 1 disco" in log and "event set 1" in log)
-    check("scroll reaches the last event button", "admin: event 7 hacker raid" in log and "event set 7" in log)
-    check("event zero switches all events off", "admin: all events switched off" in log and "event set 0" in log)
+    check("event 1 launches from the horizontal strip", "admin: event 1 disco" in log and "event 1 scheduled" in log)
+    check("scroll reaches the last event button", "admin: event 7 hacker raid" in log and "event 7 scheduled" in log)
+    check("event zero switches all events off", "admin: all events switched off" in log and "event 0 scheduled" in log)
     end = SCRATCH / "ccp_admin_end.bmp"
     start = SCRATCH / "ccp_admin_start.bmp"
     check("admin event-picker screenshots rendered", end.is_file() and start.is_file())
@@ -704,7 +704,7 @@ def test_hacker_raid_cinematic(assets: Path) -> None:
         result = harness(
             assets, SCRATCH / "hacker_raid",
             [
-                "--frames", "9600", *login_taps(),
+                "--frames", "12100", "--pace-ms", "1", *login_taps(),
                 "--touch", "800:500:53:0", "--touch", "803:500:53:1",
                 # God mode keeps the idle test pilot alive through the long scene.
                 "--touch", "820:95:446:0", "--touch", "823:95:446:1",
@@ -714,21 +714,23 @@ def test_hacker_raid_cinematic(assets: Path) -> None:
                 "--touch", "900:466:598:0", "--touch", "903:466:598:1",
                 "--touch", "950:10:10:0", "--touch", "953:10:10:1",
                 "--touch", "1000:270:336:0", "--touch", "1003:270:336:1",
-                "--touch", "1060:270:370:0", "--touch", "1063:270:370:1",
-                "--report", "1200",
-                "--dump", f"3800:{SCRATCH / 'raid_props.bmp'}",
-                "--dump", f"4100:{SCRATCH / 'raid_second_console.bmp'}",
-                "--report", "8000", "--report", "8300",
-                "--dump", f"8100:{SCRATCH / 'raid_blackout.bmp'}",
-                "--dump", f"8800:{SCRATCH / 'raid_ban_terminal.bmp'}",
-                "--report", "9500",
+                "--touch", "1060:270:407:0", "--touch", "1063:270:407:1",
+                # The live event is intentionally scheduled 2.5 seconds ahead;
+                # pace the deterministic harness so that shared UTC deadline can pass.
+                "--report", "3700",
+                "--dump", f"6300:{SCRATCH / 'raid_props.bmp'}",
+                "--dump", f"6600:{SCRATCH / 'raid_second_console.bmp'}",
+                "--report", "10500", "--report", "10800",
+                "--dump", f"10600:{SCRATCH / 'raid_blackout.bmp'}",
+                "--dump", f"11300:{SCRATCH / 'raid_ban_terminal.bmp'}",
+                "--report", "12000",
             ],
         )
     check("raid harness ran", result.returncode == 0, result.stderr[-1500:])
     reports = parse_reports(result.stdout)
-    start = reports.get(1200, {})
-    black_a, black_b = reports.get(8000, {}), reports.get(8300, {})
-    end = reports.get(9500, {})
+    start = reports.get(3700, {})
+    black_a, black_b = reports.get(10500, {}), reports.get(10800, {})
+    end = reports.get(12000, {})
     check("event 7 is active", start.get("event") == "7", str(start))
     check("dummy disco stays silent", start.get("disco") == "0", str(start))
     check("blackout freezes the fight (no hidden damage)",
@@ -836,9 +838,9 @@ def test_online_rooms_loading(assets: Path) -> None:
                     "--frames", "2000",
                     "--touch", "220:360:686:0", "--touch", "223:360:686:1",
                     "--login", "450:Dimasi4ek229:admin",
-                    # Lobby -> Play (270,336) -> Online (270,443) -> ST_ROOMS (state=15)
+                    # Lobby -> Play (270,336) -> Online (270,480) -> ST_ROOMS (state=15)
                     "--touch", "640:270:336:0", "--touch", "643:270:336:1",
-                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--touch", "700:270:480:0", "--touch", "703:270:480:1",
                     "--report", "780",
                     # Tap Create (152,839), type room name, and submit (270,427)
                     "--touch", "800:152:839:0", "--touch", "803:152:839:1",
@@ -856,7 +858,7 @@ def test_online_rooms_loading(assets: Path) -> None:
                     "--touch", "220:360:686:0", "--touch", "223:360:686:1",
                     "--login", f"450:{guest_nick}:pass1234",
                     "--touch", "640:270:336:0", "--touch", "643:270:336:1",
-                    "--touch", "700:270:443:0", "--touch", "703:270:443:1",
+                    "--touch", "700:270:480:0", "--touch", "703:270:480:1",
                     "--report", "780",
                     # Refresh room list (388,839), filter by room_name (270,160), tap row 0 (270,218)
                     "--touch", "940:388:839:0", "--touch", "943:388:839:1",

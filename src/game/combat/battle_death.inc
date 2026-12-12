@@ -19,15 +19,22 @@
 #define DEATH_APPROACH_TIME 0.78
 #define DEATH_APPROACH_TURN_TIME 0.22
 #define DEATH_APPROACH_FACE_TIME 0.16
-#define DEATH_APPROACH_SIDE_STEP 10
+#define DEATH_APPROACH_SIDE_STEP 6
 #define DEATH_STRIKE_TIME 0.24
 #define DEATH_RECOVER_TIME 0.15
 #define DEATH_ZOMBIE_FADE_TIME 0.18
 #define DEATH_VICTIM_FADE_TIME 0.09
 #define DEATH_COLLAPSE_TIME 0.52
+/* Existing movement/projectile traces linger just long enough to read, then
+ * ease to transparent during the opening approach instead of being cut. */
+#define DEATH_TRAIL_FADE_TIME 0.34
 
-/* The approach is the last step only: the killer never crosses the arena. */
-#define DEATH_MAX_STEP 120
+/* Every finisher closes to a tighter shared spacing. The visual sprites may
+ * overlap slightly, while their gameplay bodies still remain separated. */
+#define DEATH_MAX_STEP 112
+#define DEATH_STRIKE_OVERLAP 36
+#define DEATH_COLLAPSE_SLIDE 6
+#define DEATH_ZOMBIE_BACK_GAP 4
 
 /* Set only while resolving an ordinary melee punch hit; abilities, projectiles,
  * dashes, poisons and hazards skip the death animation and finish immediately. */
@@ -35,6 +42,8 @@ static double death_punch_context = 0;
 static double death_punch_remote_slot = -1;
 static double death_local_punch_t = 0;
 static double death_local_punch_slot = -1;
+static double death_local_dash_trail = 0;
+static double death_enemy_dash_trail = 0;
 
 static void death_reset(void) {
     death_phase = DEATH_PHASE_NONE;
@@ -57,6 +66,8 @@ static void death_reset(void) {
     death_punch_remote_slot = -1;
     death_local_punch_t = 0;
     death_local_punch_slot = -1;
+    death_local_dash_trail = 0;
+    death_enemy_dash_trail = 0;
 }
 
 /* True only while the animation is still playing. DONE keeps the victim
@@ -65,6 +76,25 @@ static double death_active(void) {
     return death_phase == DEATH_PHASE_APPROACH || death_phase == DEATH_PHASE_STRIKE ||
            death_phase == DEATH_PHASE_RECOVER || death_phase == DEATH_PHASE_COLLAPSE ||
            death_phase == DEATH_PHASE_ZOMBIE_FADE_OUT || death_phase == DEATH_PHASE_ZOMBIE_FADE_IN;
+}
+
+/* Shared smooth opacity for every lingering trace. death_t is phase-local, so
+ * only the first approach phase can return a non-zero value; later finisher
+ * beats and the result screen keep all old trails fully gone. */
+static double death_trail_alpha(void) {
+    if (death_phase == DEATH_PHASE_NONE) return 1;
+    if (death_phase != DEATH_PHASE_APPROACH) return 0;
+    double p = clamp(death_t / DEATH_TRAIL_FADE_TIME, 0, 1);
+    p = p * p * (3 - 2 * p);
+    return 1 - p;
+}
+
+static double death_local_dash_trail_visible(void) {
+    return death_active() == 1 && death_local_dash_trail == 1 && death_trail_alpha() > 0;
+}
+
+static double death_enemy_dash_trail_visible(void) {
+    return death_active() == 1 && death_enemy_dash_trail == 1 && death_trail_alpha() > 0;
 }
 
 /* Fighter-look slot of the fighter that is dying, or -1. */
@@ -128,10 +158,10 @@ static double death_victim_sprite_half(void) {
     return fighter_sprite_half(player_scale);
 }
 
-/* Fixed standoff distance outside both full cube sprites so the killer never
- * stands inside the victim during the finisher. */
+/* Close shared standoff used by local, bot, boss, and online finishers. The
+ * art overlaps a little so the punches connect instead of stopping far away. */
 static double death_strike_distance(void) {
-    return death_killer_sprite_half() + death_victim_sprite_half() + 22;
+    return death_killer_sprite_half() + death_victim_sprite_half() - DEATH_STRIKE_OVERLAP;
 }
 
 static double death_point_in_arena(double x, double y, double margin) {
@@ -306,11 +336,22 @@ static void death_begin(double actor, double role, double killer, double victim_
     death_kx = kx;
     death_ky = ky;
     death_kangle = kang;
+    /* Preserve whether a procedural dash trace was visible on the lethal
+     * frame; movement itself still stops immediately. */
+    death_local_dash_trail = dash_active > 0 && dash_windup_t <= 0 ? 1 : 0;
+    death_enemy_dash_trail = ((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) ? 1 : 0;
     player_vel_reset();
     enemy_ice_reset();
     dash_active = 0;
     dash_windup_t = 0;
     quick_dash_t = 0;
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
+    punch_lunge_t = 0;
+    punch_knockback_reset();
+    /* Every shared finisher releases the held finger and visibly returns the
+     * joystick knob to its centre before the first animation frame. */
+    drop_joy();
     astra_state = 0;
     astra_t = 0;
     enemy_dash_active = 0;
@@ -512,8 +553,8 @@ static void death_collapse_pose(double slot, double *x, double *y, double *ang) 
     }
     double dx, dy;
     death_push_dir(&dx, &dy);
-    *x = *x + dx * 16 * c;
-    *y = *y + dy * 16 * c;
+    *x = *x + dx * DEATH_COLLAPSE_SLIDE * c;
+    *y = *y + dy * DEATH_COLLAPSE_SLIDE * c;
     *ang = *ang + (pi / 2) * 0.92 * c;
 }
 
@@ -651,7 +692,7 @@ static void death_apply_killer_step(void) {
 /* Advance the shared death sequence. The victim fades quickly during the
  * longer collapse beat; only after that beat does finish_game() run. */
 static void death_zombie_teleport_behind(void) {
-    double back = death_strike_distance() + 20;
+    double back = death_strike_distance() + DEATH_ZOMBIE_BACK_GAP;
     death_pick_standoff_point(death_vx, death_vy, cos(death_vangle), sin(death_vangle), back, 0, &death_kx, &death_ky);
     death_kangle = atan2(death_vy - death_ky, death_vx - death_kx);
 }

@@ -123,7 +123,7 @@ static double ball_fire(void) {
     } else {
         super2_cd = admin_cheat_nocd() == 1 ? 0 : super_cd_time;
     }
-    ability_snd(STATION_SOUND);
+    ability_snd(BALL_SOUND);
     ds_log("magic projectile thrown");
     return 1;
 }
@@ -145,7 +145,7 @@ static void enemy_ball_fire(void) {
     enemy_ball.spin = 0;
     enemy_ball.active = 1;
     enemy_ball.shot = enemy_ball.shot + 1;
-    ability_snd(STATION_SOUND);
+    ability_snd(BALL_SOUND);
 }
 
 /* ebuC's brick keeps its bounce-powered damage; only ordinary punches use
@@ -274,23 +274,35 @@ static void ball_tick(void) { ult_ball_step(&ball, 0); }
 
 static void enemy_ball_tick(void) { ult_ball_step(&enemy_ball, 1); }
 
-static void ult_ball_draw_body(UltBall *b) {
+static void ult_ball_draw_body(UltBall *b, double snow_style) {
     double i = 0;
+    double trail_fade = death_trail_alpha();
+    uint32_t trail_rgb = snow_style == 1 ? 0x00EAF7FFu : 0x003A8BFFu;
     while (i < BALL_TRAIL) {
-        if (b->trail_a[(int)i] > 0) {
-            double a = b->trail_a[(int)i];
-            circle(b->trail_x[(int)i], b->trail_y[(int)i], BALL_RADIUS * (0.12 + 0.45 * a),
-                   ((unsigned)(int)(a * 170) << 24) | 0x003A8BFF);
+        if (b->trail_a[(int)i] > 0 && trail_fade > 0) {
+            double a = b->trail_a[(int)i] * trail_fade;
+            unsigned trail_alpha = (unsigned)(int)(a * 170);
+            if (trail_alpha >= 1) {
+                circle(b->trail_x[(int)i], b->trail_y[(int)i], BALL_RADIUS * (0.12 + 0.45 * a),
+                       (trail_alpha << 24) | trail_rgb);
+            }
         }
         i = i + 1;
     }
-    if (b->active == 1) {
-        circle(b->x, b->y, BALL_RADIUS, RGB(58,139,255));
+    if (b->active == 1 && death_active() == 0) {
+        if (snow_style == 1) {
+            /* Elf ebuC gets a clean snowball-white orb and a soft snowy halo;
+             * regular ebuC and Izum's borrowed Ball keep the blue projectile. */
+            circle(b->x, b->y, BALL_RADIUS + 4, 0x24FFFFFFu);
+            circle(b->x, b->y, BALL_RADIUS, RGB(251,251,251));
+        } else {
+            circle(b->x, b->y, BALL_RADIUS, RGB(58,139,255));
+        }
         if (show_hitboxes == 1) {
             draw_hit_circle(b->x, b->y, BALL_RADIUS, 1);
         }
     }
-    if (b->boom_t > 0) {
+    if (b->boom_t > 0 && death_active() == 0) {
         draw_boom_at_r(b->boom_x, b->boom_y, b->boom_t, BALL_BOOM_RADIUS);
         if (show_hitboxes == 1) {
             draw_hit_circle(b->boom_x, b->boom_y, BALL_BOOM_RADIUS, b->boom_t / boom_time);
@@ -299,25 +311,29 @@ static void ult_ball_draw_body(UltBall *b) {
 }
 
 static void draw_ball(void) {
+    double snow_style = ebuc_elf_local();
+    uint32_t path_rgb = snow_style == 1 ? 0x00F4FCFFu : 0x0056CCF2u;
     if (admin_cheat_ball_path() == 1) {
         if (ball.active == 1) {
-            draw_ball_path_from(ball.x, ball.y, ball.vx, ball.vy, ball.bounces, ball.t, 0x0056CCF2u, 1, 0);
+            draw_ball_path_from(ball.x, ball.y, ball.vx, ball.vy, ball.bounces, ball.t, path_rgb, 1, 0);
         } else if (player_class == CLASS_EBUC && finished == 0) {
             draw_ball_path_from(player->x, player->y, cos(player->angle) * BALL_SPEED, sin(player->angle) * BALL_SPEED,
-                                0, 0, 0x0056CCF2u, 1, 26 * player_scale);
+                                0, 0, path_rgb, 1, 26 * player_scale);
         }
     }
-    ult_ball_draw_body(&ball);
+    ult_ball_draw_body(&ball, snow_style);
 }
 
 static void draw_enemy_ball(void) {
+    double snow_style;
     if (game_state != ST_SOLO) {
         return;
     }
     /* The "ebuC's bounces" cheat predicts the PLAYER's own ball only: the
      * enemy's bounce path is never revealed, so the foe keeps its surprise.
      * Only the ball body and its trail are drawn here. */
-    ult_ball_draw_body(&enemy_ball);
+    snow_style = enemy_class == CLASS_EBUC && enemy_skin == SKIN_SPECIAL ? 1 : 0;
+    ult_ball_draw_body(&enemy_ball, snow_style);
 }
 
 static void ult_ball_fade(UltBall *b) {

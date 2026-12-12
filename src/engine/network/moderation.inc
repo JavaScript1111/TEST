@@ -2,6 +2,7 @@
 void net_logout(void) {
     char path[320];
     int was_local;
+    net_playtime_flush();
     lg_lock();
     was_local = lg.local_profile;
     lg_unlock();
@@ -17,6 +18,7 @@ void net_logout(void) {
     lg.local_profile = 0;
     lg.status = NET_LOGIN_IDLE;
     lg_unlock();
+    playtime_reset_cache();
     pg_lock();
     pg.cups = pg.candies = pg.cls = pg.azum = pg.santa = pg.ebuc = 0;
     pg.level = pg.levels_unlocked = pg.ordinary_level = pg.ordinary_levels_unlocked = 0;
@@ -26,10 +28,16 @@ void net_logout(void) {
     pg.astra = pg.astra_level = pg.astra_levels_unlocked = 0;
     pg.codecracker = pg.codecracker_level = pg.codecracker_levels_unlocked = 0;
     pg.izum = pg.izum_level = pg.izum_levels_unlocked = 0;
+    for (int ri = 0; ri < 8; ri++) pg.rank_xp[ri] = 0;
+    pg.ranks_loaded = 1;
     pg.loaded = 1;
     pg_unlock();
     cloud_dirty_set(0);
     progress_write(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    {
+        int empty_ranks[8] = {0};
+        class_ranks_write_snapshot(empty_ranks);
+    }
     ds_mutex_lock(ach_lock);
     ach_loaded = 1;
     ach_flags = 0;
@@ -59,6 +67,7 @@ void net_set_data_path(const char *path) {
         settings_invalidate_cache();
         pg_lock();
         pg.loaded = 0;
+        pg.ranks_loaded = 0;
         pg_unlock();
         ds_mutex_lock(ach_lock);
         ach_loaded = 0;
@@ -77,8 +86,9 @@ static void local_profile_path(char *path, size_t cap) {
 
 static void local_profile_reset_cached_data(void) {
     pg_lock();
-    /* Keep Progress.lock intact; progress_read repopulates every data field. */
+    /* Keep Progress.lock intact; readers repopulate every data field. */
     pg.loaded = 0;
+    pg.ranks_loaded = 0;
     pg_unlock();
     ds_mutex_lock(ach_lock);
     ach_loaded = 0;
@@ -89,6 +99,7 @@ static void local_profile_reset_cached_data(void) {
     pr.loaded = 0;
     pr.used2027 = 0;
     pr_unlock();
+    playtime_reset_cache();
 }
 
 static void local_profile_write_nick(const char *nick) {
@@ -160,6 +171,7 @@ void net_local_profile_restore(void) {
 
 void net_local_profile_logout(void) {
     char path[320];
+    net_playtime_flush();
     lg_lock();
     if (lg.local_profile != 1) {
         lg_unlock();

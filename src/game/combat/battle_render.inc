@@ -88,6 +88,8 @@ static void finish_game(double result) {
     punch->active = 0;
     punch->hit = 0;
     punch_left = 0;
+    punch_lunge_left = 0;
+    punch_lunge_total = 0;
     astra_punch_t = 0;
     astra_parry_hit_t = 0;
     astra_parry_hit_fresh = 0;
@@ -225,6 +227,9 @@ static void finish_game(double result) {
     }
     if ((result == 1 || result == 2) && cups_awarded == 0) {
         cups_awarded = 1;
+        /* Wins and losses both advance only the character used in this fight.
+         * cups_awarded is the shared one-shot guard for local and online play. */
+        award_class_rank_xp(player_class);
         award_battle_result(result);
     }
 }
@@ -292,7 +297,18 @@ static double player_punching_now(void) {
 }
 
 static double player_visual_punching(void) {
-    if (astra_parry_hit_t > 0 || (class_is_astra(player_class) == 1 && astra_parry_active() == 1)) {
+    /* Generic punch and dash poses apply to classes that own those actions.
+     * Astra's dedicated counterattack keeps its own pose below. */
+    if (punch_left > 0 || dash_active > 0) {
+        return 1;
+    }
+    /* The active parry uses Astra's block sprite. Once the player launches
+     * the unlocked counterattack, switch to the real punch sprite instead of
+     * continuing to attack with the block animation. */
+    if (astra_parry_hit_t > 0) {
+        return 1;
+    }
+    if (class_is_astra(player_class) == 1 && astra_parry_active() == 1) {
         return 2;
     }
     return player_punching_now();
@@ -359,10 +375,11 @@ static void draw_player_body_layer(void) {
         draw_motion_ghosts(px, py, mb_dx, mb_dy, fighter_sprite_half(player_scale),
                            fighter_sprite_scale(player_scale), look_tex(look, punching), sprite_a(pang));
     }
-    if (dash_active > 0 && dash_windup_t <= 0 && death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
+    if (((dash_active > 0 && dash_windup_t <= 0 && death_active() == 0) ||
+         death_local_dash_trail_visible() == 1) && look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(px, py, pang, look, punching, player_scale);
     }
-    draw_fighter_body(px, py, pang, look, punching, alpha);
+    draw_fighter_body_stretched(px, py, pang, look, punching, alpha, punch_visual_stretch());
     double self_tint = codecracker_tint_local();
     draw_fighter_tint(px, py, pang, look, punching, player_scale, death_tint_alpha(self_tint, alpha));
     draw_guard(player->x, player->y, player->angle, player_block * alpha, player_scale);
@@ -384,8 +401,15 @@ static double enemy_punching_now(void) {
 }
 
 static double enemy_visual_punching(void) {
-    if (class_is_astra(enemy_class) == 1 && (egrab_parry_t > 0 || enemy_grab_punching() == 1)) {
+    if (enemy->state == 2 || enemy_dash_active > 0 || enemy_quick_dash_t > 0) {
+        return 1;
+    }
+    if (class_is_astra(enemy_class) == 1 && egrab_parry_t > 0) {
         return 2;
+    }
+    /* Bot counterattacks use the punch sprite, matching the local Astra. */
+    if (class_is_astra(enemy_class) == 1 && enemy_grab_punching() == 1) {
+        return 1;
     }
     return enemy_punching_now();
 }
@@ -424,6 +448,14 @@ static void draw_enemy_hitbox(void) {
 static void draw_enemy_body(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
+    double enemy_stretch = 0;
+    if (death_active() == 0 && enemy->state == 2 && enemy_punch_time > 0.001) {
+        enemy_stretch = punch_visual_stretch_for(0, 1 - enemy->state_time / enemy_punch_time);
+    }
+    double enemy_cross_scale = es * (1 - enemy_stretch * 0.28);
+    double enemy_forward_scale = es * (1 + enemy_stretch);
+    double enemy_half_x = 25 * enemy_cross_scale;
+    double enemy_half_y = 25 * enemy_forward_scale;
     double punching = fighter_pose_of(FLOOK_BOT, death_strike_pose(FLOOK_BOT, enemy_visual_punching()));
     double look = fighter_look_of(FLOOK_BOT);
     double esh = death_active() == 1 ? 0 : astra_strike_shift(egrab_state != 0, egrab_t);
@@ -435,8 +467,9 @@ static void draw_enemy_body(void) {
     if (look != LOOK_NONE && alpha >= 1) {
         draw_motion_ghosts(ex, ey, mb_edx, mb_edy, ehw, es, look_tex(look, punching), sprite_a(eang));
     }
-    if (((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) &&
-        death_active() == 0 && look != LOOK_NONE && alpha >= 1) {
+    if (((((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) &&
+          death_active() == 0) || death_enemy_dash_trail_visible() == 1) &&
+        look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);
     }
     if (look == LOOK_NONE) {
@@ -447,8 +480,15 @@ static void draw_enemy_body(void) {
     } else {
         const char *art = look_tex(look, punching);
         if (alpha >= 1) {
-            tex(ex - ehw, ey - ehw, art, sprite_a(eang), es);
-            draw_cube_sunlight(ex, ey, ehw, art, sprite_a(eang), es);
+            if (enemy_stretch > 0.0001) {
+                tex_stretch(ex - enemy_half_x, ey - enemy_half_y, art, sprite_a(eang),
+                            enemy_cross_scale, enemy_forward_scale);
+            } else {
+                tex(ex - ehw, ey - ehw, art, sprite_a(eang), es);
+            }
+            /* Use the exact same directional-light path and strength as the
+             * local and online fighters. */
+            draw_fighter_sunlight(ex, ey, ehw, art, sprite_a(eang), es, look);
         } else {
             /* The shared death collapse fades the fallen fighter out. */
             tex_alpha(ex - ehw, ey - ehw, art, sprite_a(eang), es, alpha);
@@ -477,13 +517,14 @@ static void draw_pad(double cx, double cy, double r, uint32_t col, const char *l
     double visible = ui_battle_controls_scale();
     double alpha = ui_battle_controls_alpha();
     double draw_x = ui_battle_control_x(cx);
-    double p;
     if (visible <= 0.001 || alpha <= 0.001) {
         return;
     }
     r = r * visible;
-    p = button_press_k_round(draw_x - r, cy - r, r * 2, r * 2, r);
-    circle(draw_x, cy, r, ui_alpha_color((uint32_t)shade(col, 1 - PRESS_SHADE * p), alpha));
+    /* Consume the shared press pulse, but keep the action colour stable. All
+     * combat pads communicate cooldown with the same numeric label. */
+    (void)button_press_k_round(draw_x - r, cy - r, r * 2, r * 2, r);
+    circle(draw_x, cy, r, ui_alpha_color(col, alpha));
     ring(draw_x, cy, r, 2, ui_alpha_color(0x000000u, alpha));
     text_in_box(label, draw_x - r, cy - r, r * 2, r * 2, ui_alpha_color(0xFFFFFFu, alpha), scale * visible);
 }
@@ -511,7 +552,129 @@ static void draw_super_pad(double cx, double cy, uint32_t col, const char *label
     }
 }
 
+#define SUPER_PAD_FIRST_COL 0x7E2ECEu
+#define SUPER_PAD_SECOND_COL 0x1FA855u
+
+/* Mirror the touch controls into Android's secure player layer while the
+ * app-owned encoder reads the clean game window underneath. The layer uses
+ * the same positions, colours, opacity, font, scales, cooldown labels and
+ * class availability as this path, so the live presentation stays stable. */
+static void recording_show_native_controls(void) {
+    float state[35] = {0};
+    const char *labels[5] = {"", "", "", "", ""};
+    char packed[320];
+    double visible = ui_battle_controls_scale();
+    double punch_on = class_is_astra(player_class) == 0;
+    double super_on = class_has_super(player_class) == 1 &&
+                      (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS);
+    const char *punch_label = punch_cd > 0 ? ds_num_to_string(floor(punch_cd + 0.999)) : tr_punch();
+    const char *dash_label = quick_dash_cd > 0 ? ds_num_to_string(floor(quick_dash_cd + 0.999)) : tr_quick_dash();
+    const char *first_label = "";
+    const char *second_label = "";
+    double first_left = super_cd;
+    double second_left = super2_cd;
+    double first_disabled = 0;
+    double second_disabled = 0;
+    double punch_scale = punch_cd > 0 ? 0.92 : 0.55;
+    double dash_scale = quick_dash_cd > 0 ? 0.92 : 0.48;
+    double first_scale = 0;
+    double second_scale = 0;
+    double christmas_scale = christmas_cooldown_left() > 0 ? 0.95 : 0.55;
+
+    if (super_on == 1) {
+        first_label = super_label_for(player_class, 1);
+        second_label = super_label_for(player_class, 2);
+        if (player_class == CLASS_IZUM) {
+            second_left = izum_reroll_cd;
+        } else if (player_class == CLASS_AZUM) {
+            first_left = dash_cd;
+            second_left = 0;
+            second_disabled = azum_revived >= 1 ? 1 : 0;
+        } else if (class_is_astra(player_class) == 1) {
+            first_left = astra_cd;
+            first_disabled = (astra_parry_t > 0 || astra_strike_unlock_t > 0 || astra_grab_ready_t > 0 ||
+                              astra_state != 0) ? 1 : 0;
+            second_left = 0;
+            second_disabled = astra_grab_ready_t > 0 && astra_state == 0 ? 0 : 1;
+        } else if (player_class == CLASS_CODECRACKER) {
+            first_left = codecracker_super_t > 0 ? codecracker_super_t : super_cd;
+            first_disabled = codecracker_super_t > 0 ? 1 : 0;
+            second_left = 0;
+            second_disabled = codecracker_super_t > 0 ? 0 : 1;
+        }
+        if (first_left > 0) first_label = ds_num_to_string(floor(first_left + 0.999));
+        else if (first_disabled == 1) first_label = "-";
+        if (second_left > 0) second_label = ds_num_to_string(floor(second_left + 0.999));
+        else if (second_disabled == 1) second_label = "-";
+        first_scale = (first_left > 0 || first_disabled == 1)
+                          ? 0.95 : fit_text_scale(first_label, battle_super_pad_r() * visible * 1.62, 0.42);
+        second_scale = (second_left > 0 || second_disabled == 1)
+                           ? 0.95 : fit_text_scale(second_label, battle_super_pad_r() * visible * 1.62, 0.42);
+    }
+
+    state[0] = (float)screen_w;
+    state[1] = (float)screen_h;
+    state[2] = (float)ui_battle_control_x(joy.x);
+    state[3] = (float)joy.y;
+    state[4] = (float)(joy.r * visible);
+    state[5] = (float)(joy.ox * visible);
+    state[6] = (float)(joy.oy * visible);
+    if (punch_on == 1) {
+        state[7] = (float)ui_battle_control_x(atk_x);
+        state[8] = (float)atk_y;
+        state[9] = (float)(battle_pad_r() * visible);
+        state[10] = (float)0xE94560u;
+        labels[0] = punch_label;
+    }
+    state[11] = (float)ui_battle_control_x(blk_x);
+    state[12] = (float)blk_y;
+    state[13] = (float)(battle_pad_r() * visible);
+    state[14] = (float)0x1671A8u;
+    labels[1] = dash_label;
+    if (super_on == 1) {
+        state[15] = (float)ui_battle_control_x(atk2_x);
+        state[16] = (float)atk2_y;
+        state[17] = (float)(battle_super_pad_r() * visible);
+        state[18] = (float)SUPER_PAD_FIRST_COL;
+        state[19] = (float)ui_battle_control_x(atk3_x);
+        state[20] = (float)atk3_y;
+        state[21] = (float)(battle_super_pad_r() * visible);
+        state[22] = (float)SUPER_PAD_SECOND_COL;
+        labels[2] = first_label;
+        labels[3] = second_label;
+    }
+    if (christmas_snowballs_on() == 1 && (game_state == ST_SOLO || game_state == ST_ONLINE)) {
+        state[23] = (float)ui_battle_control_x(christmas_pad_x());
+        state[24] = (float)christmas_pad_y();
+        state[25] = (float)(christmas_pad_r() * visible);
+        state[26] = (float)0x6FA6C7u;
+        double christmas_left = christmas_cooldown_left();
+        labels[4] = christmas_left > 0 ? ds_num_to_string(floor(christmas_left + 0.999)) : tr_snowball();
+    }
+    state[27] = (float)ui_battle_controls_alpha();
+    state[28] = (float)ds_gfx_winter_font();
+    state[29] = (float)(punch_scale * visible);
+    state[30] = (float)(dash_scale * visible);
+    state[31] = (float)(first_scale * visible);
+    state[32] = (float)(second_scale * visible);
+    state[33] = (float)(christmas_scale * visible);
+    state[34] = (float)visible;
+    snprintf(packed, sizeof(packed), "%s\n%s\n%s\n%s\n%s", labels[0], labels[1], labels[2], labels[3], labels[4]);
+    ds_recording_controls(state, 35, packed);
+    recording_native_controls_visible = 1;
+}
+
 static void draw_controls(void) {
+    /* Touch regions stay live while recording. A secure player-layer copy
+     * remains visible on the phone but is excluded from the resulting video. */
+    if (recording_clean_view() == 1) {
+        recording_show_native_controls();
+        /* Back remains an ordinary game control: only the joystick and action
+         * pads are private to the player's secure layer. */
+        draw_battle_back();
+        return;
+    }
+    recording_hide_native_controls();
     double visible = ui_battle_controls_scale();
     double alpha = ui_battle_controls_alpha();
     double joy_x = ui_battle_control_x(joy.x);
@@ -519,7 +682,17 @@ static void draw_controls(void) {
         ring(joy_x, joy.y, joy.r * visible, 4 * visible, ui_alpha_color(0x000000u, alpha));
         circle(joy_x + joy.ox * visible, joy.y + joy.oy * visible, 34 * visible, ui_alpha_color(0x000000u, alpha));
     }
-    draw_pad(atk_x, atk_y, battle_pad_r(), punch_cd > 0 ? 0xA83246 : 0xE94560, tr_punch(), 0.55);
+    const char *punch_label = tr_punch();
+    double punch_label_scale = 0.55;
+    if (punch_cd > 0) {
+        punch_label = ds_num_to_string(floor(punch_cd + 0.999));
+        punch_label_scale = 0.92;
+    }
+    /* Astra has no ordinary punch; her attacks come only from the shield and
+     * its unlocked counterattack. Other classes punch immediately on press. */
+    if (class_is_astra(player_class) == 0) {
+        draw_pad(atk_x, atk_y, battle_pad_r(), 0xE94560, punch_label, punch_label_scale);
+    }
     if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         const char *dash_label = tr_quick_dash();
         /* Dash readiness and its short speed boost must not recolour the pad:
@@ -532,9 +705,6 @@ static void draw_controls(void) {
         }
         draw_pad(blk_x, blk_y, battle_pad_r(), dash_col, dash_label, dash_scale);
     }
-#define SUPER_PAD_FIRST_COL 0x7E2ECEu
-#define SUPER_PAD_SECOND_COL 0x1FA855u
-
     if (class_has_super(player_class) == 1 &&
         (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS)) {
         const char *first = super_label_for(player_class, 1);

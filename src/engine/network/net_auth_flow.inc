@@ -76,14 +76,24 @@ static void clear_local_pg_on_account_switch(const char *active_nick) {
     lg_unlock();
     if (!switching)
         return;
+    /* Keep accounts isolated on shared phones. Completed minutes have already
+     * reached Firebase; flush the local remainder before adopting the next
+     * account's cloud total. */
+    net_playtime_flush();
+    playtime_reset_cache();
     cloud_dirty_set(0);
     pg_lock();
     /* Never overwrite Progress.lock while switching profiles.  The following
      * zero-file write is reread for the new account before cloud merge. */
     pg.loaded = 0;
+    pg.ranks_loaded = 0;
     pg_unlock();
     pending_cls = pending_level = pending_skin = 0;
     progress_write(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    {
+        int empty_ranks[8] = {0};
+        class_ranks_write_snapshot(empty_ranks);
+    }
 }
 
 double net_auth(const char *url, const char *nick, const char *pass) {

@@ -1,6 +1,10 @@
-#define ADMIN_CMD_EVENTS 8
+#define ADMIN_CMD_EVENT_COUNT 7
 #define ADMIN_CMD_EVENT_W 68
 #define ADMIN_CMD_EVENT_H 56
+
+/* Event 5 (Columns) was removed. Keep the public ids of later events stable
+ * while omitting 5 from the launcher entirely. */
+static const int admin_cmd_event_ids[ADMIN_CMD_EVENT_COUNT] = {0, 1, 2, 3, 4, 6, 7};
 
 static double admin_cmd_selected = -1;
 static double admin_cmd_status;
@@ -31,7 +35,7 @@ static double admin_cmd_number_y(void) {
 }
 static double admin_cmd_event_step(void) { return ADMIN_CMD_EVENT_W + admin_gap(); }
 static double admin_cmd_event_content_w(void) {
-    return ADMIN_CMD_EVENTS * ADMIN_CMD_EVENT_W + (ADMIN_CMD_EVENTS - 1) * admin_gap();
+    return ADMIN_CMD_EVENT_COUNT * ADMIN_CMD_EVENT_W + (ADMIN_CMD_EVENT_COUNT - 1) * admin_gap();
 }
 static double admin_cmd_scroll_max(void) {
     double extra = admin_cmd_event_content_w() - admin_cmd_w();
@@ -61,8 +65,7 @@ static const char *admin_cmd_caption(void) {
     if (admin_cmd_status_t > 0) {
         if (admin_cmd_status == 3) return language == 1 ? "Все события выключены" : "All events switched off";
         if (admin_cmd_status == 4)
-            return ds_concat(language == 1 ? "Выберите номер от 0 до " : "Choose a number from 0 to ",
-                             ds_num_to_string(ADMIN_CMD_EVENTS - 1));
+            return language == 1 ? "Выберите доступный ивент" : "Choose an available event";
         if (admin_cmd_status == 5)
             return language == 1 ? "Рейд H4c4k0r только для главного админа" : "The H4c4k0r raid is root-admin only";
         if (admin_cmd_status == 6) return language == 1 ? "Введите текст" : "Enter some text";
@@ -83,15 +86,27 @@ static const char *admin_cmd_write_button(void) {
     return language == 1 ? "Написать" : "Write";
 }
 
+static double admin_cmd_event_allowed(double event_id) {
+    for (int i = 0; i < ADMIN_CMD_EVENT_COUNT; i++) {
+        if (admin_cmd_event_ids[i] == (int)event_id) return 1;
+    }
+    return 0;
+}
+
 static double admin_cmd_event_number(void) {
-    return admin_cmd_selected >= 0 && admin_cmd_selected < ADMIN_CMD_EVENTS ? admin_cmd_selected : -1;
+    return admin_cmd_event_allowed(admin_cmd_selected) == 1 ? admin_cmd_selected : -1;
+}
+
+static double admin_cmd_event_at(int slot) {
+    if (slot < 0 || slot >= ADMIN_CMD_EVENT_COUNT) return -1;
+    return admin_cmd_event_ids[slot];
 }
 
 /* One horizontal, clipped event strip. Drag or use the mouse wheel to reach
  * the final event when the row is wider than the panel. */
-static void admin_cmd_event_rect(int idx, double *x, double *y) {
+static void admin_cmd_event_rect(int slot, double *x, double *y) {
     admin_cmd_scroll_clamp();
-    *x = admin_cmd_x() + idx * admin_cmd_event_step() - admin_cmd_scroll;
+    *x = admin_cmd_x() + slot * admin_cmd_event_step() - admin_cmd_scroll;
     *y = admin_cmd_number_y();
 }
 
@@ -172,7 +187,7 @@ static void admin_cmd_write_send(void) {
 }
 
 static void admin_cmd_event_press(double idx) {
-    if (admin_commands_allowed() == 0 || idx < 0 || idx >= ADMIN_CMD_EVENTS) return;
+    if (admin_commands_allowed() == 0 || admin_cmd_event_allowed(idx) == 0) return;
     if (keyboard_visible() == 1) {
         admin_cmd_write_sync();
         keyboard_hide();
@@ -224,10 +239,10 @@ static double admin_cmd_touch(double x, double y, double action, double id) {
             admin_cmd_drag_moved = 0;
             if (moved == 0 && x >= vx && x <= vx + vw && y >= vy && y <= vy + ADMIN_CMD_EVENT_H) {
                 double content_x = x - vx + admin_cmd_scroll;
-                int idx = (int)floor(content_x / admin_cmd_event_step());
-                double within = content_x - idx * admin_cmd_event_step();
-                if (idx >= 0 && idx < ADMIN_CMD_EVENTS && within <= ADMIN_CMD_EVENT_W) {
-                    admin_cmd_event_press(idx);
+                int slot = (int)floor(content_x / admin_cmd_event_step());
+                double within = content_x - slot * admin_cmd_event_step();
+                if (slot >= 0 && slot < ADMIN_CMD_EVENT_COUNT && within <= ADMIN_CMD_EVENT_W) {
+                    admin_cmd_event_press(admin_cmd_event_at(slot));
                 }
             }
             return 1;
@@ -304,11 +319,12 @@ static void admin_cmd_draw(void) {
     /* Leave a small antialiasing margin so the round top and outline are never
      * shaved off by the horizontal viewport. */
     ds_gfx_scissor(x - 3, admin_cmd_number_y() - 3, w + 6, ADMIN_CMD_EVENT_H + 6);
-    for (int i = 0; i < ADMIN_CMD_EVENTS; i++) {
-        const char *number = ds_num_to_string((double)i);
+    for (int i = 0; i < ADMIN_CMD_EVENT_COUNT; i++) {
+        double event_id = admin_cmd_event_at(i);
+        const char *number = ds_num_to_string(event_id);
         admin_cmd_event_rect(i, &bx, &by);
         if (bx + ADMIN_CMD_EVENT_W < x || bx > x + w) continue;
-        admin_cmd_black_btn(number, bx, by, ADMIN_CMD_EVENT_W, ADMIN_CMD_EVENT_H, selected == i,
+        admin_cmd_black_btn(number, bx, by, ADMIN_CMD_EVENT_W, ADMIN_CMD_EVENT_H, selected == event_id,
                             fit_text_scale(number, ADMIN_CMD_EVENT_W - 10, 0.52));
     }
     ds_gfx_scissor(0, 0, 0, 0);

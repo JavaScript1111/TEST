@@ -42,13 +42,23 @@ def main() -> int:
 
     event = rules["event"]
     event_write = event.get(".write", "")
-    if "<= 7" not in event.get(".validate", "") or event_write.count(OWNER) != 1:
-        return fail("the owner must retain access to all events 0..7")
+    event_mode_rule = event.get("mode", {}).get(".validate", "")
+    event_at_rule = event.get("at", {}).get(".validate", "")
+    if "<= 7" not in event_mode_rule or "!= 5" not in event_mode_rule or \
+       "1500000000000" not in event_at_rule or \
+       "newData.child('at').val() > data.child('at').val()" not in event.get(".validate", "") or \
+       event_write.count(OWNER) != 1:
+        return fail("the owner must retain ordered access to available events, with retired event 5 rejected")
     if QWERTY not in event_write:
-        return fail("qwerty must be able to launch every validated event 0..7")
+        return fail("qwerty must be able to launch every validated event")
     for node in ("banner", "reports"):
         if OWNER not in json.dumps(rules[node]):
             return fail(f"{node} lost its owner maintenance access")
+    banner = rules["banner"]
+    if "['ts','at','until','text','color']" not in banner.get(".validate", "") or \
+       "newData.child('ts').val() > data.child('ts').val()" not in banner.get(".validate", "") or \
+       "until" not in banner or "at" not in banner:
+        return fail("online banners need one shared scheduled display window")
     if OWNER not in rules["bans"]["$nick"][".write"]:
         return fail("the owner must retain ban cleanup access")
 
@@ -69,6 +79,16 @@ def main() -> int:
     for key, maximum in (("wheel_spins", "999"), ("wheel_wins", "5")):
         if f"<= {maximum}" not in profile.get(key, {}).get(".validate", ""):
             return fail(f"{key} validation is missing or too narrow")
+    for key in ("rank0", "rank1", "rank2", "rank3", "rank4", "rank6", "rank7"):
+        rule = profile.get(key, {}).get(".validate", "")
+        if "newData.val() >= 0" not in rule or "newData.val() <= 600" not in rule or \
+           "newData.val() >= data.val()" not in rule:
+            return fail(f"{key} must preserve monotonic hidden Rank XP from 0 through 600")
+    if "rank5" in profile:
+        return fail("retired class id 5 must not have Rank progression")
+    playtime_rule = profile.get("playtime", {}).get(".validate", "")
+    if "newData.val() <= 1000000000" not in playtime_rule or "newData.val() >= data.val()" not in playtime_rule:
+        return fail("playtime must be bounded and monotonic")
     if "<= 12" not in profile.get("bp", {}).get(".validate", ""):
         return fail("the complete 12-tier Battle Pass cannot be saved")
     if "<= 2047" not in profile.get("azum_skin", {}).get(".validate", ""):

@@ -1,4 +1,7 @@
+static double punch_damage_multiplier(void);
 static void start_punch_now(void);
+static double punch_visual_stretch_for(double level, double progress);
+static double punch_visual_stretch(void);
 static double station_boom_visual_busy(void);
 static double ultimate_visual_busy(void);
 static void fire_punch(void);

@@ -98,6 +98,71 @@ def main() -> int:
         return clang + beep * env(t, 0.35)
     save("station.wav", synth(0.35, station))
 
+    # Santa Snowflake: a cold glass shimmer, distinct from the Gift bells.
+    def snowflake(t: float, i: int) -> float:
+        e = env(t, 0.48, 0.008)
+        glint = (0.35 * math.sin(2 * math.pi * 1320 * t) +
+                 0.25 * math.sin(2 * math.pi * 1760 * t + 0.3) +
+                 0.18 * math.sin(2 * math.pi * 2490 * t + 0.7))
+        sparkle = 0.12 * nz(t * 5.7) * (0.5 + 0.5 * math.sin(2 * math.pi * 38 * t))
+        return e * (glint + sparkle)
+    save("snowflake.wav", synth(0.48, snowflake))
+
+    # Christmas snowball: packed snow leaving the hand, with a soft low thump.
+    def snowball(t: float, i: int) -> float:
+        throw = 0.48 * nz(t * (2.5 + 8 * t)) * math.exp(-t * 16)
+        thump = 0.42 * math.sin(2 * math.pi * (145 - 260 * t) * t) * math.exp(-t * 20)
+        return env(t, 0.22, 0.003) * (throw + thump)
+    save("snowball.wav", synth(0.22, snowball))
+
+    # ebuC Ball: a compact digital launch and elastic bounce tone.
+    def ball(t: float, i: int) -> float:
+        f = 310 + 1450 * t
+        arcade = 0.55 * math.sin(2 * math.pi * f * t)
+        elastic = 0.28 * math.sin(2 * math.pi * (780 - 900 * t) * t)
+        click = 0.16 * nz(t * 7.0) * math.exp(-t * 90)
+        return env(t, 0.32, 0.004) * (arcade + elastic + click)
+    save("ball.wav", synth(0.32, ball))
+
+    # Astra Shield: a rounded energy field swelling upward.
+    def shield(t: float, i: int) -> float:
+        rise = math.sin(math.pi * min(1.0, t / 0.38))
+        ph = 2 * math.pi * (150 * t + 420 * t * t)
+        return rise * (0.52 * math.sin(ph) + 0.24 * math.sin(2 * ph) +
+                       0.10 * nz(t * 0.8))
+    save("shield.wav", synth(0.38, shield))
+
+    # Astra Strike: a sharp directional whoosh followed by a clean impact.
+    def strike(t: float, i: int) -> float:
+        whoosh = 0.42 * nz(t * (3.0 + 12 * t)) * math.sin(math.pi * min(1.0, t / 0.28))
+        ph = 2 * math.pi * (520 * t - 650 * t * t)
+        hit = 0.62 * math.sin(ph) * math.exp(-t * 18)
+        return env(t, 0.30, 0.002) * (whoosh + hit)
+    save("strike.wav", synth(0.30, strike))
+
+    # Back dash: a falling reverse sweep, unlike the normal forward dash.
+    def back_dash(t: float, i: int) -> float:
+        e = math.sin(math.pi * min(1.0, t / 0.28))
+        ph = 2 * math.pi * (980 * t - 1420 * t * t)
+        return e * (0.42 * math.sin(ph) + 0.28 * nz((0.28 - t) * 3.2))
+    save("back_dash.wav", synth(0.28, back_dash))
+
+    # Izum Reroll: three short digital pips stepping upward.
+    def reroll(t: float, i: int) -> float:
+        value = 0.0
+        for start, freq in ((0.00, 520), (0.085, 690), (0.17, 910)):
+            if start <= t < start + 0.10:
+                lt = t - start
+                value += 0.52 * math.sin(2 * math.pi * freq * lt) * env(lt, 0.10, 0.004)
+        return value
+    save("reroll.wav", synth(0.29, reroll))
+
+    # Cancel: a short power-down sweep with a dry cutoff.
+    def cancel(t: float, i: int) -> float:
+        ph = 2 * math.pi * (760 * t - 1550 * t * t)
+        return env(t, 0.22, 0.002) * (0.58 * math.sin(ph) + 0.17 * nz(t * 4.0))
+    save("cancel.wav", synth(0.22, cancel))
+
         # Overclock: a sweep 180 -> 1400 Hz with sparks.
     save("overclock.wav", synth(0.50, lambda t, i:
                                 env(t, 0.50, 0.02) * (0.45 * math.sin(2 * math.pi * (180 + 2440 * t) * t) +

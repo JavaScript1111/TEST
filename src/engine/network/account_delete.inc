@@ -6,8 +6,8 @@ static volatile int s_acct_del_status = 0;
 static char s_acct_del_pass[64];
 
 static void acct_wipe_local(void) {
-    static const char *const files[] = {SESSION_FILE, PROGRESS_FILE, ACHIEVEMENTS_FILE, PROGRESS_DIRTY_FILE,
-                                        PROMO_FILE};
+    static const char *const files[] = {SESSION_FILE, PROGRESS_FILE, CLASS_RANK_FILE, PLAYTIME_FILE,
+                                        ACHIEVEMENTS_FILE, PROGRESS_DIRTY_FILE, PROMO_FILE};
     char path[320], deleted_nick[LOGIN_NICK_MAX + 2] = "";
     size_t i;
     lg_lock();
@@ -20,8 +20,13 @@ static void acct_wipe_local(void) {
         data_file_path(path, sizeof(path), files[i]);
         remove(path);
     }
+    if (deleted_nick[0]) {
+        playtime_remote_file_path(path, sizeof(path), deleted_nick);
+        remove(path);
+    }
     pg_lock();
     pg.loaded = 0;
+    pg.ranks_loaded = 0;
     pg_unlock();
     ds_mutex_lock(ach_lock);
     ach_loaded = 0;
@@ -32,6 +37,7 @@ static void acct_wipe_local(void) {
     pr.loaded = 0;
     pr.used2027 = 0;
     pr_unlock();
+    playtime_reset_cache();
     settings_set_pd_consent(0);
 }
 

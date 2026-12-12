@@ -12,6 +12,8 @@ static void update_warning(void);
 static void update_studio(void);
 static void tick_achievement_toast(void);
 static const char *achievement_toast_text(void);
+static const char *rank_toast_text(void);
+static void draw_top_progress_toast(const char *head, const char *body, double timer, uint32_t color);
 static void draw_achievement_toast(void);
 static void logic_update(void);
 static void draw_screen(void);

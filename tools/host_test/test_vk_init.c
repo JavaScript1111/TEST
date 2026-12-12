@@ -1312,8 +1312,8 @@ static void *test_thread(void *arg) {
     rect(0, 0, 10, 10, 0xff123456);
     ds_graphics_end_frame();
 
-    /* Switch all user-selectable quality modes at frame boundaries. The fake
-     * device advertises 4x support for the MSAA path. */
+    /* Legacy requests for other modes are ignored: every frame keeps the
+     * supported 4x MSAA render path. */
     g_res.quality_modes_ok = 1;
     ds_graphics_set_quality_mode(1);
     g_res.quality_modes_ok &= ds_graphics_begin_frame(&b);
@@ -1325,14 +1325,14 @@ static void *test_thread(void *arg) {
     g_res.quality_modes_ok &= ds_graphics_begin_frame(&b);
     rect(0, 0, 10, 10, 0xff123456);
     ds_graphics_end_frame();
-    g_res.quality_modes_ok &= vk_render_mode == 2 && vk_smaa_image != VK_NULL_HANDLE &&
-                              vk_smaa_fb != VK_NULL_HANDLE && vk_pipe_smaa != VK_NULL_HANDLE;
+    g_res.quality_modes_ok &= vk_render_mode == 1 && vk_msaa_samples == VK_SAMPLE_COUNT_4_BIT &&
+                              vk_msaa_image != VK_NULL_HANDLE && vk_smaa_image == VK_NULL_HANDLE;
     ds_graphics_set_quality_mode(0);
     g_res.quality_modes_ok &= ds_graphics_begin_frame(&b);
     rect(0, 0, 10, 10, 0xff123456);
     ds_graphics_end_frame();
-    g_res.quality_modes_ok &= vk_render_mode == 0 && vk_msaa_image == VK_NULL_HANDLE &&
-                              vk_smaa_image == VK_NULL_HANDLE;
+    g_res.quality_modes_ok &= vk_render_mode == 1 && vk_msaa_samples == VK_SAMPLE_COUNT_4_BIT &&
+                              vk_msaa_image != VK_NULL_HANDLE && vk_smaa_image == VK_NULL_HANDLE;
 
     g_res.off_w = vk_off_w;
     g_res.off_h = vk_off_h;
@@ -1588,7 +1588,7 @@ int main(void) {
     }
     if (!g_res.quality_modes_ok) {
         fail = 1;
-        printf("FAIL: pixelation, MSAA and SMAA did not rebuild usable render paths\n");
+        printf("FAIL: graphics did not remain on the forced MSAA render path\n");
     }
     if (g_res.paced_ms < 40) {
         fail = 1;

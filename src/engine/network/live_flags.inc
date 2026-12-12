@@ -155,8 +155,10 @@ static int live_flag_get_value(LiveFlag *flag, int force) {
     int value;
     /* Read publicly accessible root flags regardless of login state. */
     ds_mutex_lock(live_flags.lock);
-    if (force)
-        flag->valid_until = 0;
+    /* A forced refresh starts a request but deliberately retains the last
+     * valid answer until that request completes. Shop navigation must not
+     * flash from New Year to ordinary merely because Christmas is being
+     * checked again. A failed reply still disables the flag immediately. */
     live_flag_poll(flag, now, force);
     value = flag->enabled > 0 && now < flag->valid_until ? flag->enabled : 0;
     ds_mutex_unlock(live_flags.lock);
@@ -191,7 +193,7 @@ double net_flags_reachable(void) {
     return ok == 1 && at > 0 && now - at <= LIVE_FLAG_TTL_MS ? 1 : 0;
 }
 
-/* Invalidate cached flags and trigger immediate server refresh. */
+/* Trigger an immediate refresh while retaining the last valid values. */
 void net_live_flags_refresh(void) {
     (void)live_flag_get(&live_flags.azum, 1);
     (void)live_flag_get(&live_flags.sale, 1);

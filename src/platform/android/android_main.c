@@ -44,6 +44,44 @@ static void fs_env_release(void) {
     fs_attached_now = 0;
 }
 
+/* Keep the Java loader above the native surface until a complete game/error
+ * frame has been submitted.  The Java method performs the fade on the UI thread. */
+static int startup_loading_hidden;
+static void hide_startup_loading(void) {
+    JNIEnv *env;
+    jobject self;
+    jclass cls;
+    jmethodID method;
+    if (startup_loading_hidden)
+        return;
+    env = fs_java_env();
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    method = cls ? (*env)->GetMethodID(env, cls, "hideStartupLoading", "()V") : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        method = NULL;
+    }
+    if (method) {
+        (*env)->CallVoidMethod(env, self, method);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        } else {
+            startup_loading_hidden = 1;
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
+}
+
 static volatile int fs_fd_kind = 0;
 static volatile int fs_fd_value = -1;
 static pthread_mutex_t fs_fd_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -135,6 +173,113 @@ int net_fs_pick_import(void) { return fs_call_void("pickModZip", "()V", NULL); }
 
 int net_fs_pick_export(const char *suggested) {
     return fs_call_void("saveModZip", "(Ljava/lang/String;)V", suggested ? suggested : "mod.zip");
+}
+
+/* Android in-game recorder bridge. Java reports recorder lifecycle changes
+ * through nativeRecordingState, while the game owns the visible countdown. */
+static volatile int screen_record_state;
+
+JNIEXPORT void JNICALL Java_com_cb4_GameActivity_nativeRecordingState(JNIEnv *env, jobject thiz, jint state) {
+    (void)env;
+    (void)thiz;
+    screen_record_state = (int)state;
+}
+
+static int recording_call(const char *name, const char *sig, int with_arg, int arg) {
+    JNIEnv *env = fs_java_env();
+    jobject self;
+    jclass cls;
+    jmethodID id;
+    int ok = 0;
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return 0;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return 0;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    id = cls ? (*env)->GetMethodID(env, cls, name, sig) : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        id = NULL;
+    }
+    if (id) {
+        if (with_arg)
+            (*env)->CallVoidMethod(env, self, id, (jint)arg);
+        else
+            (*env)->CallVoidMethod(env, self, id);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        } else {
+            ok = 1;
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
+    return ok;
+}
+
+int ds_recording_supported(void) { return 1; }
+
+int ds_recording_prepare(int preset) {
+    screen_record_state = 0;
+    return recording_call("prepareGameRecording", "(I)V", 1, preset);
+}
+
+int ds_recording_begin(void) {
+    return recording_call("startGameRecording", "()V", 0, 0);
+}
+
+void ds_recording_stop(void) {
+    (void)recording_call("stopGameRecording", "()V", 0, 0);
+}
+
+int ds_recording_state(void) { return screen_record_state; }
+
+/* Send a compact visual snapshot to the secure player-control layer. The
+ * app-owned PixelCopy source is the clean game window underneath; this
+ * separate FLAG_SECURE layer remains visible and fully non-intercepting. */
+void ds_recording_controls(const float *values, int count, const char *labels) {
+    JNIEnv *env = fs_java_env();
+    jobject self;
+    jclass cls;
+    jmethodID id;
+    jfloatArray state = NULL;
+    jstring text = NULL;
+    if (!env || !ui_app || !ui_app->activity || !ui_app->activity->clazz) {
+        fs_env_release();
+        return;
+    }
+    self = ui_app->activity->clazz;
+    if ((*env)->PushLocalFrame(env, 4) != 0) {
+        fs_env_release();
+        return;
+    }
+    cls = (*env)->GetObjectClass(env, self);
+    id = cls ? (*env)->GetMethodID(env, cls, "showRecordingControls", "([FLjava/lang/String;)V") : NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        id = NULL;
+    }
+    if (id) {
+        if (values && count > 0) {
+            state = (*env)->NewFloatArray(env, count);
+            if (state) {
+                (*env)->SetFloatArrayRegion(env, state, 0, count, values);
+                text = (*env)->NewStringUTF(env, labels ? labels : "");
+            }
+        }
+        (*env)->CallVoidMethod(env, self, id, state, text);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    fs_env_release();
 }
 
 static int game_started_once = 0;
@@ -268,6 +413,8 @@ static void gfx_start_failed(struct android_app *app, const char *why) {
     gfx_retry_at_ns = 0;
     ds_log_err("renderer start failed %d times (%s): showing the reason on screen", gfx_start_tries, why);
     gfx_failure_shown = ds_graphics_show_failure(app->window, gfx_start_tries);
+    if (gfx_failure_shown)
+        hide_startup_loading();
 }
 static void start_window(struct android_app *app) {
     if (!app->window) {
@@ -319,6 +466,7 @@ static void handle_cmd(struct android_app *app, int32_t command) {
     switch (command) {
     case APP_CMD_INIT_WINDOW:
 
+        startup_loading_hidden = 0;
         gfx_start_tries = 0;
         gfx_retry_at_ns = 0;
         gfx_failure_shown = 0;
@@ -546,6 +694,7 @@ void android_main(struct android_app *app) {
         frame.stride = screen_w;
         if (frame.width > 0 && frame.height > 0 && ds_graphics_begin_frame(&frame)) {
             int draw_failed = 0;
+            int frame_submitted = 0;
             if (game_active) {
                 if (!ds_call_protected(protected_game_draw, &frame, "draw")) {
                     mark_game_failed("draw");
@@ -560,10 +709,15 @@ void android_main(struct android_app *app) {
 
                     ds_graphics_error_screen(ds_runtime_error_message());
                     ds_graphics_end_frame();
+                    frame_submitted = 1;
                 } else
                     ds_graphics_cancel_frame();
-            } else
+            } else {
                 ds_graphics_end_frame();
+                frame_submitted = 1;
+            }
+            if (frame_submitted)
+                hide_startup_loading();
         }
     }
 }

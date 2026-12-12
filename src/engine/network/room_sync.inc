@@ -96,13 +96,49 @@ static int pull_event(char *resp, size_t cap, char *etag, size_t etag_cap) {
     return pull_etag_node(url, resp, cap, etag, etag_cap, "event");
 }
 
+static void parse_and_store_event(const char *json, unsigned gen) {
+    int ev;
+    long long at;
+    if (!json || !*json || !strncmp(json, "null", 4)) {
+        ev = 0;
+        at = wall_ms();
+    } else if (*skip_ws(json) == '{') {
+        ev = num_int(json, "mode", 0);
+        at = num_ll(json, "at", 0);
+    } else {
+        /* Legacy scalar event nodes still switch immediately. */
+        ev = num_int(json, "", 0);
+        at = wall_ms();
+    }
+    if (ev < 0) ev = 0;
+    if (ev > 7) ev = 7;
+    if (at <= 0) at = wall_ms();
+    lock();
+    if (!net_gen_ok(gen) || now_ms() < event_local_until_ms ||
+        at < (net.event_pending_at > net.event_at ? net.event_pending_at : net.event_at)) {
+        unlock();
+        return;
+    }
+    if (at > wall_ms()) {
+        net.event_pending = ev;
+        net.event_pending_at = at;
+    } else {
+        net.event = ev;
+        net.event_at = at;
+        net.event_pending_at = 0;
+    }
+    unlock();
+}
+
 static void parse_and_store_banner(const char *json, unsigned gen) {
     char text[CHAT_TEXT_MAX], color[BANNER_COLOR_MAX];
-    long long ts;
+    long long ts, at, until;
     if (!json || !*json || !strncmp(json, "null", 4)) {
         lock();
         if (net_gen_ok(gen)) {
             net.banner_ts = 0;
+            net.banner_at = 0;
+            net.banner_until = 0;
             net.banner_text[0] = 0;
         }
         unlock();
@@ -111,18 +147,29 @@ static void parse_and_store_banner(const char *json, unsigned gen) {
     ts = num_ll(json, "ts", 0);
     if (ts <= 0)
         return;
+    at = num_ll(json, "at", 0);
+    until = num_ll(json, "until", 0);
+    /* Compatibility with banners written by an older build. Their timestamp
+     * was monotonic and cannot be compared between devices, so they retain the
+     * old receive-time countdown while all new banners use absolute UTC. */
+    if (at <= 0 || until <= at) {
+        at = 0;
+        until = 0;
+    }
     strv(json, "text", text, sizeof(text));
     strv(json, "color", color, sizeof(color));
     if (!text[0])
         return;
     lock();
-    if (!net_gen_ok(gen)) {
+    if (!net_gen_ok(gen) || ts < net.banner_ts) {
         unlock();
         return;
     }
     snprintf(net.banner_text, sizeof(net.banner_text), "%s", text);
     snprintf(net.banner_color, sizeof(net.banner_color), "%s", color[0] ? color : "white");
     net.banner_ts = ts;
+    net.banner_at = at;
+    net.banner_until = until;
     unlock();
 }
 

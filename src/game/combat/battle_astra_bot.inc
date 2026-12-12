@@ -35,6 +35,7 @@ static void enemy_start_astra_parry(void) {
     egrab_unlock_t = 0;
     egrab_ready_t = 0;
     enemy->freeze = 0;
+    ability_snd(SHIELD_SOUND);
     ds_log("bot astra purple shield cast");
 }
 
@@ -77,7 +78,7 @@ static void enemy_start_grab(void) {
     egrab_hits = 0;
     egrab_box_a = 0;
     enemy_grab_swing();
-    punch_snd();
+    ability_snd(STRIKE_SOUND);
     egrab_x = enemy->x;
     egrab_y = enemy->y;
     egrab_dx = cos(enemy->angle);

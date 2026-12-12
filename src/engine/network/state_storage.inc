@@ -47,6 +47,8 @@
 #define SESSION_FILE "auth.dat"
 #define LOCAL_PROFILE_FILE "local_profile.dat"
 #define PROGRESS_FILE "progress.dat"
+#define CLASS_RANK_FILE "class_ranks.dat"
+#define PLAYTIME_FILE "playtime.dat"
 #define ACHIEVEMENTS_FILE "achievements.dat"
 #define BANS_FILE "bans.dat"
 #define BAN_MAX 64
@@ -120,9 +122,14 @@ static struct {
     ChatMsg chats[CHAT_MAX];
     int chat_count;
     int event;
+    int event_pending;
+    long long event_at;
+    long long event_pending_at;
     char banner_text[CHAT_TEXT_MAX];
     char banner_color[BANNER_COLOR_MAX];
     long long banner_ts;
+    long long banner_at;
+    long long banner_until;
 } net = {.lock = DS_MUTEX_INIT};
 
 typedef struct {
@@ -162,6 +169,7 @@ static char s_banner_color_ret[BANNER_COLOR_MAX];
 static char s_text_cmd_text_ret[CHAT_TEXT_MAX];
 static char s_text_cmd_color_ret[BANNER_COLOR_MAX];
 static long long now_ms(void);
+static long long wall_ms(void);
 static void lock(void);
 static void unlock(void);
 
@@ -199,6 +207,9 @@ typedef struct {
     int codecracker, codecracker_level, codecracker_levels_unlocked;
     /* Izum is a distinct roster class, despite intentionally sharing cards. */
     int izum, izum_level, izum_levels_unlocked;
+    /* Hidden per-character Rank XP. Class id 5 stays unused. */
+    int rank_xp[8];
+    int ranks_loaded;
 } Progress;
 static Progress pg = {.lock = DS_MUTEX_INIT};
 #define LEVEL_MAX 4
@@ -295,6 +306,9 @@ static void progress_write(int cups, int candies, int cls, int azum, int santa, 
                            int codecracker_levels_unlocked, int codecracker, int wheel_spins, int wheel_wins,
                            int izum_level, int izum_levels_unlocked, int izum);
 static void progress_read(void);
+static void class_ranks_read(void);
+static void class_ranks_write_snapshot(const int ranks[8]);
+static void class_ranks_merge_cloud(const char *json);
 static void achievements_read(void);
 int codecracker_merge_local(int local_owned, int local_level, int local_unlocked);
 int izum_merge_local(int local_owned, int local_level, int local_unlocked);

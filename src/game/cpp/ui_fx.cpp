@@ -7,8 +7,10 @@ extern "C" void rect(float x, float y, float w, float h, uint32_t color);
 
 namespace {
 
-constexpr float kTopShade = 1.24f;
-constexpr float kBottomShade = 0.72f;
+// Keep the vertical shading clearly visible, but softer than the old glossy
+// 1.24 / 0.72 split.  This preserves depth instead of making faces look flat.
+constexpr float kTopShade = 1.16f;
+constexpr float kBottomShade = 0.84f;
 
 constexpr uint32_t kAlphaMask = 0xFF000000u;
 

@@ -39,14 +39,14 @@ btn_radius = 20;
 back_y = 24;
 title_gap = 12;
 lobby_rows = 5;
-/* Back, Solo, Online, Levels, Top, and theme. */
-modes_rows = 6;
+/* Back, Solo, Online, Top, and theme. Grounds is not part of Play. */
+modes_rows = 5;
 screen_margin = 40;
 class_action_gap = 40;
 class_count = 7;
 class_gap = 14;
 /* Shop card layout dimensions. */
-class_card_h = 286;
+class_card_h = 316;
 class_card_min_w = 135;
 class_card_max_w = 234;
 class_pick_h = 42;
@@ -85,6 +85,9 @@ ACH_LEGENDS_NEED = 7;
 azum_revive_count = 0;
 ach_toast_bit = 0;
 ach_toast_t = 0;
+rank_toast_class = 0;
+rank_toast_value = 0;
+rank_toast_t = 0;
 ACH_TOAST_FADE_IN = 0.14;
 ACH_TOAST_HOLD = 1.5;
 ACH_TOAST_EXIT = 0.24;
@@ -232,10 +235,15 @@ turret_body_px_half = 15;
 snow_ball_r = 24;
 punch_time = 0.2;
 punch_cooldown = 0.45;
-punch_reach = 86;
-punch_width = 86;
+punch_reach = 72;
+punch_width = 72;
 punch_forward_offset = 19;
 punch_damage = 1.5; /* three 0.5-damage snowballs */
+/* Every press is the same immediate punch: fixed lunge/knockback distances,
+ * both distributed over eased animation frames instead of teleporting. */
+punch_lunge_distance = 5;
+punch_knockback_distance = 18;
+punch_stretch_max = 0; /* ordinary punches never stretch, charged or held */
 joy_speed = 220.8;
 player_scale = 1.8;
 enemy_scale = 1.8;
@@ -259,8 +267,8 @@ bot_speed = 190.0;
 bot_strafe_speed = 95.0;
 bot_dodge_speed = 305.0;
 enemy_min_distance = 55;
-enemy_punch_reach = 86;
-enemy_punch_width = 86;
+enemy_punch_reach = 72;
+enemy_punch_width = 72;
 enemy_punch_time = 0.10;
 enemy_recovery = 0.14;
 enemy_cooldown_min = 0.42;
@@ -360,7 +368,8 @@ station_beam_core_rgb = 0x00C8FAD6;
 ebuc_station_cd = 6;
 turret_counter_damage = 1.0;
 azum_dash_cd = 7.5;
-azum_dash_delay = 0.22;
+/* Keep a readable anticipation frame without making Dash feel unresponsive. */
+azum_dash_delay = 0.10;
 azum_dash_time = 0.45;
 azum_dash_speed = 850;
 azum_dash_damage = 3.0;
@@ -444,7 +453,8 @@ enemy_dust_cd = 0;
 dust_enemy_min_speed = 40;
 /* active, position, combat state, immutable battle class and skin */
 remote_fields = 12;
-punch_fields = 6;
+/* active, x/y, direction, elapsed time and decoded hold-charge power. */
+punch_fields = 7;
 snow_fields = 10;
 remote_smooth = 18;
 remote_snap = 220;
@@ -465,7 +475,7 @@ ROOM = NET_DEFAULT_ROOM;
 FB_KEY = NET_FIREBASE_KEY;
 lb_wait = 0;
 lb_wait_max = 8;
-banner_show_time = 6;
+banner_show_time = NET_BANNER_SHOW_MS / 1000.0;
 banner_fade = 0.5;
 banner_y = 154;
 banner_seen_ts = 0;

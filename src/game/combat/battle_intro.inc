@@ -70,6 +70,7 @@ static void battle_intro_hold(void) {
     player_block = 0;
     quick_dash_t = 0;
     quick_dash_boost_t = 0;
+    punch_lunge_left = 0;
     blk_id = -1;
     queued_punch = 0;
     queued_super = 0;
@@ -124,6 +125,10 @@ static double eclipse_should_play(void) {
     return battle_intro_is_eclipse();
 }
 
+static double eclipse_music_blocks(void) {
+    return (eclipse_music_ok == 1 && eclipse_should_play() == 1) || eclipse_music_level > 0;
+}
+
 static void eclipse_silence_other_music(void) {
     if (lobby_music_current != NULL && snd_playing(lobby_music_current) == 1) {
         snd_stop(lobby_music_current);
@@ -131,6 +136,10 @@ static void eclipse_silence_other_music(void) {
     }
     if (snd_playing(WINTER_JINGLE) == 1) {
         snd_stop(WINTER_JINGLE);
+    }
+    if (ambient_current != NULL && snd_playing(ambient_current) == 1) {
+        snd_stop(ambient_current);
+        ambient_level = 0;
     }
 }
 

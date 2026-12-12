@@ -5,12 +5,11 @@
 static double battle_super_pad_r(void) { return 51; }
 
 /* Class supers are text-only.  Do not bring back image glyphs on these pads. */
-/* Izum can borrow both super actions from every powered class: Azum (Dash,
- * Life), Santa (Snowflake, Back), eBuC (Turret, Ball), Astra (Shield, Strike),
- * and CodeCracker (Over, Cancel). Reroll only changes the borrowed action. */
+/* Izum borrows combat actions from every powered class: Azum (Dash), Santa
+ * (Snowflake, Back), ebuC (Turret, Ball), Astra (Shield, Strike), and
+ * CodeCracker (Over, Cancel). Life is deliberately excluded. */
 
 static const char *izum_borrowed_label(void) {
-    if (izum_first_ability == IZUM_BORROW_LIFE) return "Life";
     if (izum_first_ability == IZUM_BORROW_SNOW) return "Snowflake";
     if (izum_first_ability == IZUM_BORROW_BACK) return "Back";
     if (izum_first_ability == IZUM_BORROW_TURRET) return "Turret";
@@ -66,22 +65,13 @@ static double izum_borrowed_shield_active(void) {
     return player_class == CLASS_IZUM && astra_parry_t > 0;
 }
 
-static void izum_start_life(void) {
-    player->hp = player->max_hp;
-    revive_prot = fmax(revive_prot, 1.2);
-    player_stun = 0;
-    player_freeze = 0;
-    player_santa_slow = 0;
-    ability_snd(GIFT_SOUND);
-}
-
 static void izum_start_back_dash(void) {
     quick_dash_dx = -cos(player->angle);
     quick_dash_dy = -sin(player->angle);
     quick_dash_t = quick_dash_time * 0.78;
     quick_dash_boost_t = 0;
     quick_dash_boost_suppressed = 1;
-    dash_snd();
+    ability_snd(BACK_DASH_SOUND);
 }
 
 static void izum_start_overclock(void) {
@@ -98,7 +88,7 @@ static void izum_start_cancel_dash(void) {
     quick_dash_t = quick_dash_time * 0.62;
     quick_dash_boost_t = 0;
     quick_dash_boost_suppressed = 1;
-    dash_snd();
+    ability_snd(CANCEL_SOUND);
 }
 
 static void izum_fire_first_ability(void) {
@@ -119,10 +109,8 @@ static void izum_fire_first_ability(void) {
     punch_left = 0;
     punch->active = 0;
     punch->hit = 0;
-    if (izum_first_ability == IZUM_BORROW_LIFE) {
-        izum_start_life();
-    } else if (izum_first_ability == IZUM_BORROW_SNOW) {
-        ability_snd(GIFT_SOUND);
+    if (izum_first_ability == IZUM_BORROW_SNOW) {
+        ability_snd(SNOWFLAKE_SOUND);
         start_snowflake_now();
     } else if (izum_first_ability == IZUM_BORROW_BACK) {
         izum_start_back_dash();
@@ -140,6 +128,11 @@ static void izum_fire_first_ability(void) {
     } else if (izum_first_ability == IZUM_BORROW_OVERCLOCK) {
         izum_start_overclock();
     } else if (izum_first_ability == IZUM_BORROW_CANCEL) {
+        /* Match CodeCracker: Cancel is an escape from an active Overclock,
+         * never a free extra dash by itself. */
+        if (codecracker_super_active() == 0) {
+            return;
+        }
         izum_start_cancel_dash();
     } else {
         start_dash_now();
@@ -158,6 +151,7 @@ static void izum_reroll_first_ability(void) {
     izum_reroll_cd = admin_cheat_nocd() == 1 ? 0 : izum_reroll_cd_time;
     super2_cd = izum_reroll_cd;
     queued_super = 0;
+    ability_snd(REROLL_SOUND);
     ds_log("izum rerolled first ability to %s", izum_borrowed_label());
 }
 
@@ -179,7 +173,7 @@ static void start_santa_back_dash(void) {
     punch->hit = 0;
     punch_left = 0;
     queued_punch = 0;
-    dash_snd();
+    ability_snd(BACK_DASH_SOUND);
 }
 
 /* CodeCracker may cut the overclock short in exchange for a compact escape.
@@ -200,7 +194,7 @@ static void codecracker_cancel_overclock_dash(void) {
     punch->hit = 0;
     punch_left = 0;
     queued_punch = 0;
-    dash_snd();
+    ability_snd(CANCEL_SOUND);
 }
 
 /* The second pad is always a specific action for the active class.  It never

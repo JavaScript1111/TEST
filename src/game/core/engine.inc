@@ -115,10 +115,10 @@ static const char *ambient_for_theme(void) {
 }
 
 static int ambient_allowed(void) {
-    if (game_state == ST_SOLO || game_state == ST_ONLINE) {
+    if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) {
         return 0;
     }
-    if (disco_music_blocks() == 1) {
+    if (disco_music_blocks() == 1 || eclipse_music_blocks() == 1) {
         return 0;
     }
     if (winter_theme_on() == 1 && christmas_music_active() == 1) {
@@ -170,14 +170,14 @@ static void update_ambient(void) {
 }
 
 static void update_music(void) {
-    if (disco_music_blocks() == 1) {
+    if (disco_music_blocks() == 1 || eclipse_music_blocks() == 1) {
         return;
     }
     select_lobby_music();
     if (music_ok == 0) {
         return;
     }
-    if (game_state == ST_SOLO || game_state == ST_ONLINE || christmas_music_active() == 1) {
+    if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS || christmas_music_active() == 1) {
         music_level = clamp(music_level - dt / music_fade_out_time, 0, 1);
         snd_volume(lobby_music_current, music_volume / 100 * lobby_music_gain * music_level);
         if (music_level <= 0 && snd_playing(lobby_music_current) == 1) {
@@ -194,6 +194,8 @@ static void update_music(void) {
 }
 
 static void logic_update(void) {
+    update_recording();
+    if (net_login_status() == NET_LOGIN_OK) net_playtime_tick(dt);
     update_warning();
     docs_tick();
     acct_tick();
@@ -289,6 +291,9 @@ static void draw_screen(void) {
 
 static void logic_draw(void) {
     ds_gfx_set_winter_font((int)winter_theme_on());
+    if (game_state != ST_SOLO && game_state != ST_ONLINE && game_state != ST_BOSS) {
+        recording_hide_native_controls();
+    }
     draw_screen();
     if (game_state != ST_SOLO && game_state != ST_ONLINE && game_state != ST_BOSS &&
         !(game_state == ST_BOSS_LEVELS && winter_theme_on() == 1)) {
@@ -316,16 +321,20 @@ static void logic_draw(void) {
     if (acct_open != 0) {
         draw_account();
     }
-    draw_achievement_toast();
     if (t_fade > 0) {
         /* The curtain fades in while buttons leave, then fades away over the
          * next static screen. */
         double a = t_fade * t_fade * (3 - 2 * t_fade);
         rect(0, 0, screen_w, screen_h, (1 + floor(a * 254)) * 0x1000000);
     }
+    /* Progress banners must remain visible while a completed fight is fading
+     * away; drawing them before the curtain made achievement notices vanish. */
+    draw_achievement_toast();
 
-    /* Draw admin orb and panel above all screens and transition curtains. */
+    /* Recording keeps the captured battle free of floating controls. */
+    /* Recording never changes live moderation/admin presentation. */
     admin_draw();
+    draw_recording_overlay();
     /* Clear unclaimed touch-press points at end of frame. */
     press_points_clear();
 }
@@ -354,12 +363,17 @@ static void bye_notice_roll(void) {
 }
 
 static double logic_back(void) {
+    if (recording_back() == 1) return 1;
     /* Route back key to admin panel first when open. */
     if (admin_panel_open == 1) {
         admin_panel_close();
         return 1;
     }
     if (t_dir != 0) {
+        return 1;
+    }
+    if (game_state == ST_LEADERBOARD && leaderboard_profile >= 0) {
+        leaderboard_profile = -1;
         return 1;
     }
     if (packs_open == 1) {
@@ -444,6 +458,7 @@ static double logic_back(void) {
 }
 
 static void logic_touch(double x, double y, double action, double id) {
+    if (recording_touch(x, y, action, id) == 1) return;
     /* Queue touch-down coordinates for button press animations; ignore drag-over. */
     if (action == 0) {
         press_points_add(x, y, id);

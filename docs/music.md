@@ -20,7 +20,10 @@
 | `assets/audio/tracks/Eclipse Of Two.wav` | Бой Азума против Астры; автор: Дмитрий Густенёв | **55 с**, петля |
 
 Короткие звуки ударов, способностей и кнопок лежат отдельно, в
-`assets/audio/sfx/`; их собирает `tools/gen_ability_sounds.py`. Диско-луп
+`assets/audio/sfx/`; их собирает `tools/gen_ability_sounds.py`. Снежинка,
+новогодний снежок, шар буКа, щит, Strike, обратный рывок, Reroll и Cancel имеют
+отдельные оригинальные WAV, поэтому разные способности больше не звучат
+одинаково. Диско-луп
 рядом с темами, `disco_01_roller_rink_sunset.wav`, звучит на диско-ивенте в бою
 и описан в [disco-loops.md](disco-loops.md). Во время сборки `stage_assets.py` раскладывает
 это как `sounds/tracks/` и `sounds/sfx/` - именно так музыку и эффекты читает
