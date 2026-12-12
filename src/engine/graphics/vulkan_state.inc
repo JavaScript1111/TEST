@@ -95,6 +95,7 @@ static VkSampler vk_glass_sampler;
 
 /* Rendering modes: pixelated nearest output, MSAA, or SMAA. */
 static int vk_render_mode;
+static int vk_liquid_glass_active;
 static VkSampleCountFlagBits vk_msaa_samples = VK_SAMPLE_COUNT_1_BIT;
 
 static VkImage vk_off_image;
