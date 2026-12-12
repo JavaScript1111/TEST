@@ -171,6 +171,13 @@ static int ds_vk_init_backend(ANativeWindow *window) {
         ds_vk_shutdown_backend();
         return 0;
     }
+    smi.magFilter = VK_FILTER_LINEAR;
+    smi.minFilter = VK_FILTER_LINEAR;
+    if (!ds_vk_check_result(vkCreateSampler(vk_device, &smi, NULL, &vk_glass_sampler),
+                            "vkCreateSampler(glass)")) {
+        ds_vk_shutdown_backend();
+        return 0;
+    }
     if (!ds_vk_recreate_swapchain()) {
         ds_vk_shutdown_backend();
         return 0;
@@ -233,10 +240,16 @@ static void ds_vk_shutdown_backend(void) {
         if (vk_layout_tint != VK_NULL_HANDLE)
             vkDestroyPipelineLayout(vk_device, vk_layout_tint, NULL);
         vk_layout_solid = vk_layout_image = vk_layout_tint = VK_NULL_HANDLE;
+        if (vk_renderpass_load != VK_NULL_HANDLE)
+            vkDestroyRenderPass(vk_device, vk_renderpass_load, NULL);
+        vk_renderpass_load = VK_NULL_HANDLE;
         if (vk_renderpass != VK_NULL_HANDLE)
             vkDestroyRenderPass(vk_device, vk_renderpass, NULL);
         vk_renderpass = VK_NULL_HANDLE;
         ds_vk_destroy_smaa_renderpass();
+        if (vk_glass_sampler != VK_NULL_HANDLE)
+            vkDestroySampler(vk_device, vk_glass_sampler, NULL);
+        vk_glass_sampler = VK_NULL_HANDLE;
         if (vk_sampler != VK_NULL_HANDLE)
             vkDestroySampler(vk_device, vk_sampler, NULL);
         vk_sampler = VK_NULL_HANDLE;

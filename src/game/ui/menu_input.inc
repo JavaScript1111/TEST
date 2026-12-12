@@ -479,9 +479,6 @@ static double settings_control_at(double x, double y) {
                 return SETTINGS_CTRL_VOLUME_DOWN;
             if (hit_button(x, y, settings_volume_plus_x(), y0, settings_volume_side_w(), settings_btn_h()) == 1)
                 return SETTINGS_CTRL_VOLUME_UP;
-        } else if (i == 5) {
-            if (hit_settings_row(x, y, i) == 1)
-                return SETTINGS_CTRL_ROW0 + i;
         } else if (hit_settings_row(x, y, i) == 1) {
             return SETTINGS_CTRL_ROW0 + i;
         }
@@ -523,6 +520,12 @@ static void settings_activate(double kind) {
         return;
     }
     if (row == 5) {
+        liquid_glass = 1 - liquid_glass;
+        ds_graphics_set_liquid_glass((int)liquid_glass);
+        save_settings();
+        return;
+    }
+    if (row == 6) {
         recording_open_picker();
         return;
     }

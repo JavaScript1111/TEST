@@ -2,8 +2,13 @@
 static int gfx_auto_scale = 1;
 /* Rendering is permanently MSAA. Backends read this at a safe frame boundary. */
 static int gfx_quality_mode = 1;
+/* Liquid glass needs a readable pre-UI snapshot. The backend rebuilds its
+ * offscreen attachments only when this device-local setting changes. */
+static int gfx_liquid_glass;
 
 int ds_graphics_pixel_scale(void) { return gfx_auto_scale; }
+void ds_graphics_set_liquid_glass(int enabled) { gfx_liquid_glass = enabled ? 1 : 0; }
+int ds_graphics_liquid_glass(void) { return gfx_liquid_glass; }
 
 void ds_graphics_set_quality_mode(int mode) {
     (void)mode;

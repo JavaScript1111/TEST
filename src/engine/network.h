@@ -310,6 +310,8 @@ double net_load_theme_chosen(void);
 void net_save_theme_chosen(double on);
 double net_load_graphics_mode(void);
 void net_save_graphics_mode(double mode);
+double net_load_glass_mode(void);
+void net_save_glass_mode(double on);
 
 void settings_mark_legal(void);
 double settings_legal_ts(void);

@@ -16,6 +16,8 @@ ST_BOSS_LEVELS = 18;
 ST_BOSS = 19;
 /* MSAA is the default graphics mode; the single Settings button cycles modes. */
 graphics_mode = 1;
+/* Liquid glass is opt-in because it performs a real backdrop copy and blur. */
+liquid_glass = 0;
 game_state = 0;
 /* English is the fresh-install language; Settings cycles to Russian. */
 language = 0;

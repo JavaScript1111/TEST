@@ -157,6 +157,13 @@ static int ds_vk_ensure_offscreen(uint32_t w, uint32_t h, VkFormat format) {
         !ds_vk_create_offscreen_image(w, h, format, vk_msaa_samples, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
                                       &vk_msaa_image, &vk_msaa_mem, &vk_msaa_view, "vkCreateImage(msaa)"))
         goto fail;
+    if (!ds_vk_create_offscreen_image(w, h, format, VK_SAMPLE_COUNT_1_BIT,
+                                      VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                                      &vk_glass_image, &vk_glass_mem, &vk_glass_view,
+                                      "vkCreateImage(glass snapshot)"))
+        goto fail;
+    if (!ds_vk_new_descriptor_set(vk_glass_view, vk_glass_sampler, &vk_glass_desc))
+        goto fail;
 
     VkImageView scene_attachments[2];
     uint32_t scene_attachment_count = 1;
@@ -212,6 +219,8 @@ static void ds_vk_destroy_offscreen(void) {
     vk_smaa_fb = VK_NULL_HANDLE;
     vk_smaa_desc = VK_NULL_HANDLE;
     ds_vk_destroy_offscreen_image(&vk_smaa_image, &vk_smaa_mem, &vk_smaa_view);
+    vk_glass_desc = VK_NULL_HANDLE;
+    ds_vk_destroy_offscreen_image(&vk_glass_image, &vk_glass_mem, &vk_glass_view);
     if (vk_off_fb != VK_NULL_HANDLE)
         vkDestroyFramebuffer(vk_device, vk_off_fb, NULL);
     vk_off_fb = VK_NULL_HANDLE;

@@ -350,7 +350,7 @@ static void acct_gift_card(double id, double owned, double card_y, double clip_t
     const char *name = acct_gift_name(id);
     const char *rarity = gift_rarity_name(id);
     const char *value = owned == 1 ? "" : ds_concat(ds_num_to_string(acct_gift_price(id)), language == 1 ? " куб." : " cups");
-    roundrect(x, card_y, w, full, btn_radius, face);
+    button_face_radius(x, card_y, w, full, btn_radius, face);
     if (full < 96) {
         double isz = clamp(full * 0.62, 18, 44);
         double nx = x + 8 + isz + 8;

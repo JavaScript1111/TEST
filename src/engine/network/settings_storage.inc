@@ -16,7 +16,7 @@ typedef struct {
 typedef struct {
     DSMutex lock;
     int loaded, has_file;
-    int language, hitboxes, musicvol, winter, theme, mode, chosen, graphics;
+    int language, hitboxes, musicvol, winter, theme, mode, chosen, graphics, glass;
     int legal;
     int pin2;       /* Active account extra-password hash. */
     char pin2_nick[LOGIN_NICK_MAX + 1];
@@ -174,7 +174,7 @@ static void settings_read(void) {
     FILE *f;
     /* -1: no language in the file, use the phone language. */
     int language = -1, hitboxes = 1, musicvol = 70, has_file = 0;
-    int winter = 0, legal = 0, theme = 1, mode = 0, graphics = 1, pdc = 0, pdv = 0;
+    int winter = 0, legal = 0, theme = 1, mode = 0, graphics = 1, glass = 0, pdc = 0, pdv = 0;
     int pin2 = 0;
     char pin2_nick[LOGIN_NICK_MAX + 1] = "";
     int ground = 0;
@@ -237,6 +237,10 @@ static void settings_read(void) {
             }
             if (sscanf(line, "graphics %d", &value) == 1) {
                 graphics = value;
+                continue;
+            }
+            if (sscanf(line, "glass %d", &value) == 1) {
+                glass = value;
                 continue;
             }
             if (sscanf(line, "legal %d", &value) == 1) {
@@ -325,6 +329,7 @@ static void settings_read(void) {
     st.chosen = chosen > 0 ? 1 : 0;
     /* MSAA is the default and the removed upscale mode is migrated to it. */
     st.graphics = graphics >= 0 && graphics <= 2 ? graphics : 1;
+    st.glass = glass ? 1 : 0;
     st.legal = legal;
     st.pin2 = pin2 > 0 ? pin2 : 0;
     snprintf(st.pin2_nick, sizeof(st.pin2_nick), "%s", pin2_nick);
@@ -361,10 +366,10 @@ static void settings_write(void) {
     data_file_path(vpath, sizeof(vpath), PIN2_ACCOUNTS_FILE);
     st_lock();
     off = (size_t)snprintf(text, sizeof(text),
-                           "lang %d\nhitboxes %d\nmusicvol %d\nwinter %d\ntheme %d\nstyle %d\nchosen %d\ngraphics %d\nlegal %d\n"
+                           "lang %d\nhitboxes %d\nmusicvol %d\nwinter %d\ntheme %d\nstyle %d\nchosen %d\ngraphics %d\nglass %d\nlegal %d\n"
                            "pin2 %d\npin2_nick %s\npdc %d\npdv %d\nground %d\n",
-                           st.language, st.hitboxes, st.musicvol, st.winter, st.theme, st.mode, st.chosen, st.graphics, st.legal,
-                           st.pin2, st.pin2_nick, st.pdc, st.pdv, st.ground);
+                           st.language, st.hitboxes, st.musicvol, st.winter, st.theme, st.mode, st.chosen, st.graphics,
+                           st.glass, st.legal, st.pin2, st.pin2_nick, st.pdc, st.pdv, st.ground);
     for (i = 0; i < st.extra_line_n && off + 132 < sizeof(text); i++) {
         if (st.extra_lines[i][0]) {
             off += (size_t)snprintf(text + off, sizeof(text) - off, "%s\n", st.extra_lines[i]);
@@ -536,6 +541,25 @@ void net_save_graphics_mode(double mode) {
     settings_read();
     st_lock();
     st.graphics = mode >= 0 && mode <= 2 ? (int)mode : 1;
+    st.loaded = 1;
+    st_unlock();
+    settings_write();
+}
+
+/* Liquid glass is device-local: it changes rendering cost but not gameplay. */
+double net_load_glass_mode(void) {
+    double v;
+    settings_read();
+    st_lock();
+    v = (double)st.glass;
+    st_unlock();
+    return v;
+}
+
+void net_save_glass_mode(double on) {
+    settings_read();
+    st_lock();
+    st.glass = on ? 1 : 0;
     st.loaded = 1;
     st_unlock();
     settings_write();

@@ -213,9 +213,26 @@ static double ui_battle_control_x(double x) {
     return x;
 }
 
-/* Buttons use the gradient face alone; panels retain their own framing. */
+/* All button helpers converge here, so liquid glass applies globally rather
+ * than only restyling the Settings screen. The pane remains colour-aware for
+ * disabled, pressed, and themed controls while its actual body is sampled
+ * from the already-rendered backdrop. */
+static void button_face_radius(double x, double y, double w, double h, double radius, double col) {
+    if (liquid_glass == 1) {
+        uint32_t tint = (uint32_t)col;
+        double face_alpha = (double)((tint >> 24) & 255u) / 255.0;
+        if (face_alpha <= 0)
+            face_alpha = 1;
+        roundrect(x + 1, y + 3, w, h, radius,
+                  ui_alpha_color(RGB(0,0,0), 0.20 * face_alpha));
+        ds_gfx_glass((float)x, (float)y, (float)w, (float)h, (float)radius, tint);
+        return;
+    }
+    cb_button_gradient(x, y, w, h, radius, col);
+}
+
 static void button_face(double x, double y, double w, double h, double col) {
-    cb_button_gradient(x, y, w, h, btn_radius, col);
+    button_face_radius(x, y, w, h, btn_radius, col);
 }
 
 static void button(const char *label, double x, double y, double w, double h) {

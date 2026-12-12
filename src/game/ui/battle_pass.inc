@@ -234,7 +234,7 @@ static void bp_draw_card(double t) {
     double p = button_press_k(x, y, w, h);
     uint32_t pressed_face = (uint32_t)shade(face, 1 - PRESS_SHADE * p);
 
-    roundrect(x, y, w, h, 22, pressed_face);
+    button_face_radius(x, y, w, h, 22, pressed_face);
     roundrect_outline(x, y, w, h, 22, ready == 1 ? 3 : 2, edge);
     if (hidden == 1) {
         text_in_box(tier, x + 12, y + 14, w - 24, 26, 0xFFD5DCE6u,

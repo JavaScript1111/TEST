@@ -330,7 +330,7 @@ static void warn_button(const char *label, double bx, double bw) {
     double p = button_press_k(bx, by, bw, btn_h);
     press_overlay = 0;
     double k = 1 - PRESS_SHADE * p;
-    roundrect(bx, by, bw, btn_h, btn_radius, warn_rgb(0));
+    button_face_radius(bx, by, bw, btn_h, btn_radius, warn_rgb(0));
     roundrect_outline(bx, by, bw, btn_h, btn_radius, 2, warn_rgb(shade(0xFFFFFF, k)));
     text_in_box(label, bx, by, bw, btn_h, warn_rgb(shade(0xFFFFFF, k)), scale);
 }

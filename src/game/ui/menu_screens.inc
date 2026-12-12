@@ -118,9 +118,13 @@ static void draw_settings(void) {
                   fit_text_scale(volume, settings_volume_label_w() - 12, 0.68));
     button_scaled("+", settings_volume_plus_x(), vy, side, vh, fit_text_scale("+", side - 8, 0.8));
 
+    const char *glass = tr_liquid_glass_toggle();
+    button_scaled(glass, menu_x(), settings_row_y(5), menu_btn_w(), settings_btn_h(),
+                  fit_text_scale(glass, menu_btn_w() - 24, 0.76));
+
     /* UST is replaced by the built-in Android video recorder. */
     const char *record = recording_settings_label();
-    button_scaled(record, menu_x(), settings_row_y(5), menu_btn_w(), settings_btn_h(),
+    button_scaled(record, menu_x(), settings_row_y(6), menu_btn_w(), settings_btn_h(),
                   fit_text_scale(record, menu_btn_w() - 24, 0.76));
 }
 
