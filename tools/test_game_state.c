@@ -4750,7 +4750,7 @@ static void test_instant_punch(void) {
     enemy->stun = 5;
     joy.dx = joy.dy = joy.ox = joy.oy = 0;
 
-    assert(fabs(punch_lunge_distance - 5.5) < 1e-9);
+    assert(fabs(punch_lunge_distance - 20.0) < 1e-9);
     assert(fabs(punch_knockback_distance - 18.0) < 1e-9);
     assert(fabs(punch_damage_multiplier() - 1.0) < 1e-9);
     assert(punch_stretch_max == 0 && punch_visual_stretch() == 0);
@@ -5440,7 +5440,7 @@ static void test_enemy_tactical_ai(void) {
     enemy->player_attack_age = enemy->react + 0.01;
     assert(enemy_observed_punch_threat() == 1);
     enemy_begin_dodge(cos(player->angle), sin(player->angle));
-    assert(enemy->state == 4 && enemy->state_time == enemy_dodge_time);
+    assert(enemy->state == 4 && enemy->state_time == DODGE_TIME);
     assert(fabs(sqrt(enemy->dodge_x * enemy->dodge_x + enemy->dodge_y * enemy->dodge_y) - 1.0) < 1e-9);
 
     /* Tactical intent closes on a disabled player and resets while the bot's
@@ -6997,7 +6997,7 @@ static void test_christmas_snowballs(void) {
     assert(XMAS_MAX_BOUNCES == BALL_MAX_BOUNCES && XMAS_MAX_TIME == BALL_MAX_TIME);
     assert(XMAS_BOOM_RADIUS == BALL_BOOM_RADIUS);
     assert(XMAS_DAMAGE == 0.5 && XMAS_COOLDOWN == 1.0);
-    assert(christmas_pad_r() == 30); /* fits between both abilities */
+    assert(christmas_pad_r() == 45); /* fits between both abilities */
     assert(XMAS_PUSH > 0 && XMAS_PUSH < 12.0);
 
     /* Flag off, guest: no snowballs. */
@@ -10839,9 +10839,9 @@ int main(void) {
         atk_y = screen_h - 138;
         blk_x = screen_w - 270;
         blk_y = screen_h - 138;
-        atk2_x = screen_w - 100;
+        atk2_x = screen_w - 76;
         atk2_y = screen_h - 270;
-        atk3_x = screen_w - 300;
+        atk3_x = screen_w - 324;
         atk3_y = screen_h - 270;
         blk_id = -1;
         player_block = 0;

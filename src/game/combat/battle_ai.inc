@@ -211,7 +211,12 @@ static void enemy_begin_dodge(double threat_x, double threat_y) {
     double cross = threat_x * enemy->dodge_y - threat_y * enemy->dodge_x;
     enemy->strafe = cross >= 0 ? 1 : -1;
     enemy->state = 4;
-    enemy->state_time = enemy_dodge_time;
+    enemy->state_time = DODGE_TIME;
+    enemy->dodge_cd = DODGE_COOLDOWN;
+    /* Same brief immunity as the player's dodge, without shortening a
+     * separate revive protection that is already running. */
+    enemy_revive_prot = fmax(enemy_revive_prot, DODGE_TIME);
+    enemy_ice_reset();
 }
 
 static void update_enemy(void) {
@@ -394,14 +399,22 @@ static void update_enemy(void) {
         return;
     }
     if (enemy->state == 4) {
-        enemy->state_time = enemy->state_time - dt;
-        /* Commit to the scored escape route.  Recomputing from a disappearing
-         * projectile every frame used to make the bot reverse into the hit. */
-        enemy_move(enemy->dodge_x * bot_dodge_speed, enemy->dodge_y * bot_dodge_speed);
-        enemy_face_motion();
-        if (enemy->state_time <= 0) {
+        double step = fmin(fmax(dt, 0), enemy->state_time);
+        /* Commit to a swept dodge, at the same speed and duration as the
+         * player. It must not tunnel through ice or normal-theme walls. */
+        enemy->mvx = enemy->dodge_x * quick_dash_speed;
+        enemy->mvy = enemy->dodge_y * quick_dash_speed;
+        ice_move_enemy_body(&enemy->x, &enemy->y, enemy_half(),
+                            enemy->x + enemy->mvx * step, enemy->y + enemy->mvy * step);
+        hack_button_push(&enemy->x, &enemy->y, enemy_half());
+        ice_push_point(&enemy->x, &enemy->y, enemy_half());
+        enemy->x = clamp(enemy->x, enemy->size, battle_world_w() - enemy->size);
+        enemy->y = clamp(enemy->y, enemy->size, battle_world_h() - enemy->size);
+        tick_enemy_dust(enemy->mvx, enemy->mvy);
+        enemy->state_time -= step;
+        if (enemy->state_time <= 0.000001) {
+            enemy->state_time = 0;
             enemy->state = 0;
-            enemy->dodge_cd = enemy_dodge_cooldown + (rand() % 100) / 100.0 * 0.2;
             enemy->cooldown = 0;
             enemy->think = 0.04;
         }
@@ -410,15 +423,15 @@ static void update_enemy(void) {
     double threat_dx = 0, threat_dy = 0;
     double has_threat = enemy_threat_vector(&threat_dx, &threat_dy);
     double observed_punch = enemy_observed_punch_threat();
-    if (enemy->dodge_cd <= 0 && (has_threat == 1 || observed_punch == 1)) {
+    if (enemy->freeze <= 0 && enemy->dodge_cd <= 0 && (has_threat == 1 || observed_punch == 1)) {
         double ref_x = has_threat == 1 ? threat_dx : cos(player->angle);
         double ref_y = has_threat == 1 ? threat_dy : sin(player->angle);
         enemy_begin_dodge(ref_x, ref_y);
         return;
     }
     /* Repeated, observed punches reveal a rhythm: sidestep the aimed lane
-     * before the next likely swing, without changing dodge speed or cooldown. */
-    if (enemy_class == CLASS_ORDINARY && enemy->attack_pressure >= 0.3 && enemy->dodge_cd <= 0 &&
+     * before the next likely swing, subject to the same dodge cooldown. */
+    if (enemy_class == CLASS_ORDINARY && enemy->attack_pressure >= 0.3 && enemy->freeze <= 0 && enemy->dodge_cd <= 0 &&
         punch_cd > 0 && punch_cd < 0.12 && d < reach * 1.45 &&
         ((enemy->x - player->x) * cos(player->angle) +
          (enemy->y - player->y) * sin(player->angle)) / d > 0.80) {

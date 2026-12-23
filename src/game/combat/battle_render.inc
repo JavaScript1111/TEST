@@ -484,7 +484,7 @@ static void draw_enemy_body(void) {
     if (look != LOOK_NONE && alpha >= 1) {
         draw_motion_ghosts(ex, ey, mb_edx, mb_edy, ehw, es, look_tex(look, punching), sprite_a(draw_angle));
     }
-    if (((((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0) &&
+    if (((((enemy_dash_active > 0 && enemy_dash_windup_t <= 0) || enemy_quick_dash_t > 0 || enemy->state == 4) &&
           death_active() == 0) || death_enemy_dash_trail_visible() == 1) &&
         look != LOOK_NONE && alpha >= 1) {
         draw_dash_cube_trail(ex, ey, eang, look, punching, enemy_scale);

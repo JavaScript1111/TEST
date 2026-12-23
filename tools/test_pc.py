@@ -328,7 +328,7 @@ def test_brick_online(assets: Path) -> None:
              "--report", "1500",
              # turn diagonally and press ebuC's second super pad (292,690): fires immediately
              "--stick", "1580:-0.7:-0.7", "--stick", "1592:0:0",
-             "--touch", "1600:240:690:0:7", "--touch", "1608:240:690:1:7",
+             "--touch", "1600:216:690:0:7", "--touch", "1608:216:690:1:7",
              "--report", "1615", "--report", "1750", "--report", "2000", "--report", "2300"],
         )
         time.sleep(0.5)
@@ -508,13 +508,13 @@ def test_multitouch(assets: Path) -> None:
                 # finger 0: the stick, walked up and tilted diagonally right-up, then centered
                 "--touch", "1000:130:810:0:0", "--touch", "1010:130:745:2:0",
                 "--touch", "1024:182:775:2:0", "--touch", "1030:130:810:2:0",
-                # finger 1: left dodge pad at (236, 822)
-                "--touch", "1040:236:822:0:1", "--touch", "1041:236:822:1:1", "--report", "1060",
+                # finger 1: left dodge pad at (230, 907)
+                "--touch", "1040:230:907:0:1", "--touch", "1041:230:907:1:1", "--report", "1060",
                 # finger 2: punch after the dash; no hidden guard may be raised
                 "--touch", "1070:408:822:0:2", "--touch", "1095:408:822:1:2",
                 "--report", "1100",
-                # finger 3: ebuC's second super pad (240, 690) while the stick is still held
-                "--touch", "1180:240:690:0:3", "--touch", "1190:240:690:1:3",
+                # finger 3: ebuC's second super pad (216, 690) while the stick is still held
+                "--touch", "1180:216:690:0:3", "--touch", "1190:216:690:1:3",
                 "--report", "1181", "--report", "1400", "--report", "1750",
             ],
         )
@@ -559,14 +559,14 @@ def test_ball(assets: Path) -> None:
 
         hit_foe = fight("brick_hit", [
             "--stick", "910:0.6:-0.8", "--stick", "920:0:0",  # face diagonally toward walls + foe
-            "--touch", "930:240:690:0:7", "--report", "935",
-            "--touch", "940:240:690:1:7",
+            "--touch", "930:216:690:0:7", "--report", "935",
+            "--touch", "940:216:690:1:7",
             "--report", "1450",
         ])
         wall = fight("brick_wall", [
             "--stick", "910:0.8:0.6", "--stick", "920:0:0",   # face diagonally right-down at walls
-            "--touch", "930:240:690:0:7", "--report", "935",
-            "--touch", "940:240:690:1:7",
+            "--touch", "930:216:690:0:7", "--report", "935",
+            "--touch", "940:216:690:1:7",
             "--report", "1120", "--report", "1700",
         ])
     base = hit_foe.get(880, {})
@@ -599,10 +599,10 @@ def test_ult_mode_switch(assets: Path) -> None:
                 "--goto", "800:1",
                 "--report", "880",
                 # primary super pad (408,690): deploys dispenser at once, long press charges nothing
-                "--touch", "900:440:690:0:6", "--report", "940", "--touch", "960:440:690:1:6",
+                "--touch", "900:464:690:0:6", "--report", "940", "--touch", "960:464:690:1:6",
                 "--report", "1000",
                 # secondary super pad (292,690): immediately launches the ball on its own cooldown
-                "--touch", "1350:240:690:0:7", "--report", "1351", "--touch", "1365:240:690:1:7",
+                "--touch", "1350:216:690:0:7", "--report", "1351", "--touch", "1365:216:690:1:7",
                 "--report", "1450",
             ],
         )

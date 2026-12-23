@@ -258,7 +258,7 @@ def check_assets() -> None:
     assert "enemy_tactics_tick(d, reach);" in ai_source and \
         "enemy_observed_punch_threat" in ai_source and \
         "enemy_attack_lane_target(enemy->angle) < 0" in ai_source and \
-        "enemy->dodge_x * bot_dodge_speed" in ai_source, \
+        "enemy->dodge_x * quick_dash_speed" in ai_source, \
         "Solo AI should remember player pressure, react fairly, abort stale swings and commit to a dodge route"
     assert "enemy_evade_score" in dash_ai_source and "double cx[5]" in dash_ai_source and \
         "enemy->plan == ENEMY_PLAN_PRESSURE" in dash_ai_source and \

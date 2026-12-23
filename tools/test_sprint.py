@@ -11,7 +11,7 @@ int main(void) {
     screen_w=1280; screen_h=720; state_create();
     assert(punch_reach==82 && punch_width==82);
     assert(enemy_punch_reach==82 && enemy_punch_width==82);
-    assert(fabs(punch_lunge_distance-5.5)<1e-9);
+    assert(fabs(punch_lunge_distance-20.0)<1e-9);
     for (int mode=0;mode<3;mode++) {
         game_state = mode==0 ? ST_SOLO : mode==1 ? ST_ONLINE : ST_BOSS;
         player_class=CLASS_ORDINARY; reset_battle(); battle_intro_t=0; online_ready=1;
@@ -23,7 +23,7 @@ int main(void) {
         touch_game(dodge_pad_x(-1),dodge_pad_y(),0,101);
         touch_game(dodge_pad_x(-1),dodge_pad_y(),1,101);
         assert(joy_id==100); /* a second finger never releases the joystick */
-        assert(dodge_cd==2 && quick_dash_t==0.2 && dodge_invuln==0.2);
+        assert(dodge_cd==2 && quick_dash_t==0.24 && dodge_invuln==0.24);
         adm_reset_log(); draw_controls();
         int twos=0; for (int j=0;j<adm_text_n;j++) if (!strcmp(adm_text[j],"2")) twos++;
         assert(twos==2); /* both pads show the same countdown */
@@ -43,7 +43,7 @@ int main(void) {
                 assert(ones==2);
             }
         }
-        assert(y - player->y > 160 && y - player->y < azum_dash_speed * azum_dash_time);
+        assert(y - player->y > 200 && y - player->y < azum_dash_speed * azum_dash_time);
         assert(dodge_cd==0 && dodge_invuln==0 && quick_dash_t==0);
         take_damage(1); assert(player->hp < hp); hp=player->hp;
         touch_game(dodge_pad_x(1),dodge_pad_y(),0,103);
@@ -52,6 +52,43 @@ int main(void) {
         quick_dash_t=0; dodge_cd=0; dodge_invuln=0; revive_prot=0; quick_dash_cd=0;
         fire_quick_dash(); assert(quick_dash_t>0);
     }
+    /* A change of walking direction on the punch frame must not use the
+     * previous frame's punch vector. Compare against walking alone. */
+    game_state=ST_ONLINE; reset_battle(); online_ready=1; finished=0;
+    player_class=CLASS_ORDINARY; dt=0.02; player->x=600; player->y=350;
+    player->angle=0; player_vel_reset(); joy.dx=0; joy.dy=1;
+    double start_y=player->y;
+    for (int i=0;i<8;i++) player_walk_move(player_walk_speed());
+    double walk_distance=player->y-start_y;
+    player->x=600; player->y=start_y; player->angle=0; player_vel_reset();
+    start_punch_now();
+    for (int i=0;i<8;i++) { player_walk_move(player_walk_speed()); tick_punch_lunge(); }
+    assert(fabs((player->y-start_y)-walk_distance-punch_lunge_distance)<0.01);
+    assert(fabs(player->x-600)<0.01);
+
+    /* The solo bot commits to the same protected dodge and cooldown. */
+    game_state=ST_SOLO; reset_battle(); finished=0; player_class=enemy_class=CLASS_ORDINARY;
+    player->x=400; player->y=400; enemy->x=650; enemy->y=400;
+    enemy->hp=enemy->max_hp=20; enemy->stun=enemy->freeze=0;
+    enemy_super_cd=enemy_quick_dash_cd=enemy_xmas_cd=999; punch_enemy_push_left=0;
+    enemy_revive_prot=0; ice_reset(); dt=0.02;
+    enemy_begin_dodge(1,0);
+    assert(enemy->state==4 && enemy->dodge_cd==DODGE_COOLDOWN && enemy_revive_prot==DODGE_TIME);
+    double ex=enemy->x, ey=enemy->y, ehp=enemy->hp;
+    enemy_apply_damage(2); assert(enemy->hp==ehp);
+    for(int i=0;i<12;i++) update_enemy();
+    assert(enemy->state==0 && enemy->dodge_cd>1.7);
+    assert(dist(ex,ey,enemy->x,enemy->y)>200);
+    enemy_revive_prot=0; enemy_apply_damage(2); assert(enemy->hp<ehp);
+    /* A large frame step must still sweep against a solid normal wall. */
+    ice_reset(); ice_blocks[0].on=ice_blocks[0].wall=ice_blocks[0].a=1;
+    ice_blocks[0].x=600; ice_blocks[0].y=400; ice_blocks[0].rx=30; ice_blocks[0].ry=100;
+    enemy->x=500; enemy->y=400; enemy->stun=0; enemy->state=0; enemy->dodge_cd=0;
+    enemy_begin_dodge(0,1); enemy->dodge_x=1; enemy->dodge_y=0;
+    dt=0.24; update_enemy();
+    assert(enemy->x < 600-30-enemy_half()+0.01 && enemy->state==0);
+    ice_reset(); dt=0.02;
+
     /* At common display sizes dodge controls do not overlap snowball or punch. */
     for (int w=540; w<=1280; w+=370) {
         screen_w=w; screen_h=720; reset_battle();
@@ -60,9 +97,12 @@ int main(void) {
         assert(dist(christmas_pad_x(),christmas_pad_y(),atk2_x,atk2_y) > christmas_pad_r()+14+battle_super_pad_r());
         assert(dist(christmas_pad_x(),christmas_pad_y(),atk3_x,atk3_y) > christmas_pad_r()+14+battle_super_pad_r());
         assert(dodge_pad_x(-1)<dodge_pad_x(1) && dodge_pad_x(1)<atk_x);
+        assert(dist(dodge_pad_x(-1),dodge_pad_y(),dodge_pad_x(1),dodge_pad_y()) > 2*dodge_pad_r());
         for (int side=-1;side<=1;side+=2) {
+            assert(dist(dodge_pad_x(side),dodge_pad_y(),atk2_x,atk2_y) > dodge_pad_r()+battle_super_pad_r());
+            assert(dist(dodge_pad_x(side),dodge_pad_y(),atk3_x,atk3_y) > dodge_pad_r()+battle_super_pad_r());
             assert(dist(dodge_pad_x(side),dodge_pad_y(),atk_x,atk_y) > dodge_pad_r()+battle_pad_r());
-            assert(dist(dodge_pad_x(side),dodge_pad_y(),christmas_pad_x(),christmas_pad_y()) > dodge_pad_r()+christmas_pad_r());
+            assert(dist(dodge_pad_x(side),dodge_pad_y(),christmas_pad_x(),christmas_pad_y()) > dodge_pad_r()+christmas_pad_r()+14);
         }
     }
     screen_w=1280; screen_h=720; game_state=ST_SOLO; reset_battle();

@@ -9,11 +9,11 @@ static double enemy_push_distance;
 
 /* Two sidesteps replace the former sprint/stamina control. */
 #define WALK_SPEED_FACTOR 0.70
-#define DODGE_TIME 0.20
+#define DODGE_TIME 0.24
 #define DODGE_COOLDOWN 2.0
-static double dodge_pad_r(void) { return 34; }
-static double dodge_pad_x(int side) { return screen_w - (side < 0 ? 304 : 228); }
-static double dodge_pad_y(void) { return atk_y; }
+static double dodge_pad_r(void) { return 48; }
+static double dodge_pad_x(int side) { return screen_w - (side < 0 ? 310 : 205); }
+static double dodge_pad_y(void) { return screen_h - 53; }
 
 static double player_walk_speed(void) {
     double spd = joy_speed * CUBE_SPEED_MULT;
@@ -216,7 +216,7 @@ static void tick_punch_lunge(void) {
     if (step > punch_lunge_left) step = punch_lunge_left;
     if (step > 0) {
         ice_move_body(&player->x, &player->y, player_half(),
-                      player->x + punch->dx * step, player->y + punch->dy * step);
+                      player->x + cos(player->angle) * step, player->y + sin(player->angle) * step);
         player->x = clamp(player->x, player->size, battle_world_w() - player->size);
         player->y = clamp(player->y, player->size, battle_world_h() - player->size);
     }

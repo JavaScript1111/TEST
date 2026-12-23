@@ -255,7 +255,7 @@ punch_forward_offset = 19;
 punch_damage = 1.5; /* three 0.5-damage snowballs */
 /* Every press is the same immediate punch: fixed lunge/knockback distances,
  * both distributed over eased animation frames instead of teleporting. */
-punch_lunge_distance = 5.5;
+punch_lunge_distance = 20.0;
 punch_knockback_distance = 18;
 punch_stretch_max = 0; /* ordinary punches never stretch, charged or held */
 joy_speed = 220.8;
