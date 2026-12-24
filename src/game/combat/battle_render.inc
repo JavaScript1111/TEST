@@ -459,6 +459,45 @@ static void draw_enemy_hitbox(void) {
     }
 }
 
+/* A short straight-line estimate from currently observed motion, not a
+ * promise of the bot's next decision or a remote player's future input. */
+static double enemy_path_endpoint(double x, double y, double vx, double vy, double half,
+                                  double *out_x, double *out_y) {
+    double speed = sqrt(vx * vx + vy * vy);
+    if (!isfinite(speed) || speed < 8 || !isfinite(x) || !isfinite(y)) return 0;
+    double distance = clamp(speed * 0.35, 45, 160);
+    *out_x = clamp(x + vx / speed * distance, half, battle_world_w() - half);
+    *out_y = clamp(y + vy / speed * distance, half, battle_world_h() - half);
+    if (game_state == ST_SOLO) {
+        double sx=x, sy=y;
+        ice_move_enemy_body(&sx, &sy, half, *out_x, *out_y);
+        *out_x=sx; *out_y=sy;
+    }
+    return dist(x, y, *out_x, *out_y) >= 5 ? 1 : 0;
+}
+
+static void draw_enemy_path(double x, double y, double vx, double vy, double half) {
+    double tx, ty;
+    if (admin_cheat_enemy_path() != 1 || finished != 0 || death_active() == 1 ||
+        enemy_path_endpoint(x, y, vx, vy, half, &tx, &ty) == 0) return;
+    double length = dist(x, y, tx, ty), ux = (tx-x)/length, uy = (ty-y)/length;
+    double start = fmin(half + 6, length * 0.5);
+    uint32_t col = 0xE0FFD35Au;
+    line(x+ux*start, y+uy*start, tx, ty, 3, col);
+    line(tx, ty, tx-ux*12-uy*7, ty-uy*12+ux*7, 3, col);
+    line(tx, ty, tx-ux*12+uy*7, ty-uy*12-ux*7, 3, col);
+}
+
+static void draw_solo_enemy_path(void) {
+    double vx=enemy->mvx, vy=enemy->mvy;
+    if (enemy_dash_active > 0) {
+        vx=enemy_dash_dx*azum_dash_speed; vy=enemy_dash_dy*azum_dash_speed;
+    } else if (enemy_quick_dash_t > 0) {
+        vx=enemy_quick_dash_dx*quick_dash_speed; vy=enemy_quick_dash_dy*quick_dash_speed;
+    }
+    if (enemy->hp > 0) draw_enemy_path(enemy->x, enemy->y, vx, vy, enemy_half());
+}
+
 static void draw_enemy_body(void) {
     double ehw = fighter_sprite_half(enemy_scale);
     double es = fighter_sprite_scale(enemy_scale);
@@ -821,6 +860,7 @@ static void draw_game(void) {
     battle_camera_begin();
     draw_player_hitbox_layer();
     draw_enemy_hitbox();
+    draw_solo_enemy_path();
     draw_ability_hitboxes();
     draw_gift();
     draw_boom();

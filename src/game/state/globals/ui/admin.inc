@@ -19,7 +19,7 @@ double cheat_cc;
 double cheat_estun;
 /* Trajectory preview for ebuC's bouncing projectile. */
 double cheat_ball_path;
-/* Auto guard against active attacks, then counter-punch. */
-double cheat_autoblock;
+/* Approximate current enemy movement direction. */
+double cheat_enemy_path;
 /* Suppresses orange stun ring for stuns applied via the admin panel. */
 double cheat_estun_mark;

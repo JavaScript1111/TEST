@@ -60,6 +60,8 @@ static Enemy *enemy_new(void) {
     self->attack_pressure = 0;
     self->player_attack_seen = 0;
     self->player_attack_age = 0;
+    self->attack_clock = -1; self->attack_interval = 0;
+    self->attack_samples = 0; self->attack_prediction_used = 0;
     self->dodge_x = 0;
     self->dodge_y = 0;
     return self;

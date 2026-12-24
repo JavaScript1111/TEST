@@ -102,6 +102,7 @@ struct Enemy {
     double attack_pressure;
     double player_attack_seen;
     double player_attack_age;
+    double attack_clock, attack_interval, attack_samples, attack_prediction_used;
     double dodge_x;
     double dodge_y;
 };

@@ -42,6 +42,8 @@ static void enemy_reset_class_state(void) {
         enemy->attack_pressure = 0;
         enemy->player_attack_seen = 0;
         enemy->player_attack_age = 0;
+        enemy->attack_clock = -1; enemy->attack_interval = 0;
+        enemy->attack_samples = 0; enemy->attack_prediction_used = 0;
         enemy->dodge_x = 0;
         enemy->dodge_y = 0;
     }

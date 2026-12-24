@@ -134,7 +134,7 @@ static const char *admin_cheat_label(double idx) {
             return "Отскоки буКа";
         }
         if (idx == 7) {
-            return "Авто-блок";
+            return "Путь врага";
         }
         return "";
     }
@@ -160,7 +160,7 @@ static const char *admin_cheat_label(double idx) {
         return "ebuC's bounces";
     }
     if (idx == 7) {
-        return "Auto block";
+        return "Enemy path";
     }
     return "";
 }
@@ -188,7 +188,7 @@ static double admin_cheat_value(double idx) {
         return cheat_ball_path;
     }
     if (idx == 7) {
-        return cheat_autoblock;
+        return cheat_enemy_path;
     }
     return 0;
 }
@@ -198,7 +198,7 @@ static double admin_any_cheat_on(void) {
         return 0;
     }
     if (cheat_god == 1 || cheat_damage == 1 || cheat_speed == 1 || cheat_nocd == 1 || cheat_cc == 1 ||
-        cheat_estun == 1 || cheat_ball_path == 1 || cheat_autoblock == 1) {
+        cheat_estun == 1 || cheat_ball_path == 1 || cheat_enemy_path == 1) {
         return 1;
     }
     return 0;
@@ -257,8 +257,8 @@ static void admin_press_cheat(double idx) {
         }
     }
     if (idx == 7) {
-        cheat_autoblock = v;
-        ds_log(v == 1 ? "admin: auto block on" : "admin: auto block off");
+        cheat_enemy_path = v;
+        ds_log(v == 1 ? "admin: enemy path on" : "admin: enemy path off");
     }
 }
 
@@ -293,8 +293,8 @@ static double admin_cheat_ball_path(void) {
     return admin_modifiers_allowed() == 1 && cheat_ball_path == 1 ? 1 : 0;
 }
 
-static double admin_cheat_autoblock(void) {
-    return admin_modifiers_allowed() == 1 && cheat_autoblock == 1 ? 1 : 0;
+static double admin_cheat_enemy_path(void) {
+    return admin_modifiers_allowed() == 1 && cheat_enemy_path == 1 ? 1 : 0;
 }
 
 static double admin_tab_slots(void) {

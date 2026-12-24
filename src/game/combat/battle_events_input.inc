@@ -312,6 +312,8 @@ static void draw_online(void) {
                 /* The remote killer walks the last step toward the victim. */
                 death_killer_pose(&rx, &ry, &ra);
             }
+            if (i != net_slot() && i >= 0 && i < 8 && arr_get(remotes, b + 5) == 1)
+                draw_enemy_path(rx, ry, rpred_vx[(int)i], rpred_vy[(int)i], player_half());
             draw_codecracker_fx_slot(i, rx, ry, ra);
             double rsh = death_active() == 1 ? 0 : astra_strike_shift(remote_grab_get(i, GRAB_ACTIVE) == 1, remote_grab_get(i, GRAB_T));
             double bxa = rx + cos(ra) * rsh;

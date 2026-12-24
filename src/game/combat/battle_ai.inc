@@ -67,8 +67,25 @@ static double enemy_counter_window(void) {
  * chooses one of three intentions.  No HP, damage, speed or cooldown value is
  * changed here: the improvement is decision quality only. */
 static void enemy_tactics_tick(double d, double reach) {
+    if (enemy->attack_clock >= 0) {
+        enemy->attack_clock += clamp(dt, 0, 0.1);
+        if (enemy->attack_clock > 2.5) {
+            enemy->attack_clock = -1;
+            enemy->attack_samples = 0;
+        }
+    }
     if (punch != NULL && punch->active == 1 && punch_left > 0) {
         if (enemy->player_attack_seen == 0) {
+            /* Learn only intervals between observed swings, never future input. */
+            if (enemy->attack_clock >= 0.20 && enemy->attack_clock <= 2.0) {
+                enemy->attack_interval = enemy->attack_samples > 0
+                    ? lerp(enemy->attack_interval, enemy->attack_clock, 0.5) : enemy->attack_clock;
+                enemy->attack_samples = fmin(enemy->attack_samples + 1, 4);
+            } else if (enemy->attack_clock >= 0) {
+                enemy->attack_samples = 0;
+            }
+            enemy->attack_clock = 0;
+            enemy->attack_prediction_used = 0;
             enemy->player_attack_seen = 1;
             enemy->player_attack_age = 0;
             enemy->react = enemy_human_react_min + (rand() % 100) / 100.0 *
@@ -204,6 +221,20 @@ static void enemy_engage(double desired) {
     enemy->svx = lerp(enemy->svx, vx, ms);
     enemy->svy = lerp(enemy->svy, vy, ms);
     enemy_move(enemy->svx, enemy->svy);
+}
+
+static double enemy_anticipates_punch(double d, double reach) {
+    if (enemy->attack_samples < 1 || enemy->attack_prediction_used || enemy->attack_clock < 0 ||
+        (punch != NULL && punch->active == 1) || player_stun > 0 || player_freeze > 0 ||
+        d < 1 || d > reach * 1.35 ||
+        enemy->attack_clock < enemy->attack_interval - 0.10 ||
+        enemy->attack_clock > enemy->attack_interval + 0.12)
+        return 0;
+    double fx = cos(player->angle), fy = sin(player->angle);
+    double ahead = ((enemy->x - player->x) * fx + (enemy->y - player->y) * fy) / d;
+    if (ahead < 0.85 || ice_segment_hits(player->x, player->y, enemy->x, enemy->y, 0) == 1)
+        return 0;
+    return 1;
 }
 
 static void enemy_begin_dodge(double threat_x, double threat_y) {
@@ -429,12 +460,10 @@ static void update_enemy(void) {
         enemy_begin_dodge(ref_x, ref_y);
         return;
     }
-    /* Repeated, observed punches reveal a rhythm: sidestep the aimed lane
-     * before the next likely swing, subject to the same dodge cooldown. */
-    if (enemy_class == CLASS_ORDINARY && enemy->attack_pressure >= 0.3 && enemy->freeze <= 0 && enemy->dodge_cd <= 0 &&
-        punch_cd > 0 && punch_cd < 0.12 && d < reach * 1.45 &&
-        ((enemy->x - player->x) * cos(player->angle) +
-         (enemy->y - player->y) * sin(player->angle)) / d > 0.80) {
+    /* Extrapolate a learned rhythm only after at least two observed swings.
+     * This is fallible: players can pause, turn, or change timing. */
+    if (enemy_anticipates_punch(d, reach) == 1 && enemy->freeze <= 0 && enemy->dodge_cd <= 0) {
+        enemy->attack_prediction_used = 1;
         enemy_begin_dodge(cos(player->angle), sin(player->angle));
         return;
     }

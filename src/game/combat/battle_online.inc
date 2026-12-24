@@ -512,7 +512,6 @@ static void update_online(void) {
     update_aim();
     ball_online_tick();
     christmas_tick();
-    autoblock_tick();
     if (finished != 0) {
         return;
     }
