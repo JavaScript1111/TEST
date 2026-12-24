@@ -120,7 +120,7 @@ static void reset_battle(void) {
     dash_cd = 0;
     dash_travel = 0;
     enemy_dash_travel = 0;
-    dodge_cd = 0; dodge_invuln = 0;
+    dodge_left_cd = 0; dodge_right_cd = 0; dodge_invuln = 0;
     quick_dash_t = 0;
     quick_dash_dx = 1;
     quick_dash_dy = 0;
@@ -218,10 +218,11 @@ static void reset_battle(void) {
         arr_push(codecracker_touch_cds, 0);
         cci = cci + 1;
     }
-    joy.x = 130;
-    joy.y = screen_h - 150;
+    /* Keep the stick away from the left dodge on narrow landscapes. */
+    joy.x = screen_w < 700 ? 70 : 130;
+    joy.y = screen_h - (screen_w < 700 ? 65 : 150);
     joy.r = 70;
-    /* Keep larger dodge buttons below/left of punch and reserve a gap
+    /* Keep dodge buttons level with and left of punch and reserve a gap
      * between the upper abilities for the seasonal snowball. */
     atk_x = screen_w - 132;
     atk_y = screen_h - 138;

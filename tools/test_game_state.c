@@ -2946,12 +2946,12 @@ static void test_quick_dash(void) {
     double saved_state=game_state, saved_class=player_class, saved_finished=finished, saved_dt=dt;
     double saved_intro=battle_intro_t, saved_hp=player->hp, saved_angle=player->angle;
     game_state=ST_SOLO; player_class=CLASS_ORDINARY; finished=0; battle_intro_t=0;
-    quick_dash_t=0; dodge_cd=0; dodge_invuln=0; player->angle=0; player->hp=player->max_hp;
+    quick_dash_t=0; dodge_left_cd=0; dodge_right_cd=0; dodge_invuln=0; player->angle=0; player->hp=player->max_hp;
     touch_game(dodge_pad_x(-1),dodge_pad_y(),0,877);
     assert(quick_dash_t>0 && quick_dash_dy<0 && dodge_invuln>0);
     game_state=saved_state; player_class=saved_class; finished=saved_finished; dt=saved_dt;
     battle_intro_t=saved_intro; player->hp=saved_hp; player->angle=saved_angle;
-    quick_dash_t=0; dodge_cd=0; dodge_invuln=0; revive_prot=0;
+    quick_dash_t=0; dodge_left_cd=0; dodge_right_cd=0; dodge_invuln=0; revive_prot=0;
     puts("side dodge OK");
 }
 

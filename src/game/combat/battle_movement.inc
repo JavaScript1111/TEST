@@ -9,11 +9,11 @@ static double enemy_push_distance;
 
 /* Two sidesteps replace the former sprint/stamina control. */
 #define WALK_SPEED_FACTOR 0.70
-#define DODGE_TIME 0.24
+#define DODGE_TIME 0.30
 #define DODGE_COOLDOWN 2.0
 static double dodge_pad_r(void) { return 48; }
-static double dodge_pad_x(int side) { return screen_w - (side < 0 ? 310 : 205); }
-static double dodge_pad_y(void) { return screen_h - 53; }
+static double dodge_pad_x(int side) { return screen_w - (side < 0 ? 350 : 245); }
+static double dodge_pad_y(void) { return atk_y; }
 
 static double player_walk_speed(void) {
     double spd = joy_speed * CUBE_SPEED_MULT;

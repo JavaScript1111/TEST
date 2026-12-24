@@ -405,7 +405,10 @@ static void joy_touch(double x, double y, double action, double id) {
         if (joy_id != -1) {
             return;
         }
-        if (sqrt((x - joy.x) * (x - joy.x) + (y - joy.y) * (y - joy.y)) > 150) {
+        /* Shrink only the generous stick touch margin on narrow layouts;
+         * never let it extend into either dodge's actual touch circle. */
+        double joy_hit_r = fmin(150, fmax(0, dist(joy.x, joy.y, dodge_pad_x(-1), dodge_pad_y()) - dodge_pad_r() - 1));
+        if (sqrt((x - joy.x) * (x - joy.x) + (y - joy.y) * (y - joy.y)) > joy_hit_r) {
             return;
         }
         joy_id = id;

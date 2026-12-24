@@ -35,9 +35,11 @@ static XmasBall enemy_xmas_balls[XMAS_MAX_BALLS];
 static double enemy_xmas_shot;
 static double enemy_xmas_cd;
 
-/* Snowball sits between the two class-super pads, even for a class without
- * supers. Its radius and hit slop leave both neighbouring pads free. */
-static double christmas_pad_x(void) { return (atk2_x + atk3_x) * 0.5; }
+/* Classes with abilities keep the snowball between them; without abilities
+ * it sits above the punch instead. */
+static double christmas_pad_x(void) {
+    return class_has_super(player_class) == 1 ? (atk2_x + atk3_x) * 0.5 : atk_x;
+}
 static double christmas_pad_y(void) { return atk2_y; }
 static double christmas_pad_r(void) { return 45; }
 static double christmas_cooldown_left(void) { return xmas_cd; }

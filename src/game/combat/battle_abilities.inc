@@ -310,7 +310,8 @@ static void tick_dash(void) {
 }
 
 static void tick_quick_dash(void) {
-    dodge_cd = tick_down(dodge_cd);
+    dodge_left_cd = tick_down(dodge_left_cd);
+    dodge_right_cd = tick_down(dodge_right_cd);
     dodge_invuln = tick_down(dodge_invuln);
     quick_dash_cd = tick_down(quick_dash_cd);
     if (quick_dash_t > 0) {

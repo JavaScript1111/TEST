@@ -508,8 +508,8 @@ def test_multitouch(assets: Path) -> None:
                 # finger 0: the stick, walked up and tilted diagonally right-up, then centered
                 "--touch", "1000:130:810:0:0", "--touch", "1010:130:745:2:0",
                 "--touch", "1024:182:775:2:0", "--touch", "1030:130:810:2:0",
-                # finger 1: left dodge pad at (230, 907)
-                "--touch", "1040:230:907:0:1", "--touch", "1041:230:907:1:1", "--report", "1060",
+                # finger 1: left dodge pad at (190, 822)
+                "--touch", "1040:190:822:0:1", "--touch", "1041:190:822:1:1", "--report", "1060",
                 # finger 2: punch after the dash; no hidden guard may be raised
                 "--touch", "1070:408:822:0:2", "--touch", "1095:408:822:1:2",
                 "--report", "1100",

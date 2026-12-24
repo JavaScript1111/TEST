@@ -55,7 +55,7 @@ double atk3_x;
 double atk3_y;
 double joy_id;
 /* Run uses a separate finger from the movement joystick. */
-double dodge_cd, dodge_invuln;
+double dodge_left_cd, dodge_right_cd, dodge_invuln;
 double blk_x;
 double blk_y;
 double blk_id;
