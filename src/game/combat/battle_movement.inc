@@ -577,6 +577,8 @@ static void enemy_ice_coast(void) {
 
 static void enemy_move(double vx, double vy) {
     double f = CUBE_SPEED_MULT * enemy_freeze_factor() * enemy->speed_var;
+    if (enemy_level >= 2 && enemy_class == CLASS_ORDINARY) f *= 1 + ordinary_speed_bonus;
+    else if (enemy_level >= 2 && enemy_class == CLASS_AZUM) f *= 1 + azum_speed_bonus;
     /* The junk pile and the ice cubes both bend the route: the bot walks
      * around an ice block instead of passing through it. */
     hack_avoid_vector(enemy->x, enemy->y, &vx, &vy);
@@ -594,6 +596,8 @@ static void enemy_move(double vx, double vy) {
         double tx = vx * f * ice_speed_mult;
         double ty = vy * f * ice_speed_mult;
         double top_ref = bot_speed * CUBE_SPEED_MULT * ice_speed_mult;
+        if (enemy_level >= 2 && enemy_class == CLASS_ORDINARY) top_ref *= 1 + ordinary_speed_bonus;
+        else if (enemy_level >= 2 && enemy_class == CLASS_AZUM) top_ref *= 1 + azum_speed_bonus;
         double dvx = tx - enemy_ice_vx;
         double dvy = ty - enemy_ice_vy;
         double dm = sqrt(dvx * dvx + dvy * dvy);
@@ -800,9 +804,6 @@ static double enemy_roll_cooldown(void) {
     enemy->speed_var = 0.85 + (rand() % 100) / 100.0 * enemy_human_speed_var;
     if (r < enemy_cooldown_min) {
         r = enemy_cooldown_min;
-    }
-    if (player_class == CLASS_ORDINARY) {
-        r = r * 1.25;
     }
     return r;
 }

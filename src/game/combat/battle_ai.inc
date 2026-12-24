@@ -187,7 +187,7 @@ static void enemy_engage(double desired) {
     double toward_enemy = ((enemy->x - player->x) * cos(player->angle) +
                            (enemy->y - player->y) * sin(player->angle)) / d;
     if (enemy_class == CLASS_ORDINARY && enemy->attack_pressure >= 1.0 &&
-        toward_enemy > 0.65 && d < 175 && punch_cd < 0.24) {
+        toward_enemy > 0.65 && d < 175 && punch_cd < 0.10 && enemy_counter_window() == 0) {
         radial = fmin(radial, 0);
         orbit = bot_speed * enemy->strafe;
     }
@@ -297,38 +297,58 @@ static void update_enemy(void) {
             enemy->poison_damage = 0;
         }
     }
+    /* Keep observing the player's attack rhythm during recoil or stun.
+     * Movement/attacks still remain disabled until those effects expire. */
+    double dx = player->x - enemy->x;
+    double dy = player->y - enemy->y;
+    double d = sqrt(dx * dx + dy * dy);
+    if (d < 1) d = 1;
+    double pr = player_half();
+    double reach = punch_forward_offset + enemy_punch_reach + pr;
+    enemy_tactics_tick(d, reach);
     if (enemy->stun > 0) {
         enemy_ice_reset();
         enemy->stun = tick_down(enemy->stun);
         return;
     }
     if (punch_enemy_push_left > 0) {
-        /* The eased recoil should not be cancelled by AI walking forward. */
+        /* Recoil still moves the enemy, but like the player it may wind up
+         * and punch during that displacement. It cannot walk or dodge. */
         enemy_ice_reset();
         enemy->svx = 0;
         enemy->svy = 0;
-        return;
+        if (enemy->state == 0 && enemy->cooldown <= 0 && d <= reach &&
+            astra_parry_active() == 0) (void)start_enemy_attack();
+        if (enemy->state != 2 && enemy->state != 5) return;
     }
-    double dx = player->x - enemy->x;
-    double dy = player->y - enemy->y;
-    double d = sqrt(dx * dx + dy * dy);
-    if (d < 1) {
-        d = 1;
-    }
-    double pr = player_half();
-    double reach = punch_forward_offset + enemy_punch_reach + pr;
-    enemy_tactics_tick(d, reach);
     if (enemy_tick_class_abilities() == 1) {
         return;
+    }
+    /* A committed swing cannot be cancelled, but the bot can react during
+     * the visible windup or recovery instead of standing in a known threat. */
+    if ((enemy->state == 5 || enemy->state == 3) && punch_enemy_push_left <= 0 &&
+        enemy->freeze <= 0 && enemy->dodge_cd <= 0) {
+        double tx = 0, ty = 0;
+        double projectile = enemy_threat_vector(&tx, &ty);
+        double observed = enemy_observed_punch_threat();
+        double predicted = enemy_anticipates_punch(d, reach);
+        if (projectile == 1 || observed == 1 || predicted == 1) {
+            if (predicted == 1 && projectile == 0 && observed == 0) enemy->attack_prediction_used = 1;
+            enemy_begin_dodge(projectile == 1 ? tx : cos(player->angle),
+                              projectile == 1 ? ty : sin(player->angle));
+            return;
+        }
     }
     if (enemy->state == 5) {
         /* Maintain the attack lane during the readable windup instead of
          * standing still while a retreating target walks out of reach. */
-        if (enemy_class == CLASS_ORDINARY) {
-            enemy_predict(enemy_lead);
-            enemy_engage(reach * 0.66);
-        } else {
-            enemy_ice_coast();
+        if (punch_enemy_push_left <= 0) {
+            if (enemy_class == CLASS_ORDINARY) {
+                enemy_predict(enemy_lead);
+                enemy_engage(reach * 0.66);
+            } else {
+                enemy_ice_coast();
+            }
         }
         enemy_face_attack();
         enemy->state_time = enemy->state_time - dt;
@@ -353,7 +373,7 @@ static void update_enemy(void) {
         return;
     }
     if (enemy->state == 2) {
-        enemy_ice_coast();
+        if (punch_enemy_push_left <= 0) enemy_ice_coast();
         enemy_punch_x = enemy->x;
         enemy_punch_y = enemy->y;
         enemy_punch_dx = cos(enemy->angle);
@@ -369,11 +389,19 @@ static void update_enemy(void) {
                     ds_log("enemy punch blocked by ice");
                 } else if (revive_prot <= 0) {
                     double parried = astra_parry_active();
+                    double hp_before = player->hp;
                     death_punch_context = 1;
-                    double hit_dead = take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level) *
-                                                         (player_class == CLASS_ORDINARY ? 0.85 : 1.0),
+                    double hit_dead = take_damage_at(enemy_class_punch_damage_for(enemy_class, enemy_level),
                                                      enemy->x, enemy->y);
                     death_punch_context = 0;
+                    /* Same ordinary/Azum on-hit recovery as a player at that
+                     * level, only after damage actually reaches the target. */
+                    if (player->hp < hp_before && enemy->hp > 0) {
+                        double heal = enemy_class == CLASS_ORDINARY
+                            ? (enemy_level >= 3 ? ordinary_attack_heal : 0.12)
+                            : (enemy_class == CLASS_AZUM && enemy_level >= 3 ? azum_attack_heal : 0);
+                        enemy->hp = clamp(enemy->hp + heal, 0, enemy->max_hp);
+                    }
                     if (hit_dead == 0 && parried == 0) {
                         punch_knockback_player(enemy_punch_dx, enemy_punch_dy);
                     }
@@ -446,8 +474,12 @@ static void update_enemy(void) {
         if (enemy->state_time <= 0.000001) {
             enemy->state_time = 0;
             enemy->state = 0;
-            enemy->cooldown = 0;
             enemy->think = 0.04;
+            /* Counter from the end of a dodge when genuinely in range;
+             * never reset the punch cooldown or attack into Astra's parry. */
+            if (enemy->cooldown <= 0 && astra_parry_active() == 0 &&
+                dist(enemy->x, enemy->y, player->x, player->y) <= reach &&
+                revive_prot <= 0 && start_enemy_attack() == 1) return;
         }
         return;
     }

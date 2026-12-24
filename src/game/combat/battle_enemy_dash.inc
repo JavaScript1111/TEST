@@ -235,15 +235,19 @@ static double enemy_threat_vector(double *out_tx, double *out_ty) {
 }
 
 static double enemy_evade_score(double dx, double dy, double tx, double ty) {
-    double ex = enemy->x + dx * 118;
-    double ey = enemy->y + dy * 118;
+    /* Score the full side-dodge length rather than an obsolete short step. */
+    double ex = enemy->x + dx * (quick_dash_speed * DODGE_TIME);
+    double ey = enemy->y + dy * (quick_dash_speed * DODGE_TIME);
     double margin = enemy->size + 22;
     double room = fmin(fmin(ex - margin, battle_world_w() - margin - ex),
                        fmin(ey - margin, battle_world_h() - margin - ey));
     double side_clear = fabs(dx * ty - dy * tx);
     double back_step = 0 - (dx * tx + dy * ty);
     double player_gap = dist(ex, ey, player->x, player->y);
-    double score = room * 2.0 + side_clear * 110 + back_step * 34 + player_gap * 0.12;
+    double score = room * 2.0 + side_clear * 110 + back_step * 34;
+    /* A safe escape that leaves us near striking range permits a counter,
+     * instead of repeatedly fleeing across the arena after every dodge. */
+    score -= fabs(player_gap - 115) * 1.2;
     if (ice_segment_hits(enemy->x, enemy->y, ex, ey, enemy_half()) == 1) {
         score = score - 900;
     }

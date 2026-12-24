@@ -111,7 +111,8 @@ static void enemy_pick_random_class(void) {
     enemy_skin = enemy_pick_random_skin(enemy_class);
     enemy_codecracker_t = 0;
     enemy_codecracker_touch_cd = 0;
-    enemy_level = 0;
+    /* Levels are the same 0..max_level scale used by the player's classes. */
+    enemy_level = rand() % ((int)max_level + 1);
     enemy_revived = 0;
     enemy_revive_prot = 0;
     enemy_super_cd = enemy_first_super_min + (rand() % 100) / 100.0 * (enemy_first_super_max - enemy_first_super_min);
@@ -135,7 +136,7 @@ static void enemy_pick_random_class(void) {
         enemy->max_hp = enemy->max_hp * ORDINARY_ENEMY_HP_BONUS;
     }
     enemy->hp = enemy->max_hp;
-    ds_log("enemy class %g hp %g", enemy_class, enemy->max_hp);
+    ds_log("enemy class %g level %g hp %g", enemy_class, enemy_level, enemy->max_hp);
 }
 
 static double enemy_izum_reroll(void) {

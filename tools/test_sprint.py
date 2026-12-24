@@ -100,7 +100,7 @@ int main(void) {
     enemy->x=500; enemy->y=400; enemy->stun=0; enemy->state=0; enemy->dodge_cd=0;
     enemy_begin_dodge(0,1); enemy->dodge_x=1; enemy->dodge_y=0;
     dt=0.30; update_enemy();
-    assert(enemy->x < 600-30-enemy_half()+0.01 && enemy->state==0);
+    assert(enemy->x < 600-30-enemy_half()+0.01 && (enemy->state==0 || enemy->state==5));
     ice_reset(); dt=0.02;
 
     /* At common display sizes dodge controls do not overlap snowball or punch. */

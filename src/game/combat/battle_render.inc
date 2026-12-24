@@ -890,6 +890,9 @@ static void draw_game(void) {
     double w = screen_w / 4;
     draw_battle_hud_bar(20, 20, w, 28, player->hp, player->max_hp, 0x7ED321, 0);
     draw_battle_hud_bar(screen_w - w - 20, 20, w, 28, enemy->hp, enemy->max_hp, 0xE94560, 0);
+    /* Display the actual class level selected for this Solo opponent. */
+    text_in_box(ds_concat(ds_concat(tr_level(), " "), ds_num_to_string(enemy_level)),
+                screen_w - w - 20, 52, w, 22, 0xFFFFFFFFu, 0.45);
     draw_controls();
     if (game_state == ST_ONLINE) {
         char label[96];
