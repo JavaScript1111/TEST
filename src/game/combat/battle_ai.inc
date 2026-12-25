@@ -57,7 +57,8 @@ static double enemy_observed_punch_threat(void) {
  * waiting for a cooldown window which ordinary punches never have. */
 static double enemy_counter_window(void) {
     if (enemy_free_window() == 1) return 1;
-    return enemy_class == CLASS_ORDINARY && punch != NULL && punch->active == 1 &&
+    return (enemy_class == CLASS_ORDINARY || (class_is_astra(enemy_class) == 1 && player_class == CLASS_AZUM)) &&
+           punch != NULL && punch->active == 1 &&
            enemy->player_attack_seen == 1 && enemy->player_attack_age >= enemy->react && punch_left > 0 &&
            punch_cd > 0 && enemy_in_danger() == 0;
 }
@@ -134,9 +135,10 @@ static double enemy_tactical_distance(double reach) {
 }
 
 static double start_enemy_attack(void) {
-    /* Bot Astra follows the same kit as the player: shield and unlocked
-     * counterattack only, never the generic punch state. */
-    if (class_is_astra(enemy_class) == 1) {
+    /* Astra has the same ordinary punch as the player. Preserve the shield
+     * and its unlocked counter window instead of attacking through either. */
+    if (class_is_astra(enemy_class) == 1 &&
+        (egrab_parry_t > 0 || egrab_unlock_t > 0 || egrab_ready_t > 0 || egrab_state != 0)) {
         return 0;
     }
     enemy_predict(enemy_lead);
@@ -343,7 +345,7 @@ static void update_enemy(void) {
         /* Maintain the attack lane during the readable windup instead of
          * standing still while a retreating target walks out of reach. */
         if (punch_enemy_push_left <= 0) {
-            if (enemy_class == CLASS_ORDINARY) {
+            if (enemy_class == CLASS_ORDINARY || (class_is_astra(enemy_class) == 1 && player_class == CLASS_AZUM)) {
                 enemy_predict(enemy_lead);
                 enemy_engage(reach * 0.66);
             } else {

@@ -27,14 +27,40 @@ int main(void) {
     dodge_invuln=0; revive_prot=0; player_class=CLASS_ORDINARY; player_block=0;
     impact_reset(); death_punch_context=1; take_damage_at(1,400,300); death_punch_context=0;
     assert(active()==12); int drops=0; for(int i=0;i<IMPACT_PARTICLES;i++) drops+=impact_particles[i].life>0 && impact_particles[i].blood;
-    assert(drops==5); adm_reset_log(); draw_impact_particles();
+    assert(drops==5);
+    assert(impact_opacity(&impact_particles[0])==0);
+    dt=0.02; impact_tick(); double first=impact_opacity(&impact_particles[0]);
+    impact_tick(); assert(impact_opacity(&impact_particles[0])>first);
+    adm_reset_log(); draw_impact_particles();
     assert(adm_has_rgb(0xA81927u) && adm_has_rgb(0xFFFFFFu));
     impact_reset(); dodge_invuln=1; death_punch_context=1; take_damage_at(1,400,300); death_punch_context=0;
     assert(active()==0); dodge_invuln=0;
     enemy->hp=enemy->max_hp=20; enemy_revive_prot=0; egrab_parry_t=0;
     death_punch_context=1; enemy_apply_damage_at(1,300,300); death_punch_context=0;
     assert(active()==12); dt=0.05; for(int i=0;i<20;i++) impact_tick(); assert(active()==0);
-    impact_emit(1,1,0,0); reset_battle(); assert(active()==0);
+    /* Rotated sprite: emission begins at its actual geometric front edge,
+     * and no particle can fly beyond the attacker's original position. */
+    for (int angle=0; angle<360; angle+=15) {
+        impact_reset(); double ang=angle*pi/180, ca=cos(sprite_a(ang)), sa=sin(sprite_a(ang));
+        impact_emit(300,300,600,300,ang,1,1,-3);
+        double half=25*cube_scale*1.12;
+        for(int j=0;j<12;j++) {
+            ImpactParticle *p=&impact_particles[j]; double dx=p->x-300,dy=p->y-300;
+            double lx=ca*dx+sa*dy, ly=-sa*dx+ca*dy;
+            assert(fabs(fmax(fabs(lx),fabs(ly))-half)<1e-6);
+        }
+        dt=0.01;
+        for(int k=0;k<40;k++) { impact_tick(); for(int j=0;j<12;j++) {
+            ImpactParticle *p=&impact_particles[j]; if(p->life>0) assert(p->x <= 600-3+1e-6);
+        } }
+    }
+    impact_reset(); impact_emit(300,300,350,300,0,1,1,-3);
+    for(int j=0;j<12;j++) assert(impact_particles[j].x<=347.001); /* overlapping sprites */
+    impact_reset(); enemy->x=600; enemy->y=300;
+    impact_emit(300,300,600,300,0,1,1,-2);
+    enemy->x=380; dt=0.02; impact_tick();
+    for(int j=0;j<12;j++) assert(impact_particles[j].x<=enemy->x-3+1e-6);
+    impact_emit(1,1,0,0,0,1,1,-3); reset_battle(); assert(active()==0);
     player->max_hp=0; assert(player_low_hp_amount()==0);
     puts("impact damage, glints, expiry, blocked hits, low HP speed and vignette OK");
     state_destroy(); return 0;

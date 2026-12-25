@@ -189,7 +189,7 @@ static double enemy_apply_damage(double dmg) {
     if (dmg > max_hit_damage) {
         dmg = max_hit_damage;
     }
-    if (dmg > 0 && death_punch_context == 1) impact_emit(enemy->x, enemy->y, impact_sx, impact_sy);
+    if (dmg > 0 && death_punch_context == 1) impact_emit(enemy->x, enemy->y, impact_sx, impact_sy, enemy->angle, enemy_scale, player_scale, -1);
     enemy->hp = enemy->hp - dmg;
     if (enemy->hp < 0) {
         enemy->hp = 0;
