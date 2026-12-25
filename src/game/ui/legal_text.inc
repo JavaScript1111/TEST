@@ -52,10 +52,9 @@ static const char *const legal_ru[LEGAL_PAGES][LEGAL_LINES + 1] = {
      "Отзыв согласия - это удаление аккаунта:", "кнопка ниже стирает аккаунт, профиль",
      "в облаке и данные на этом устройстве.", "Ответ на обращение - до 10 рабочих дней.",
      "Жалобу можно подать в Роскомнадзор.", ""},
-    {"Лицензия и авторские права", "Код, графика, музыка, тексты и персонажи", "принадлежат правообладателю.",
-     "Все права защищены.", "Музыка и звуки синтезированы", "для проекта: в них нет сэмплов или",
-     "чужих записей и мелодий. Eclipse Of Two:", "автор и правообладатель - Дмитрий Густенёв.", "Копировать, распространять, продавать",
-     "игру, её код и материалы, декомпилировать", "их и обходить защиту запрещено."},
+    {"Лицензия и авторские права", "© 2026 Дима Густенёв. Все права", "на материалы проекта защищены.",
+     "Личная игра в официальную сборку", "разрешена бесплатно. Код и материалы", "нельзя копировать или распространять",
+     "без письменного разрешения, кроме", "случаев, разрешённых законом.", "Сторонние материалы сохраняют", "свои лицензии. Подробнее: LICENSE", "и THIRD_PARTY_NOTICES.md."},
 };
 
 static const char *const legal_en[LEGAL_PAGES][LEGAL_LINES + 1] = {
@@ -93,10 +92,9 @@ static const char *const legal_en[LEGAL_PAGES][LEGAL_LINES + 1] = {
      "Withdrawing consent deletes the account:", "the button below erases the account, the",
      "cloud profile and data on this device.", "Requests are answered within 10 working days.",
      "You may complain to Roskomnadzor.", ""},
-    {"License and copyright", "The code, graphics, music, texts and", "characters belong to the rights holder.",
-     "All rights reserved.", "Music and sound effects are made", "for the project without samples or",
-     "borrowed recordings or melodies. Eclipse Of Two:", "author and rights holder Dmitry Gustenev.", "Copying, distributing or selling the game,",
-     "its code and materials, or bypassing", "the protection is prohibited."},
+    {"License and copyright", "© 2026 Dima Gustenyov. Project rights", "are reserved to their rights holder.",
+     "Personal play of the official build", "is permitted free of charge. Copying or", "distributing code and materials requires",
+     "written permission, except where law", "permits otherwise. Third-party materials", "retain their own licenses. See LICENSE", "and THIRD_PARTY_NOTICES.md", "for details."},
 };
 
 static const char *legal_line(double page, double line) {

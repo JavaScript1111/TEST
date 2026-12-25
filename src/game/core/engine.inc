@@ -227,6 +227,7 @@ static void logic_update(void) {
             }
         }
     }
+    if (game_state == ST_SOLO || game_state == ST_ONLINE || game_state == ST_BOSS) impact_tick();
     if (game_state == ST_SOLO) {
         update_game();
     } else if (game_state == ST_BOSS) {

@@ -61,6 +61,8 @@ static double take_damage(double dmg) {
             block_success_t = 0.75;
         }
     }
+    double impact_sx = dmg_from_k ? dmg_from_x : player->x - cos(player->angle);
+    double impact_sy = dmg_from_k ? dmg_from_y : player->y - sin(player->angle);
     dmg_from_k = 0;
     if (codecracker_super_active() == 1) {
         /* Apply CodeCracker's Overclock reduction, including a borrowed cast. */
@@ -77,6 +79,7 @@ static double take_damage(double dmg) {
         real = max_hit_damage;
     }
     if (real > 0) {
+        if (death_punch_context == 1) impact_emit(player->x, player->y, impact_sx, impact_sy);
         player_hurt_a = 1;
     }
     player->hp = clamp(player->hp - real, 0, player->max_hp);

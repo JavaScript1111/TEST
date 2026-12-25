@@ -1,4 +1,5 @@
 static void reset_battle(void) {
+    impact_reset();
     if (player_class == CLASS_RUBY && ruby_allowed() != 1) {
         player_class = CLASS_ORDINARY;
         sync_selected_class();

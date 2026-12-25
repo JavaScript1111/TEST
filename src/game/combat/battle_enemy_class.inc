@@ -180,6 +180,8 @@ static double enemy_apply_damage(double dmg) {
         }
         return 0;
     }
+    double impact_sx = dmg_from_k ? dmg_from_x : enemy->x - cos(enemy->angle);
+    double impact_sy = dmg_from_k ? dmg_from_y : enemy->y - sin(enemy->angle);
     dmg_from_k = 0;
     if (enemy_class == CLASS_EBUC || enemy_class == CLASS_IZUM) {
         dmg = enemy_shield_absorb(dmg);
@@ -187,6 +189,7 @@ static double enemy_apply_damage(double dmg) {
     if (dmg > max_hit_damage) {
         dmg = max_hit_damage;
     }
+    if (dmg > 0 && death_punch_context == 1) impact_emit(enemy->x, enemy->y, impact_sx, impact_sy);
     enemy->hp = enemy->hp - dmg;
     if (enemy->hp < 0) {
         enemy->hp = 0;

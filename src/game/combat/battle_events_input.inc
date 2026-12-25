@@ -358,6 +358,7 @@ static void draw_online(void) {
     draw_status_aura(player->x, player->y, player->size, poison_rgb, poison_rim, ppoison_a * death_killer_fade_of(FLOOK_ME));
     draw_status_aura(player->x, player->y, player->size, stun_rgb, stun_rim, pstun_a * death_killer_fade_of(FLOOK_ME));
     draw_azum_revive_fx();
+    draw_impact_particles();
     battle_camera_end();
     draw_snow();
     draw_screen_fx();

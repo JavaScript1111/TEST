@@ -884,6 +884,7 @@ static void draw_game(void) {
     draw_status_aura(enemy->x, enemy->y, enemy->size, poison_rgb, poison_rim, poison_a * enemy_death_alpha);
     draw_status_aura(enemy->x, enemy->y, enemy->size, stun_rgb, stun_rim, stun_a * enemy_death_alpha);
     draw_azum_revive_fx();
+    draw_impact_particles();
     battle_camera_end();
     draw_snow();
         draw_screen_fx();

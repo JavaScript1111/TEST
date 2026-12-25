@@ -1,6 +1,8 @@
 static void draw_vignette(void) {
     double peak = 0.28;
-    uint32_t rgb = 0x000000u;
+    double low = player_low_hp_amount();
+    uint32_t rgb = ((uint32_t)(int)(145 * low + 0.5)) << 16;
+    peak += 0.12 * low;
     int steps = 10;
     double sx = screen_w * 0.085 / steps;
     double sy = screen_h * 0.085 / steps;

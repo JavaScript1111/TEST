@@ -62,6 +62,7 @@
 #include "combat/hit_geometry.inc"
 #include "combat/battle_turrets.inc"
 #include "combat/battle_hitscan.inc"
+#include "combat/battle_impact.inc"
 #include "combat/battle_damage.inc"
 #include "combat/battle_camera.inc"
 #include "combat/battle_setup.inc"

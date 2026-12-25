@@ -1,122 +1,100 @@
-Cubic Battle 4 - ПРОПРИЕТАРНАЯ ЛИЦЕНЗИЯ / PROPRIETARY LICENSE
+CUBIC BATTLE 4 — ПРОПРИЕТАРНАЯ ЛИЦЕНЗИЯ / PROPRIETARY LICENSE
 
-Copyright (C) 2026 Дима Густенёв (Dimasi4ek229). Все права защищены.
-All rights reserved.
+Copyright © 2026 Дима Густенёв (Dimasi4ek229). Все права защищены.
+Copyright © 2026 Dima Gustenyov (Dimasi4ek229). All rights reserved.
 
-RU:
+РУССКИЙ
 
-Единая лицензия проекта применяется к Cubic Battle 4 в обоих официальных
-репозиториях правообладателя: JavaScript1111/TEST и
-JavaScript1111/Cubic-Battle-4-Releases, включая исходные материалы и
-выпущенные сборки, в пределах принадлежащих правообладателю прав.
-Публичная доступность репозитория релизов не меняет условия лицензии и не
-отменяет действующие лицензии сторонних компонентов.
+1. Область действия. Настоящие условия применяются к Cubic Battle 4,
+исходному коду, сборкам, графике, персонажам, названиям, текстам, музыке,
+звукам и другим материалам проекта, в той мере, в какой соответствующие права
+принадлежат Диме Густенёву. Они предназначены для официальных репозиториев
+JavaScript1111/TEST и JavaScript1111/Cubic-Battle-4-Releases и официальных
+сборок. Открытый доступ к файлам сам по себе не означает передачу прав и не
+делает проект открытым программным обеспечением.
 
-Настоящий исходный код, а также все связанные с ним материалы (код, графика,
-музыка, тексты, названия, персонажи и иные объекты) являются собственностью
-правообладателя.
+2. Игра. Пользователь может бесплатно устанавливать и запускать официально
+предоставленную сборку для личной игры на своих устройствах. Это разрешение не
+передаёт права на исходный код, серверы, отдельные ресурсы или распространение.
+Оно действует с учётом закона и применимых условий сервиса.
 
-БЕЗ ПРЕДВАРИТЕЛЬНОГО ПИСЬМЕННОГО РАЗРЕШЕНИЯ ПРАВООБЛАДАТЕЛЯ ЗАПРЕЩАЕТСЯ:
+3. Все остальные права сохранены. Без предварительного письменного разрешения
+правообладателя запрещается воспроизводить, публиковать, распространять,
+продавать, сдавать в аренду, передавать, изменять или включать в другие проекты
+код, сборки или материалы; создавать и распространять производные работы;
+извлекать и использовать ресурсы отдельно; удалять или изменять сведения об
+авторстве; выдавать материалы за свои. Это касается и коммерческого, и
+некоммерческого использования. Использование названия, персонажей и обозначений
+не даёт прав на товарные знаки и не должно создавать впечатление официальной
+связи с проектом. Названия защищаются в пределах применимого закона; регистрация
+товарного знака настоящим не утверждается.
 
-- копировать код или любые материалы проекта, полностью или частично;
-- использовать код или материалы в своих проектах, коммерческих или нет;
-- распространять, публиковать, продавать, сдавать в аренду или передавать
-  третьим лицам код, материалы или производные работы;
-- изменять, декомпилировать (кроме случаев, прямо разрешённых законом),
-  создавать производные работы на основе кода или материалов;
-- выдавать код или материалы за свои, удалять указания об авторстве.
+4. Защита и исключения. Не допускаются несанкционированный доступ к аккаунтам,
+серверам или данным, подделка запросов от чужого имени и вмешательство в работу
+сервисов. Никакое положение лицензии не ограничивает права, которые нельзя
+ограничить договором по применимому закону, включая предусмотренные им
+исключения и разрешённую законом декомпиляцию или иное исследование.
 
-Доступ к закрытому репозиторию предоставляется для ознакомления приглашённым
-лицам; публичный репозиторий релизов доступен для ознакомления всем. Доступ
-сам по себе не даёт никаких прав на использование исходного кода. Любое использование, не разрешённое настоящей лицензией в явной форме,
-запрещено.
+5. Сторонние материалы. Права сторонних авторов не присваиваются проектом.
+Лицензии сторонних компонентов и предоставленные ими разрешения сохраняются
+и имеют приоритет для соответствующих материалов: см. THIRD_PARTY_NOTICES.md
+и уведомления рядом с ресурсами. В частности, «Disco Medusae» Kevin MacLeod
+распространяется на условиях CC BY 4.0; сохраняйте требуемое указание авторства,
+ссылку на лицензию и сведения об изменениях. Правообладатели и разрешения для
+переданных пользователем azum_meme_dash.wav и calm.wav независимо не проверены;
+их права и право распространения требуется подтвердить отдельно.
 
-Игра может распространяться правообладателем для игроков бесплатно; это не
-даёт прав на её исходный код.
+6. Ответственность. Материалы предоставляются «как есть», без гарантий, в
+максимальной степени, разрешённой законом. Исключения и ограничения
+ответственности действуют только в пределах применимого закона и не отменяют
+обязательных прав потребителей. Разрешение может быть прекращено при нарушении
+условий в пределах применимого закона; обязательные права сохраняются.
+Применяется право Российской Федерации, насколько допустимо обязательными
+нормами страны пользователя.
 
-МУЗЫКА И ЗВУКИ. Вся музыка и все звуковые эффекты игры (файлы
-`assets/audio/tracks/*.wav` и `assets/audio/sfx/*.wav`) созданы для проекта,
-кроме `assets/audio/sfx/azum_meme_dash.wav` и `assets/audio/tracks/calm.wav`, предоставленных пользователем.
-Эти файлы включены по запросу владельца репозитория, но их правообладатели и
-разрешения на распространение не проверялись независимо; они не заявляются как
-оригинальные записи проекта. Остальные звуки синтезированы генераторами проекта.
-Использование любого из этих звуков отдельно от игры - в видео, играх, сборках
-или иных проектах - требует письменного разрешения соответствующего
-правообладателя.
+7. Сообщения о нарушении авторских прав: +79120180396 (Дима Густенёв).
+Для использования сверх явно предоставленных прав необходимо предварительное
+письменное разрешение соответствующего правообладателя.
 
-EN:
+ENGLISH
 
-This single project license applies to Cubic Battle 4 in both official
-repositories of the rights holder: JavaScript1111/TEST and
-JavaScript1111/Cubic-Battle-4-Releases, including project materials and
-released builds, to the extent of the rights holder's rights. Public access
-to the releases repository does not change these terms or override any
-applicable third-party licenses.
+1. Scope. These terms cover Cubic Battle 4, its source, builds, graphics,
+characters, names, text, music, sounds and other project materials only to the
+extent rights belong to Dima Gustenyov. They are intended for the official
+JavaScript1111/TEST and JavaScript1111/Cubic-Battle-4-Releases repositories and
+official builds. Public access alone grants no ownership or open-source license.
 
-This source code and all related materials (code, graphics, music, texts,
-names, characters and other assets) are the property of the copyright holder.
+2. Play. A user may install and run an officially provided build free of charge
+for personal play on their own devices. This does not grant rights to source,
+servers, separate assets or redistribution, and is subject to applicable law and
+service terms.
 
-WITHOUT THE PRIOR WRITTEN PERMISSION OF THE COPYRIGHT HOLDER, YOU MAY NOT:
+3. All other rights are reserved. Without prior written permission, copying,
+publishing, distributing, selling, renting, transferring, modifying or
+incorporating code, builds or assets into other projects; creating or sharing
+derivative works; extracting and using assets separately; removing or changing
+attribution; or claiming the materials as one's own is prohibited, whether for
+commercial or non-commercial use. No trademark rights are granted. Names and
+marks are protected only as provided by applicable law; registration is not
+asserted here.
 
-- copy the code or any project materials, in whole or in part;
-- use the code or materials in your own projects, commercial or otherwise;
-- distribute, publish, sell, rent or transfer the code, materials or
-  derivative works to third parties;
-- modify, decompile (except where expressly permitted by law), or create
-  derivative works based on the code or materials;
-- claim the code or materials as your own, or remove copyright notices.
+4. Protection and exceptions. Unauthorized access to accounts, servers or
+data, impersonation in requests, and interference with services are forbidden.
+Nothing limits rights that cannot be waived under applicable law, including
+statutory exceptions or lawfully permitted decompilation or investigation.
 
-Access to the private repository is provided for review to invited persons;
-the public releases repository is available for review by everyone. Access
-alone grants no rights to use the source code. Any use not
-expressly permitted by this license is prohibited.
+5. Third-party materials retain their own rights and license terms, which prevail
+for those materials: see THIRD_PARTY_NOTICES.md and notices alongside assets.
+“Disco Medusae” by Kevin MacLeod is licensed under CC BY 4.0; retain attribution,
+the license link and modification notices. The rights holders and distribution
+permissions for user-provided azum_meme_dash.wav and calm.wav have not been
+independently verified and require separate confirmation.
 
-The game may be distributed by the copyright holder to players free of
-charge; that does not grant any rights to its source code.
+6. Materials are provided “as is”, without warranties to the fullest extent
+permitted by law. Liability limitations apply only as permitted by law and do
+not remove mandatory consumer rights. Permission may be terminated for breach
+subject to applicable law, without affecting non-waivable rights. Russian law
+applies only to the extent permitted by the user's mandatory local law.
 
-MUSIC AND SOUNDS. All music and sound effects of the game (the files
-`assets/audio/tracks/*.wav` and `assets/audio/sfx/*.wav`) were made for the
-project, except for `assets/audio/sfx/azum_meme_dash.wav` and
-`assets/audio/tracks/calm.wav`, provided by the user. These files are included at
-the repository owner's request, but their copyright holders and distribution
-permissions have not been independently verified; they are not represented as
-original project recordings. The remaining sounds are
-synthesised by the project's generators. Use of any sound apart from the game
-requires written permission from the corresponding rights holder.
-
-ALSO PROHIBITED:
-- bypassing, disabling or altering the game's protection, account system,
-  password checks, database rules and anti-cheat measures;
-- forging the game's network requests, writing to the game database on behalf
-  of other people, or otherwise interfering with the servers;
-- using the name “Cubic Battle 4”, character names and marks in your own
-  products without written permission from the copyright holder;
-- distributing texture packs or other builds that contain project materials
-  (the game's graphics, music, fonts) outside the official distribution.
-
-NO WARRANTY. The game and materials are provided “as is”, without warranty of
-any kind, express or implied, including fitness for a particular purpose and
-non-infringement.
-
-LIMITATION OF LIABILITY. The rights holder is not liable for indirect, special
-or punitive damages, lost profits or lost data arising from the use of or
-inability to use the game, to the extent permitted by law. Liability is limited
-to the amount actually paid for the game (the game is free of charge).
-
-TERMINATION. Any breach terminates the right to use the game automatically and
-without notice.
-
-INFRINGEMENT REPORTS. Copyright reports and takedown requests:
-+79120180396 (все принимается по номеру телефона Дима Густенёв).
-
-GOVERNING LAW. The law of the Russian Federation applies.
-
-THIRD-PARTY COMPONENTS. Bundled third-party parts keep their own licenses and
-are listed in THIRD_PARTY_NOTICES.md. In particular, “Disco Medusae” by Kevin
-MacLeod (incompetech.com), including the bundled WAV conversion, is licensed
-under Creative Commons Attribution 4.0 International:
-https://creativecommons.org/licenses/by/4.0/ . The project's proprietary
-restrictions do не заменяют и не отменяют разрешения, предоставленные этой
-лицензией для записи. Сохраняйте указание авторства, ссылку на лицензию и
-примечания об изменениях в assets/audio/Disco-Medusae-NOTICE.txt при
-распространении или адаптации.
+7. Copyright reports: +79120180396 (Dima Gustenyov). Uses beyond the rights
+expressly granted require prior written permission from the relevant rights holder.
