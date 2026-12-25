@@ -451,7 +451,10 @@ static int geo_tex_sunlight(float x, float y, float ang, float sc, float tw, flo
         q[i].v = vv[i];
         sun = 0.5f * ((q[i].x - cx) / hw + (cy - q[i].y) / hh);
         sun = fminf(1.0f, fmaxf(0.0f, sun));
-        alpha = sun * (0.035f + sun * 0.13f) * strength;
+        /* Keep a visible base glint even when a rotated quad puts both
+         * vertices of its diagonal on the unlit side. Otherwise interpolation
+         * can erase the sunlight across the middle of a fighter. */
+        alpha = (0.08f + sun * 0.22f) * strength;
         q[i].c = ((uint32_t)(alpha * 255.0f + 0.5f) << 24) | 0x00ffffffu;
     }
     return geo_quad(q);
