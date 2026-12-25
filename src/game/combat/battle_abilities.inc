@@ -368,6 +368,9 @@ static void update_game(void) {
         tick_alert_hold();
         return;
     }
+    /* Repair embedded fighters even if an intro or event freezes the frame. */
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
+    ice_push_point(&enemy->x, &enemy->y, fmax(enemy_half(), enemy->size));
     tick_alert_hold();
     tick_revive();
     tick_freeze();
@@ -492,4 +495,8 @@ static void update_game(void) {
      * the bot walks around it. */
     hack_button_push(&enemy->x, &enemy->y, enemy_half());
     ice_tick();
+    /* Separation, abilities or newly spawned obstacles can overlap a body
+     * after movement. Recover both fighters even while they are stationary. */
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
+    ice_push_point(&enemy->x, &enemy->y, fmax(enemy_half(), enemy->size));
 }

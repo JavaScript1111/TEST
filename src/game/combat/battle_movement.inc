@@ -286,6 +286,8 @@ static void punch_knockback_player(double dx, double dy) {
 }
 
 static void move_player(void) {
+    /* Also recover during stun, throws and ability locks, before early exits. */
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
     tick_punch_knockback();
     /* Knockback owns the local body's movement for its brief eased travel;
      * joystick movement resumes as soon as the recoil finishes. */

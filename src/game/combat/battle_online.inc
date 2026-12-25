@@ -464,6 +464,7 @@ static void update_online(void) {
         tick_alert_hold();
         return;
     }
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
     check_meet_eax229();
     if (net_banned() == 1) {
         banned_msg = tr_banned();
@@ -500,6 +501,7 @@ static void update_online(void) {
         read_remotes();
         smooth_remotes();
     }
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
     if (battle_intro_tick() == 1) {
         battle_intro_hold();
         if (net_slot() >= 0) {
@@ -524,6 +526,7 @@ static void update_online(void) {
     move_player();
     /* Remote fighters are non-solid. */
     ice_tick();
+    ice_push_point(&player->x, &player->y, fmax(player_half(), player->size));
     tick_dash();
     tick_quick_dash();
     punch_left = tick_down(punch_left);

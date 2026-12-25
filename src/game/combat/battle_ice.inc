@@ -191,42 +191,53 @@ static void ice_tick(void) {
     }
 }
 
-/* Push a round body out of every ice block it touches. */
-static void ice_push_point(double *px, double *py, double half) {
+/* Test the same round body used by movement against the obstacle rectangle. */
+static double ice_point_overlaps(double x, double y, double half) {
     int i;
     for (i = 0; i < ICE_MAX; i++) {
         IceBlock *b = &ice_blocks[i];
-        double cx, cy, dx, dy, d, ox, oy, ax, ay;
-        if (b->on == 0) {
-            continue;
-        }
-        cx = clamp(*px, b->x - obstacle_rx(b), b->x + obstacle_rx(b));
-        cy = clamp(*py, b->y - obstacle_ry(b), b->y + obstacle_ry(b));
-        dx = *px - cx;
-        dy = *py - cy;
-        d = sqrt(dx * dx + dy * dy);
-        if (d >= half) {
-            continue;
-        }
-        if (d > 0.001) {
-            double k = (half - d) / d;
-            *px = *px + dx * k;
-            *py = *py + dy * k;
-        } else {
-            /* Center inside the block: leave through the nearest face. */
-            ox = *px - b->x;
-            oy = *py - b->y;
-            ax = obstacle_rx(b) + half - fabs(ox);
-            ay = obstacle_ry(b) + half - fabs(oy);
-            if (ax < ay) {
-                *px = *px + (ox < 0 ? -ax : ax);
-            } else {
-                *py = *py + (oy < 0 ? -ay : ay);
+        if (b->on == 0) continue;
+        double cx = clamp(x, b->x - obstacle_rx(b), b->x + obstacle_rx(b));
+        double cy = clamp(y, b->y - obstacle_ry(b), b->y + obstacle_ry(b));
+        double dx = x - cx, dy = y - cy;
+        if (dx * dx + dy * dy < half * half - 0.000001) return 1;
+    }
+    return 0;
+}
+
+/* Recover an embedded body to the nearest available candidate outside ALL
+ * blocks. A single nearest-face push can be clamped back into a wall at the
+ * arena edge, or into a second overlapping obstacle. Four blocks give at most
+ * 11 positions per axis, and this search only runs when already embedded. */
+static void ice_push_point(double *px, double *py, double half) {
+    double xs[3 + 2 * ICE_MAX], ys[3 + 2 * ICE_MAX];
+    double minx = half, maxx = battle_world_w() - half;
+    double miny = half, maxy = battle_world_h() - half;
+    int nx = 0, ny = 0, i, j;
+    double best_x = *px, best_y = *py, best_d = 1e100;
+    if (ice_point_overlaps(*px, *py, half) == 0 || maxx < minx || maxy < miny) return;
+    xs[nx++] = clamp(*px, minx, maxx);
+    xs[nx++] = minx; xs[nx++] = maxx;
+    ys[ny++] = clamp(*py, miny, maxy);
+    ys[ny++] = miny; ys[ny++] = maxy;
+    for (i = 0; i < ICE_MAX; i++) {
+        IceBlock *b = &ice_blocks[i];
+        if (b->on == 0) continue;
+        xs[nx++] = clamp(b->x - obstacle_rx(b) - half - 0.05, minx, maxx);
+        xs[nx++] = clamp(b->x + obstacle_rx(b) + half + 0.05, minx, maxx);
+        ys[ny++] = clamp(b->y - obstacle_ry(b) - half - 0.05, miny, maxy);
+        ys[ny++] = clamp(b->y + obstacle_ry(b) + half + 0.05, miny, maxy);
+    }
+    for (i = 0; i < nx; i++) {
+        for (j = 0; j < ny; j++) {
+            double dx = xs[i] - *px, dy = ys[j] - *py;
+            double d = dx * dx + dy * dy;
+            if (d < best_d && ice_point_overlaps(xs[i], ys[j], half) == 0) {
+                best_d = d; best_x = xs[i]; best_y = ys[j];
             }
         }
-        *px = clamp(*px, half, battle_world_w() - half);
-        *py = clamp(*py, half, battle_world_h() - half);
     }
+    if (best_d < 1e99) { *px = best_x; *py = best_y; }
 }
 
 /* Test a swept round object against one block expanded by its radius. */
@@ -330,6 +341,9 @@ static double ice_move_body(double *px, double *py, double half, double nx, doub
     int pass;
 
     ice_push_point(&x, &y, half);
+    /* Preserve the intended movement relative to the recovered position. */
+    tx += x - *px;
+    ty += y - *py;
     for (pass = 0; pass < 3; pass++) {
         double hit_at = 2;
         double hit_nx = 0;
