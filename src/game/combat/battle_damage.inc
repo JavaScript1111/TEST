@@ -81,7 +81,7 @@ static double take_damage(double dmg) {
     if (real > 0) {
         if (death_punch_context == 1) impact_emit(player->x, player->y, impact_sx, impact_sy, player->angle, player_scale,
                                                        game_state == ST_SOLO || game_state == ST_BOSS ? enemy_scale : player_scale,
-                                                       game_state == ST_ONLINE ? (death_punch_remote_slot >= 0 ? (int)death_punch_remote_slot : -3) : -2);
+                                                       game_state == ST_ONLINE ? (death_punch_remote_slot >= 0 ? (int)death_punch_remote_slot : -3) : -2, -1);
         player_hurt_a = 1;
     }
     player->hp = clamp(player->hp - real, 0, player->max_hp);

@@ -38,29 +38,53 @@ int main(void) {
     enemy->hp=enemy->max_hp=20; enemy_revive_prot=0; egrab_parry_t=0;
     death_punch_context=1; enemy_apply_damage_at(1,300,300); death_punch_context=0;
     assert(active()==12); dt=0.05; for(int i=0;i<20;i++) impact_tick(); assert(active()==0);
-    /* Rotated sprite: emission begins at its actual geometric front edge,
-     * and no particle can fly beyond the attacker's original position. */
+    /* Rotated sprites: birth is at the front footprint, outside both bodies. */
     for (int angle=0; angle<360; angle+=15) {
-        impact_reset(); double ang=angle*pi/180, ca=cos(sprite_a(ang)), sa=sin(sprite_a(ang));
-        impact_emit(300,300,600,300,ang,1,1,-3);
-        double half=25*cube_scale*1.12;
+        impact_reset(); double ang=angle*pi/180;
+        impact_emit(300,300,600,300,ang,1,1,-3,-3);
+        assert(active()==12);
         for(int j=0;j<12;j++) {
-            ImpactParticle *p=&impact_particles[j]; double dx=p->x-300,dy=p->y-300;
-            double lx=ca*dx+sa*dy, ly=-sa*dx+ca*dy;
-            assert(fabs(fmax(fabs(lx),fabs(ly))-half)<1e-6);
+            ImpactParticle *p=&impact_particles[j]; double lx,ly;
+            double pad=p->radius*1.41421356237+0.75;
+            impact_box_local(&p->target,p->x,p->y,&lx,&ly);
+            assert(fabs(fmax(fabs(lx),fabs(ly))-(p->target.half+pad+0.2))<1e-6);
+            assert(p->x>300 && !impact_box_contains(&p->source,p->x,p->y,pad));
         }
         dt=0.01;
-        for(int k=0;k<40;k++) { impact_tick(); for(int j=0;j<12;j++) {
-            ImpactParticle *p=&impact_particles[j]; if(p->life>0) assert(p->x <= 600-3+1e-6);
+        for(int k=0;k<50;k++) { impact_tick(); for(int j=0;j<12;j++) {
+            ImpactParticle *p=&impact_particles[j]; double pad=p->radius*1.41421356237+0.75;
+            if(p->life>0) { assert(!impact_box_contains(&p->target,p->x,p->y,pad));
+                            assert(!impact_box_contains(&p->source,p->x,p->y,pad)); }
         } }
     }
-    impact_reset(); impact_emit(300,300,350,300,0,1,1,-3);
-    for(int j=0;j<12;j++) assert(impact_particles[j].x<=347.001); /* overlapping sprites */
-    impact_reset(); enemy->x=600; enemy->y=300;
-    impact_emit(300,300,600,300,0,1,1,-2);
-    enemy->x=380; dt=0.02; impact_tick();
-    for(int j=0;j<12;j++) assert(impact_particles[j].x<=enemy->x-3+1e-6);
-    impact_emit(1,1,0,0,0,1,1,-3); reset_battle(); assert(active()==0);
+    /* The default large sprites overlap: choose a visible exposed side,
+     * never clamp the particles into the middle of either fighter. */
+    for(int angle=0;angle<360;angle+=30) {
+        impact_reset(); impact_emit(300,300,350,300,angle*pi/180,1.8,1.8,-3,-3);
+        assert(active()==12);
+        for(int j=0;j<12;j++) { ImpactParticle *p=&impact_particles[j];
+            double pad=p->radius*1.41421356237+0.75, lx,ly;
+            impact_box_local(&p->target,p->x,p->y,&lx,&ly);
+            assert(fabs(fmax(fabs(lx),fabs(ly))-(p->target.half+pad+0.2))<1e-6);
+            assert(!impact_box_contains(&p->source,p->x,p->y,pad));
+        }
+        dt=0.05; for(int k=0;k<12;k++) { impact_tick(); for(int j=0;j<12;j++) {
+            ImpactParticle *p=&impact_particles[j]; double pad=p->radius*1.41421356237+0.75;
+            if(p->life>0) { assert(!impact_box_contains(&p->target,p->x,p->y,pad));
+                            assert(!impact_box_contains(&p->source,p->x,p->y,pad)); }
+        } }
+    }
+    /* Swept collision cannot tunnel; a fighter moving over a particle hides it. */
+    ImpactBox test_box=impact_box(400,300,0,1);
+    assert(impact_box_entry(&test_box,300,300,500,300,3)>0 &&
+           impact_box_entry(&test_box,300,300,500,300,3)<1);
+    impact_reset(); player->x=300; player->y=300; player->angle=0;
+    enemy->x=600; enemy->y=300; enemy->angle=pi;
+    impact_emit(300,300,600,300,0,player_scale,enemy_scale,-2,-1);
+    assert(active()==12); double ix=impact_particles[0].x, iy=impact_particles[0].y;
+    enemy->x=ix; enemy->y=iy; dt=0.02; impact_tick();
+    assert(impact_particles[0].life==0);
+    impact_emit(1,1,0,0,0,1,1,-3,-3); reset_battle(); assert(active()==0);
     player->max_hp=0; assert(player_low_hp_amount()==0);
     puts("impact damage, glints, expiry, blocked hits, low HP speed and vignette OK");
     state_destroy(); return 0;
