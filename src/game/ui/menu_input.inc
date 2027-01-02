@@ -177,7 +177,8 @@ static void draw_login(void) {
     screen_fill();
     draw_login_field(tr_nick(), login_nick, tr_nick_ph(), login_nick_y(), login_field == 1);
     if (login_local_mode == 0) {
-        draw_login_field(tr_pass(), login_pass, tr_pass_ph(), login_pass_y(), login_field == 2);
+        /* the main password is masked exactly like the extra password. */
+        draw_login_field(tr_pass(), login_masked(login_pass), tr_pass_ph(), login_pass_y(), login_field == 2);
         /* keep the extra-password field visible but blank until the user types;
          * a newly installed app learns whether the account uses it after sign-in. */
         draw_login_field(tr_login_pin2(), login_masked(login_pin2), tr_login_pin2_ph(), login_pin2_y(), login_field == 3);
@@ -276,10 +277,15 @@ static void login_finish(double res) {
     /* a fresh install has no local pin cache. the authenticated account syncs
      * its private pin hash during net_auth, so verify it before entering. */
     if (net_load_pin2() > 0 && pin2_hash(login_pin2) != net_load_pin2()) {
-        /* wrong extra password: drop only the just-opened session. never
-         * log out here - that would wipe the progress file and lose
-         * characters that have not reached the cloud yet. */
+        /* wrong extra password: drop only the just-opened session, then
+         * restore the remembered one from auth.dat. never log out here -
+         * that would wipe the progress file and lose characters that have
+         * not reached the cloud yet, and one mistyped extra password must
+         * not throw the player out to retyping nick and password. */
         net_auth_abort_session();
+        net_autologin(FIREBASE);
+        login_pin2_buf[0] = '\0';
+        login_pin2 = "";
         login_status = 10;
         keyboard_hide();
         return;

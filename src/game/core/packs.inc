@@ -444,7 +444,7 @@ static const unsigned char pack_export_guide[] =
     "placeholder_card.png         shared preview for Azum, ebuC, Astra and CodeCracker\n"
     "                             class-card renders only, never battle sprites\n\n"
     "GIFT STICKERS\n"
-    "gift_bear.png, gift_cake.png, gift_emerald.png, gift_poop.png, gift_rocket.png\n\n"
+    "gift_bear.png, gift_cake.png, gift_emerald.png, gift_poop.png, gift_rocket.png, gift_skull.png\n\n"
     "EXAMPLE: to give the Ordinary Cube Santa art, copy BOTH files:\n"
     "  santa.png       -> ordinary.png\n"
     "  santa_punch.png -> ordinary_punch.png\n"

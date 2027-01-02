@@ -47,6 +47,7 @@ static const char *acct_gift_name(double i) {
     if (i == 2) return language == 1 ? "Мишка" : "Teddy Bear";
     if (i == 3) return language == 1 ? "Ракета" : "Rocket";
     if (i == 4) return language == 1 ? "Изумруд" : "Emerald";
+    if (i == 5) return language == 1 ? "Череп" : "Skull";
     return "";
 }
 static const char *acct_gift_cups_line(double n) {

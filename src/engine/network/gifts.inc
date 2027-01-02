@@ -8,7 +8,7 @@ static volatile int s_gift_status = 0;
 static char s_gift_recipient[24];
 static int s_gift_id = 0, s_gift_grant = 0;
 /* cached sticker counts retained across refreshes. */
-static volatile int s_gift_counts[GIFT_N] = {0, 0, 0, 0, 0};
+static volatile int s_gift_counts[GIFT_N] = {0, 0, 0, 0, 0, 0};
 /* account nick owning the cached sticker counts. */
 static char s_gift_nick[24];
 /* generation counter used to discard stale refresh replies. */
@@ -17,13 +17,13 @@ static volatile int s_gift_load_gen = -1;
 static volatile int s_gift_cups = -1;
 
 static const char *gift_id(double gift) {
-    static const char *ids[GIFT_N] = {"poop", "cake", "bear", "rocket", "emerald"};
+    static const char *ids[GIFT_N] = {"poop", "cake", "bear", "rocket", "emerald", "skull"};
     int i = (int)gift;
     return i >= 0 && i < GIFT_N ? ids[i] : "";
 }
 
 static int gift_price(int i) {
-    static const int prices[GIFT_N] = {25, 100, 250, 400, 500};
+    static const int prices[GIFT_N] = {25, 100, 250, 400, 500, 555};
     return i >= 0 && i < GIFT_N ? prices[i] : 0;
 }
 

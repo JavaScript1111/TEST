@@ -12,7 +12,7 @@ static double admin_tab = 0;
 static double admin_gift_choice = 0;
 static double admin_gift_busy = 0;
 static char admin_gift_target[24];
-static const char *admin_gift_names[NET_GIFT_TYPE_COUNT] = {"Poop", "Cake", "Teddy", "Rocket", "Emerald"};
+static const char *admin_gift_names[NET_GIFT_TYPE_COUNT] = {"Poop", "Cake", "Teddy", "Rocket", "Emerald", "Skull"};
 
 #define ADMIN_PANEL_DESIGN_W 480
 #define ADMIN_PANEL_DESIGN_HEADER_H 44

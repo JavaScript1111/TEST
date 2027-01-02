@@ -7,6 +7,7 @@ static const char *gift_tex(double id) {
     if (id == 2) return "gift_bear.png";
     if (id == 3) return "gift_rocket.png";
     if (id == 4) return "gift_emerald.png";
+    if (id == 5) return "gift_skull.png";
     return "gift_poop.png";
 }
 

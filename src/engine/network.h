@@ -361,7 +361,7 @@ void net_gift_count_add(double gift, double delta);
 void net_gift_refresh(void);
 double net_gift_action(double gift, const char *recipient, double grant);
 double net_gift_action_status(void);
-#define NET_GIFT_TYPE_COUNT 5
+#define NET_GIFT_TYPE_COUNT 6
 
 /* sticker catalogue metadata (0 poop, 1 cake, 2 bear, 3 rocket, 4 emerald). */
 double net_gift_types(void);

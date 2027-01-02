@@ -1296,6 +1296,9 @@ void net_logout(void) {
 void net_auth_abort_session(void) {
     stub_login_status = 0;
 }
+void net_autologin(const char *url) {
+    (void)url;
+}
 double net_is_banned(const char *nick) {
     (void)nick;
     return 0;
@@ -1824,20 +1827,23 @@ static void test_gifts_page(void) {
     assert(acct_gift_choice < 0 && acct_gift_own_row < 0);
     assert(str_eq(acct_gift_name(0), "Какашка") == 1);
     assert(str_eq(acct_gift_name(4), "Изумруд") == 1);
+    assert(str_eq(acct_gift_name(5), "Череп") == 1);
     assert(net_gift_types() == NET_GIFT_TYPE_COUNT);
     assert(net_gift_price(0) == 25 && net_gift_price(3) == 400 && net_gift_price(4) == 500);
         /* selling pays back half the price, buying always costs more. */
     assert(net_gift_refund(0) == 12 && net_gift_refund(1) == 50);
     assert(net_gift_refund(2) == 125 && net_gift_refund(3) == 200 && net_gift_refund(4) == 250);
+    assert(net_gift_price(5) == 555 && net_gift_refund(5) == 277);
         /* stickers are real pngs, one picture per gift. */
     assert(str_eq(gift_tex(0), "gift_poop.png") == 1);
     assert(str_eq(gift_tex(1), "gift_cake.png") == 1);
     assert(str_eq(gift_tex(2), "gift_bear.png") == 1);
     assert(str_eq(gift_tex(3), "gift_rocket.png") == 1);
     assert(str_eq(gift_tex(4), "gift_emerald.png") == 1);
+    assert(str_eq(gift_tex(5), "gift_skull.png") == 1);
         /* rarity: common white, rare blue, epic purple, exclusive special. */
     assert(gift_rarity(0) == 0 && gift_rarity(1) == 1 && gift_rarity(2) == 2);
-    assert(gift_rarity(3) == 2 && gift_rarity(4) == 3);
+    assert(gift_rarity(3) == 2 && gift_rarity(4) == 3 && gift_rarity(5) == 3);
     assert(str_eq(gift_rarity_name(0), "Обычный") == 1);
     assert(str_eq(gift_rarity_name(1), "Редкий") == 1);
     assert(str_eq(gift_rarity_name(2), "Эпический") == 1);
