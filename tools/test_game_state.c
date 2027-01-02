@@ -1369,9 +1369,20 @@ double net_gift_cups(void) {
 }
 double net_gift_price(double gift) {
     int i = (int)gift;
-    return i == 0 ? 25 : i == 1 ? 100 : i == 2 ? 250 : i == 3 ? 400 : i == 4 ? 500 : i == 5 ? 555 : 0;
+    return i == 0 ? 25 : i == 1 ? 100 : i == 2 ? 250 : i == 3 ? 400 : i == 4 ? 500 : i == 5 ? 6666 : 0;
 }
-double net_gift_refund(double gift) { return (double)((int)net_gift_price(gift) / 2); }
+double net_gift_refund(double gift) { return (double)((int)net_gift_price(gift) * 85 / 100); }
+static double stub_gift_spin_tier = -1, stub_gift_spin_value = 0;
+double net_gift_spin_tier(void) {
+    double v = stub_gift_spin_tier;
+    stub_gift_spin_tier = -1;
+    return v;
+}
+double net_gift_spin_value(void) {
+    double v = stub_gift_spin_value;
+    stub_gift_spin_value = 0;
+    return v;
+}
 double net_chat_is_passwd(const char *msg) {
     if (!msg || strncmp(msg, "passwd ", 7) != 0) return 0;
     const char *t = msg + 7;
@@ -1830,10 +1841,10 @@ static void test_gifts_page(void) {
     assert(str_eq(acct_gift_name(5), "Череп") == 1);
     assert(net_gift_types() == NET_GIFT_TYPE_COUNT);
     assert(net_gift_price(0) == 25 && net_gift_price(3) == 400 && net_gift_price(4) == 500);
-        /* selling pays back half the price, buying always costs more. */
-    assert(net_gift_refund(0) == 12 && net_gift_refund(1) == 50);
-    assert(net_gift_refund(2) == 125 && net_gift_refund(3) == 200 && net_gift_refund(4) == 250);
-    assert(net_gift_price(5) == 555 && net_gift_refund(5) == 277);
+        /* selling pays back 85% of the price, buying always costs more. */
+    assert(net_gift_refund(0) == 21 && net_gift_refund(1) == 85);
+    assert(net_gift_refund(2) == 212 && net_gift_refund(3) == 340 && net_gift_refund(4) == 425);
+    assert(net_gift_price(5) == 6666 && net_gift_refund(5) == 5666);
         /* stickers are real pngs, one picture per gift. */
     assert(str_eq(gift_tex(0), "gift_poop.png") == 1);
     assert(str_eq(gift_tex(1), "gift_cake.png") == 1);
@@ -2073,10 +2084,11 @@ static void test_gifts_page(void) {
     net_gift_count_add(3, -1);
     acct_msg = "";
 
-    /* both gift columns scroll independently; compact height makes the five-row
-     * shop list scroll too, while the long collection keeps its inertia checks. */
+    /* both gift columns scroll independently; compact height makes the six-row
+     * shop list scroll too, while the long collection keeps its inertia checks.
+     * (820 rather than 720: the roulette row below the panels eats 80px.) */
     double saved_scroll_screen_h = screen_h;
-    screen_h = 720;
+    screen_h = 820;
     stub_gift_counts[0] = 15;
     assert(acct_gift_scroll_needed() == 1 && acct_gift_scroll_max() > 0);
     acct_gift_scroll = 0;

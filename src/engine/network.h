@@ -353,7 +353,8 @@ double net_change_password_status(void);
 /* reset another player's password via the adminresetpassword cloud function. */
 #define NET_ADMIN_RESET_URL "https://us-central1-cubicbattleserver-19ae2.cloudfunctions.net/adminResetPassword"
 /* gift sticker inventory and actions (users/<nick>/gifts).
- * grant: 0 send owned, 1 admin grant, 2 buy, 3 sell for half price.
+ * grant: 0 send owned, 1 admin grant, 2 buy, 3 sell for 85% of value,
+ * 4 roulette spin (stake one owned gift; tiers 0 black/lose .. 5 violet/max).
  * status: 0 idle, 1 running, 2 ok, 3 error, 4 missing user, 5 low cups, 6 none owned, 7 invalid target, 8 full. */
 double net_gift_count(double gift);
 /* adjust cached local count for one sticker. */
@@ -363,10 +364,14 @@ double net_gift_action(double gift, const char *recipient, double grant);
 double net_gift_action_status(void);
 #define NET_GIFT_TYPE_COUNT 6
 
-/* sticker catalogue metadata (0 poop, 1 cake, 2 bear, 3 rocket, 4 emerald). */
+/* sticker catalogue metadata (0 poop, 1 cake, 2 bear, 3 rocket, 4 emerald,
+ * 5 skull). price is the current value, moved by roulette upgrades. */
 double net_gift_types(void);
 double net_gift_price(double gift);
 double net_gift_refund(double gift);
+/* last roulette outcome after a successful spin; each read consumes it. */
+double net_gift_spin_tier(void);
+double net_gift_spin_value(void);
 /* updated server cup balance after buy/sell, or -1 otherwise. */
 double net_gift_cups(void);
 void net_admin_reset_password(const char *nick, const char *new_pass);

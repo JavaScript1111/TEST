@@ -56,6 +56,9 @@ static void acct_gift_sell(void) {
 }
 
 static void acct_poll_gifts(void) {
+    /* roulette spins are polled by acct_poll_roulette so the wheel animation
+     * can land on the server-rolled tier. */
+    if (acct_gift_busy == 1 && acct_gift_busy_mode == 4) return;
     if (acct_gift_busy == 1) {
         double gift_status = net_gift_action_status();
         if (gift_status >= 2) {

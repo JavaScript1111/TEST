@@ -104,17 +104,37 @@ static void check_gifts(void) {
     assert(strcmp(gift_id(2), "bear") == 0);
     assert(strcmp(gift_id(3), "rocket") == 0);
     assert(strcmp(gift_id(4), "emerald") == 0);
-    assert(strcmp(gift_id(5), "") == 0);
+    assert(strcmp(gift_id(5), "skull") == 0);
     assert(strcmp(gift_id(-1), "") == 0);
     assert(gift_price(0) == 25 && gift_price(1) == 100 && gift_price(2) == 250 && gift_price(3) == 400);
-    assert(gift_price(4) == 500 && gift_price(5) == 0 && gift_price(-1) == 0);
-    assert(gift_refund_for(5) == 0);
-    assert(!gift_action_allowed(5, "Dimasi4ek229", 1));
-    assert(!gift_action_allowed(5, "Player2", 0));
-    assert(gift_action_allowed(4, "Player2", 0));
+    assert(gift_price(4) == 500 && gift_price(5) == 6666 && gift_price(-1) == 0);
+    assert(gift_price(6) == 0);
+    /* selling returns 85% of the current value. */
+    assert(gift_refund_for(0) == 21 && gift_refund_for(1) == 85);
+    assert(gift_refund_for(4) == 425 && gift_refund_for(5) == 5666);
+    assert(gift_refund_for(6) == 0 && gift_refund_for(-1) == 0);
+    assert(gift_action_allowed(5, "Dimasi4ek229", 1));
+    assert(gift_action_allowed(5, "Player2", 0));
+    assert(gift_action_allowed(4, "Player2", 0) && gift_action_allowed(5, "Player2", 4));
+    assert(!gift_action_allowed(6, "Player2", 0));
     assert(net_gift_price(0) == 25 && net_gift_price(3) == 400);
-    assert(net_gift_price(4) == 500 && net_gift_price(5) == 0 && net_gift_price(-2) == 0);
-    assert(net_gift_refund(5) == 0);
+    assert(net_gift_price(4) == 500 && net_gift_price(5) == 6666 && net_gift_price(-2) == 0);
+    assert(net_gift_refund(5) == 5666);
+    /* roulette tiers: 5/15/25/25/20/10 weights, value multipliers per tier. */
+    assert(gift_spin_tier_for(0) == 0 && gift_spin_tier_for(4) == 0);
+    assert(gift_spin_tier_for(5) == 1 && gift_spin_tier_for(19) == 1);
+    assert(gift_spin_tier_for(20) == 2 && gift_spin_tier_for(44) == 2);
+    assert(gift_spin_tier_for(45) == 3 && gift_spin_tier_for(69) == 3);
+    assert(gift_spin_tier_for(70) == 4 && gift_spin_tier_for(89) == 4);
+    assert(gift_spin_tier_for(90) == 5 && gift_spin_tier_for(99) == 5);
+    assert(gift_spin_value_for(0, 1000) == 1000);
+    assert(gift_spin_value_for(1, 1000) == 500);
+    assert(gift_spin_value_for(2, 1000) == 850);
+    assert(gift_spin_value_for(3, 1000) == 1250);
+    assert(gift_spin_value_for(4, 1000) == 1600);
+    assert(gift_spin_value_for(5, 1000) == 2500);
+    assert(gift_spin_value_for(5, 999999) == 999999);
+    assert(gift_spin_value_for(2, 1) == 1);
     assert(net_gift_types() == NET_GIFT_TYPE_COUNT);
     /* A local change moves only its own counter: selling a poop must not
      * touch the emerald. */

@@ -21,13 +21,16 @@ static double acct_gift_type_count(void) {
 static double acct_gift_card_h(void) { return clamp(screen_h * 0.085, 58, 108); }
 static double acct_gift_step(void) { return acct_gift_card_h() + ACCT_GIFT_GAP; }
 static double acct_gift_view_h(void) {
-    double avail = screen_h - screen_margin - 250 - acct_gift_view_top();
+    /* reserve room below the panels for the roulette row, nickname field,
+     * action button and status message. */
+    double avail = screen_h - screen_margin - 250 - (btn_h + 22) - acct_gift_view_top();
     double four_cards = acct_gift_step() * 4 - ACCT_GIFT_GAP;
     if (avail > four_cards) avail = four_cards;
     return avail > 40 ? avail : 40;
 }
 static double acct_gift_view_bottom(void) { return acct_gift_view_top() + acct_gift_view_h(); }
-static double acct_gift_footer_top(void) { return acct_gift_view_bottom(); }
+static double acct_gift_roulette_y(void) { return acct_gift_view_bottom() + 12; }
+static double acct_gift_footer_top(void) { return acct_gift_roulette_y() + btn_h + 10; }
 static double acct_gift_col_w(void) { return (acct_w() - ACCT_GIFT_COL_GAP) / 2; }
 /* owned == 0 is the shop column on the left, 1 the collection on the right. */
 static double acct_gift_x(double owned) { return owned == 1 ? acct_x() + acct_gift_col_w() + ACCT_GIFT_COL_GAP : acct_x(); }
@@ -208,6 +211,10 @@ static double hit_acct_gift_send(double x, double y) {
 static double hit_acct_gift_sell(double x, double y) {
     return acct_open == ACCT_GIFTS && acct_gift_picked() == 1 && acct_gift_is_owned == 1 &&
            hit_button(x, y, acct_gift_action_x(2), acct_below_fields(), acct_gift_inspect_w(), btn_h) == 1;
+}
+static double hit_acct_gift_roulette(double x, double y) {
+    return acct_open == ACCT_GIFTS && acct_gift_view_open == 0 &&
+           hit_button(x, y, acct_x(), acct_gift_roulette_y(), acct_w(), btn_h) == 1;
 }
 static double hit_acct_gift_inspect(double x, double y) {
     return acct_open == ACCT_GIFTS && acct_gift_picked() == 1 && acct_gift_is_owned == 1 &&
@@ -441,6 +448,16 @@ static void draw_acct_gifts(void) {
     const char *hint_line = language == 1 ? "Слева - магазин, справа - ваши стикеры"
                                           : "Shop on the left, your stickers on the right";
     acct_ctext_scaled(hint_line, acct_top() + 27, text_color, fit_text_scale(hint_line, fit_w(screen_w), 0.5));
+    {
+        const char *roulette = language == 1 ? "Рулетка подарков" : "Gift roulette";
+        if (acct_gift_busy == 1) {
+            acct_button_disabled_scaled(roulette, acct_x(), acct_gift_roulette_y(), acct_w(), btn_h,
+                                        fit_text_scale(roulette, acct_w() - 24, 0.6));
+        } else {
+            acct_button_scaled(roulette, acct_x(), acct_gift_roulette_y(), acct_w(), btn_h,
+                               fit_text_scale(roulette, acct_w() - 24, 0.6));
+        }
+    }
     acct_gift_draw_field();
     if (acct_gift_view_open == 1) {
         /* hide underlying action row while sticker preview modal is open. */

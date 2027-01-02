@@ -3,6 +3,7 @@
 #define ACCT_DELETE 3
 #define ACCT_GIFTS 4
 #define ACCT_PIN 5
+#define ACCT_ROULETTE 6
 #define ACCT_BUF 64
 static double acct_gift_choice = -1;
 static double acct_gift_is_owned = 0;
@@ -21,6 +22,8 @@ static double hit_acct_gift_buy(double x, double y);
 static double hit_acct_gift_send(double x, double y);
 static double hit_acct_gift_sell(double x, double y);
 static double hit_acct_gift_inspect(double x, double y);
+static double hit_acct_gift_roulette(double x, double y);
+static double hit_acct_gift_spin(double x, double y);
 static double touch_acct_gift_list(double x, double y, double action, double id);
 static void acct_gifts_page(void);
 static void acct_gift_buy(void);
@@ -29,6 +32,12 @@ static void acct_gift_sell(void);
 static void draw_acct_gifts(void);
 static void draw_acct_gift_viewer(void);
 static void acct_poll_gifts(void);
+static void draw_acct_roulette(void);
+static void acct_roulette_page(void);
+static void acct_gift_spin(void);
+static void acct_poll_roulette(void);
+static double acct_spin_pick_at(double x, double y);
+static double acct_roulette_msg_y(void);
 static void acct_gift_scroll_reset(void);
 static void acct_gift_scroll_by(double dy);
 static void acct_gift_scroll_tick(void);
@@ -143,6 +152,11 @@ static void acct_back(void) {
         acct_gift_view_open = 0;
         return;
     }
+    /* roulette lives inside the gifts section: back returns to the shop. */
+    if (acct_open == ACCT_ROULETTE) {
+        acct_go(ACCT_GIFTS);
+        return;
+    }
     if (acct_open != ACCT_MENU && acct_entry == ACCT_MENU && acct_done == 0 &&
         net_login_status() == 2 && net_local_profile_active() == 0) {
         acct_go(ACCT_MENU);
@@ -198,6 +212,9 @@ static double acct_msg_y(void) {
     if (acct_open == ACCT_MENU) {
         return acct_menu_y(5) + 4;
     }
+    if (acct_open == ACCT_ROULETTE) {
+        return acct_roulette_msg_y();
+    }
     return acct_below_fields() + (acct_open == ACCT_DELETE ? acct_slider_h() : btn_h) + 18;
 }
 static double hit_acct_menu(double x, double y, double i) {
@@ -236,6 +253,8 @@ static double hit_acct_pin_del(double x, double y) {
 #define ACCT_CTRL_GIFT_SEND 12
 #define ACCT_CTRL_GIFT_SELL 13
 #define ACCT_CTRL_GIFT_INSPECT 14
+#define ACCT_CTRL_GIFT_ROULETTE 15
+#define ACCT_CTRL_GIFT_SPIN 16
 
 static double acct_control_at(double x, double y) {
     if (back_hit(x, y) == 1) {
@@ -272,6 +291,12 @@ static double acct_control_at(double x, double y) {
     }
     if (hit_acct_gift_inspect(x, y) == 1) {
         return ACCT_CTRL_GIFT_INSPECT;
+    }
+    if (hit_acct_gift_roulette(x, y) == 1) {
+        return ACCT_CTRL_GIFT_ROULETTE;
+    }
+    if (hit_acct_gift_spin(x, y) == 1) {
+        return ACCT_CTRL_GIFT_SPIN;
     }
     return ACCT_CTRL_NONE;
 }
@@ -447,6 +472,8 @@ static void acct_activate(double kind) {
     if (kind == ACCT_CTRL_GIFT_SEND) { acct_gift_send(); return; }
     if (kind == ACCT_CTRL_GIFT_SELL) { acct_gift_sell(); return; }
     if (kind == ACCT_CTRL_GIFT_INSPECT) { acct_gift_view_open = 1; return; }
+    if (kind == ACCT_CTRL_GIFT_ROULETTE) { start_action_transition(acct_roulette_page); return; }
+    if (kind == ACCT_CTRL_GIFT_SPIN) { acct_gift_spin(); return; }
 }
 static void touch_account(double x, double y, double action, double id) {
     /* dismiss sticker preview modal on any press. */
@@ -455,6 +482,10 @@ static void touch_account(double x, double y, double action, double id) {
             acct_gift_view_open = 0;
             press_points_clear();
         }
+        return;
+    }
+    /* the roulette gift picker claims the touch down. */
+    if (acct_open == ACCT_ROULETTE && action == 0 && acct_spin_pick_at(x, y) == 1) {
         return;
     }
     /* route move/release events to collection scroll handler first. */
@@ -553,6 +584,7 @@ static void acct_poll_password(void) {
 }
 static void acct_tick(void) {
     acct_gift_scroll_tick();
+    acct_poll_roulette();
     acct_poll_gifts();
     if (acct_busy == 1) {
         acct_poll_delete();
@@ -615,6 +647,7 @@ static void draw_account(void) {
                         : acct_open == ACCT_PIN ? tr_pin2_title()
                         : acct_open == ACCT_DELETE ? tr_delete_account()
                         : acct_open == ACCT_GIFTS ? (language == 1 ? "Подарки" : "Gifts")
+                        : acct_open == ACCT_ROULETTE ? (language == 1 ? "Рулетка" : "Roulette")
                                                   : ds_concat(tr_acct_title(), net_login_nick());
     double tscale = fit_text_scale(title, fit_w(screen_w), 0.8);
     if (acct_open == ACCT_MENU) {
@@ -646,6 +679,8 @@ static void draw_account(void) {
         }
     } else if (acct_open == ACCT_GIFTS) {
         draw_acct_gifts();
+    } else if (acct_open == ACCT_ROULETTE) {
+        draw_acct_roulette();
     } else if (acct_open == ACCT_PIN) {
         if (net_load_pin2() > 0) {
             draw_acct_field(tr_pin2_current(), 0);
@@ -691,3 +726,4 @@ static void draw_account(void) {
 
 #include "account_gifts.inc"
 #include "account_gifts_actions.inc"
+#include "account_gifts_roulette.inc"
